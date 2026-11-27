@@ -1,7 +1,6 @@
 name: Deploy relay
 
-# Deploys relay/ (the Cloudflare Worker that online rooms use: Manilha in the
-# browser and the iOS app, and gomoku once it is switched over) on the
+# Deploys the Cloudflare Worker for the arcade’s online rooms on the
 # Workers free plan. One-time setup: add a CLOUDFLARE_API_TOKEN repository
 # secret (Cloudflare → My Profile → API Tokens → "Edit Cloudflare Workers"
 # template), and CLOUDFLARE_ACCOUNT_ID if the token can see more than one
@@ -13,6 +12,8 @@ on:
     branches: [main]
     paths:
       - 'relay/**'
+      - 'game/undercover-online.js'
+      - 'game/undercover-words.js'
       - '.github/workflows/deploy-relay.yml'
 
 permissions:
@@ -57,7 +58,20 @@ jobs:
 
       - name: Test the room contract
         if: steps.secrets.outputs.ready == 'true'
-        run: node --test tests/truco-online.test.mjs
+        run: node --test tests/truco-online.test.mjs tests/undercover.test.mjs tests/undercover-words.test.mjs
+
+      - name: Exercise Undercover rooms with three clients
+        if: steps.secrets.outputs.ready == 'true'
+        working-directory: relay
+        env:
+          UNDERCOVER_RELAY_URL: ws://127.0.0.1:8787
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          "$RELAY_WRANGLER" dev --local --ip 127.0.0.1 --port 8787 --var 'ALLOW_ORIGINS:http://127.0.0.1:8123' > "$RUNNER_TEMP/undercover-dev.log" 2>&1 &
+          relay_pid=$!
+          trap 'kill "$relay_pid" 2>/dev/null || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8787/health
+          node --test ../tests/undercover-room-live.test.mjs
 
       - name: Deploy
         if: steps.secrets.outputs.ready == 'true'
