@@ -206,6 +206,11 @@
   .card.star.glow-rope{--mq:54,197,208;}
   .card.star.glow-dilemma{--mq:224,106,138;--mqwash:.10;}
   .card.star.glow-truco{--mq:232,176,74;--mqwash:.10;}
+  .card.star.glow-undercover{--mq:255,107,107;--mqwash:.11;}
+  .card.glow-undercover{transition:box-shadow .3s ease,border-color .3s ease;}
+  .card.glow-undercover:hover{border-color:#c44f4f;box-shadow:0 0 22px -8px rgba(255,107,107,.55);}
+  .card.glow-undercover .card-icon{color:#ff6b6b;}
+  .glow-undercover .uc-canvas{background:#0b0d0c;}
   .card.glow-dilemma{transition:box-shadow .3s ease,border-color .3s ease;}
   .card.glow-dilemma:hover{border-color:#a04a6e;box-shadow:0 0 22px -8px rgba(224,106,138,.5);}
   .card.glow-truco{transition:box-shadow .3s ease,border-color .3s ease;}
@@ -249,6 +254,7 @@
   <button class="pchip" data-p="0" data-en="CPU · auto" data-zh="CPU · 自动">CPU · auto</button>
   <button class="pchip" data-p="1" data-en="1UP" data-zh="1UP 单人">1UP</button>
   <button class="pchip" data-p="2" data-en="2UP · co-op" data-zh="2UP · 合作">2UP · co-op</button>
+  <button class="pchip" data-p="3" data-en="3+ · party" data-zh="3人以上 · 聚会">3+ · party</button>
 </div>
 <div class="grid">
 
@@ -268,6 +274,22 @@
     <div class="card-footer">
       <span class="card-meta" data-en="JS · PWA · leaderboard" data-zh="JS · PWA · 排行榜">JS · PWA · leaderboard</span>
       <a class="play-btn" href="/life.html" data-en="→ play" data-zh="→ 游玩">→ play</a>
+    </div>
+  </div>
+
+  <div class="card glow-undercover star" data-players="34">
+    <div class="ribbon p12" data-en="3–10P · NEW" data-zh="3–10人 · 新">3–10P · NEW</div>
+    <canvas class="card-thumb uc-canvas" role="img" aria-label="Who is the Undercover preview: four players with secret words and chat clues" width="440" height="240"></canvas>
+    <div class="card-icon">[卧]</div>
+    <div class="card-title" data-en="undercover.exe" data-zh="谁是卧底.exe">undercover.exe</div>
+    <div class="card-desc" data-en="Everyone gets a secret word on their own phone. Give a clue in the group chat, hear your friends out, then vote for whoever sounds a little off." data-zh="每个人用自己的手机领词。在群聊里轮流给线索，听听朋友怎么说，再投票找出拿到不同词的人。">Everyone gets a secret word on their own phone. Give a clue in the group chat, hear your friends out, then vote for whoever sounds a little off.</div>
+    <div class="card-tags">
+      <span class="tag green" data-en="live group chat" data-zh="实时群聊">live group chat</span>
+      <span class="tag" data-en="English / 中文" data-zh="中文 / English">English / 中文</span>
+    </div>
+    <div class="card-footer">
+      <span class="card-meta" data-en="join by link or code" data-zh="用链接或房间码加入">join by link or code</span>
+      <a class="play-btn" href="/game/undercover.html" data-en="play" data-zh="游玩">play</a>
     </div>
   </div>
 
@@ -1615,6 +1637,146 @@ try { if (localStorage.getItem('arcade_lang') === 'zh') toggleLang(); } catch (e
   card.addEventListener('mouseleave', () => { armed = true; });
   window.addEventListener('pageshow', () => { if(!raf) draw(null, true); });
   sizeUp(); draw(null, true);
+})();
+</script>
+<script>
+/* ── undercover card: bilingual chat-room preview of the iconic 谁是卧底 moment
+      (Boyfriend vs Partner / 男朋友 vs 伴侣). Rests on the full punchline; hovering
+      replays the chat reveal beat by beat, and toggling arcade language flips EN/ZH. ── */
+(function(){
+  const card = document.querySelector('.card.glow-undercover');
+  const cv = card && card.querySelector('.uc-canvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = 440, H = 240;
+  const portraits = new Image();
+  portraits.onload = () => draw(stepCount);
+  portraits.src = '/game/undercover-portraits.png';
+  function portrait(index, x, y, size) {
+    if (!portraits.naturalWidth) return;
+    const cell = portraits.naturalWidth / 4;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(portraits, (index % 4) * cell, Math.floor(index / 4) * cell, cell, cell, x, y, size, size);
+  }
+  let dpr = 1, stepCount = 5, reduced = false;
+  try { reduced = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e) {}
+
+  function sizeUp() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function rrect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+  function draw(stage) {
+    const zh = typeof lang !== 'undefined' && lang === 'zh';
+    ctx.fillStyle = '#0b0d0c'; ctx.fillRect(0, 0, W, H);
+
+    // Header strip (top-right stays clear for the arcade card's neon ribbon)
+    ctx.fillStyle = '#111513'; ctx.fillRect(0, 0, W, 34);
+    ctx.font = 'bold 10px Consolas,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ff6b6b';
+    ctx.fillText(zh ? '🔥 谁是卧底 // 聊天房' : '🔥 UNDERCOVER // CHAT ROOM', 14, 17);
+
+    // Dashed reveal box at top
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = 'rgba(232,176,74,0.68)'; ctx.lineWidth = 1.2;
+    rrect(14, 40, W - 28, 62, 8); ctx.stroke();
+    ctx.fillStyle = 'rgba(232,176,74,0.035)'; ctx.fill();
+    ctx.restore();
+
+    const seats = [
+      { av: 0, w: zh ? '男朋友' : 'Boyfriend', spy: false },
+      { av: 2, w: zh ? '伴侣'   : 'Partner',   spy: true  },
+      { av: 1, w: zh ? '男朋友' : 'Boyfriend', spy: false },
+      { av: 3, w: zh ? '男朋友' : 'Boyfriend', spy: false },
+    ];
+    seats.forEach((s, i) => {
+      const cx = 66 + i * 102;
+      // Word pill
+      rrect(cx - 38, 46, 76, 18, 5);
+      ctx.fillStyle = s.spy ? 'rgba(255,107,107,0.24)' : '#1a201d';
+      ctx.fill();
+      ctx.strokeStyle = s.spy ? 'rgba(255,107,107,0.8)' : '#2c3630';
+      ctx.lineWidth = 1; ctx.stroke();
+      ctx.font = 'bold 10.5px -apple-system,"PingFang SC",sans-serif';
+      ctx.textAlign = 'center'; ctx.fillStyle = s.spy ? '#ffb3b3' : '#d6dfd9';
+      ctx.fillText(s.w, cx, 55.5);
+
+      // Avatar circle
+      ctx.beginPath(); ctx.arc(cx, 82, 13, 0, Math.PI * 2);
+      ctx.fillStyle = '#151a17'; ctx.fill();
+      ctx.strokeStyle = s.spy && stage >= 5 ? '#ff6b6b' : '#2d3731';
+      ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.font = '14px -apple-system,sans-serif';
+      portrait(s.av, cx - 10, 72, 20);
+    });
+
+    // Chat bubbles
+    ctx.textAlign = 'left';
+    const msgs = [
+      { side: 'L', av: 0, y: 112, text: zh ? '这个东西有的人有' : 'Some people have one' },
+      { side: 'L', av: 2, y: 140, text: zh ? '我爸有' : 'My dad has one' },
+      { side: 'L', av: 1, y: 168, text: '?' },
+      { side: 'R', av: 3, y: 168, text: '?' },
+    ];
+    msgs.forEach((m, i) => {
+      if (i + 1 > stage) return;
+      ctx.font = '11.5px -apple-system,"PingFang SC",sans-serif';
+      const tw = ctx.measureText(m.text).width;
+      const bw = Math.max(28, tw + 18);
+      if (m.side === 'L') {
+        ctx.font = '13px -apple-system,sans-serif'; ctx.textAlign = 'center';
+        portrait(m.av, 18, m.y + 2, 18);
+        rrect(44, m.y, bw, 22, 9);
+        ctx.fillStyle = '#1a201d'; ctx.fill();
+        ctx.strokeStyle = '#2a332d'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.font = '11px -apple-system,"PingFang SC",sans-serif'; ctx.textAlign = 'left';
+        ctx.fillStyle = '#e5ebe7'; ctx.fillText(m.text, 53, m.y + 11.5);
+      } else {
+        ctx.font = '13px -apple-system,sans-serif'; ctx.textAlign = 'center';
+        portrait(m.av, W - 36, m.y + 2, 18);
+        rrect(W - 44 - bw, m.y, bw, 22, 9);
+        ctx.fillStyle = '#e8c44a'; ctx.fill();
+        ctx.font = 'bold 11.5px -apple-system,"PingFang SC",sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#171306'; ctx.fillText(m.text, W - 44 - bw / 2, m.y + 11.5);
+      }
+    });
+
+    // Elimination pill
+    if (stage >= 5) {
+      const elim = zh ? '● 2号已被投票出局' : '● Player 2 has been voted out';
+      ctx.font = 'bold 10px -apple-system,"PingFang SC",sans-serif';
+      const ew = ctx.measureText(elim).width + 22;
+      rrect((W - ew) / 2, 206, ew, 21, 10);
+      ctx.fillStyle = 'rgba(29,185,84,0.14)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(29,185,84,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.textAlign = 'center'; ctx.fillStyle = '#8ff0b1';
+      ctx.fillText(elim, W / 2, 217);
+    }
+  }
+
+  let timer = 0;
+  function replay() {
+    if (reduced) { draw(5); return; }
+    clearInterval(timer);
+    stepCount = 0; draw(0);
+    timer = setInterval(() => {
+      stepCount++;
+      draw(stepCount);
+      if (stepCount >= 5) { clearInterval(timer); timer = 0; }
+    }, 340);
+  }
+  card.addEventListener('mouseenter', replay);
+  const prevToggle = window.toggleLang;
+  if (prevToggle) window.toggleLang = function() { prevToggle(); draw(stepCount); };
+  sizeUp(); draw(5);
 })();
 </script>
 </body>

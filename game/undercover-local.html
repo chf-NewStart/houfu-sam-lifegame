@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Undercover · Local game</title><link rel="icon" href="/gameicon.png"><style>
+    :root {
+      --bg: #080808;
+      --panel: #101211;
+      --panel2: #151917;
+      --line: #212723;
+      --line2: #2e3832;
+      --text: #e6ebe8;
+      --soft: #b6c0ba;
+      --muted: #76827b;
+      --green: #1db954;
+      --green-hi: #3ee07f;
+      --gold: #e8b04a;
+      --gold-hi: #ffd86b;
+      --coral: #ff6b6b;
+      --coral-bg: rgba(255, 107, 107, 0.16);
+      --violet: #b48cff;
+      --mono: Consolas, 'SF Mono', Menlo, 'Courier New', monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color-scheme: dark;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, button, a, input, select { touch-action: manipulation; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 16px 14px 48px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .wrap { max-width: 780px; margin: 0 auto; }
+
+    /* ── header ── */
+    .pg-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
+    .pg-title { font-family: var(--mono); color: var(--green); font-size: 1.32rem; font-weight: 700; letter-spacing: -0.5px; }
+    .pg-sub { font-family: var(--mono); color: var(--muted); font-size: 0.72rem; margin-top: 3px; line-height: 1.5; }
+    .pg-back { font-family: var(--mono); font-size: 0.72rem; color: var(--green); text-decoration: none; display: inline-block; margin-top: 5px; }
+    .pg-back:hover { text-decoration: underline; }
+    .hdr-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+    .lang-btn, .icon-btn {
+      background: transparent;
+      border: 1px solid var(--green);
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 5px 10px;
+      cursor: pointer;
+      min-height: 32px;
+      transition: background 0.12s;
+    }
+    .icon-btn { border-color: var(--line2); color: var(--soft); }
+    .lang-btn:hover { background: rgba(29,185,84,0.12); }
+    .icon-btn:hover { border-color: var(--green); color: var(--green); }
+
+    /* ── panels & controls ── */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .panel-title {
+      font-family: var(--mono);
+      color: var(--green);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #191e1b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-title .dim { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0.2px; }
+
+    .btn {
+      background: #0c0e0d;
+      border: 1px solid var(--line2);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 8px 14px;
+      min-height: 38px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: border-color 0.12s, background 0.12s, color 0.12s, transform 0.08s;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--green); color: var(--green-hi); }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.36; cursor: not-allowed; }
+    .btn.primary { border-color: var(--green); color: var(--green-hi); background: rgba(29,185,84,0.1); font-weight: 700; }
+    .btn.primary:hover:not(:disabled) { background: rgba(29,185,84,0.2); }
+    .btn.solid { background: var(--green); border-color: var(--green); color: #05160b; font-weight: 700; }
+    .btn.solid:hover:not(:disabled) { background: var(--green-hi); color: #05160b; }
+    .btn.gold { border-color: var(--gold); color: var(--gold-hi); background: rgba(232,176,74,0.08); }
+    .btn.gold:hover:not(:disabled) { background: rgba(232,176,74,0.18); }
+    .btn.danger { border-color: #6b2b2b; color: #ff8e8e; }
+    .btn.danger:hover:not(:disabled) { border-color: var(--coral); background: rgba(255,107,107,0.12); color: #ffb3b3; }
+    .btn.sm { padding: 5px 10px; min-height: 30px; font-size: 0.7rem; }
+
+    .input {
+      width: 100%;
+      min-height: 40px;
+      background: #080a09;
+      border: 1px solid var(--line2);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 0.9rem;
+      padding: 8px 11px;
+      outline: none;
+    }
+    .input:focus { border-color: var(--green); box-shadow: 0 0 0 2px rgba(29,185,84,0.12); }
+    .input::placeholder { color: #546058; }
+    .input.mono { font-family: var(--mono); letter-spacing: 1px; }
+
+    .field-label { font-family: var(--mono); font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 5px; display: block; }
+    .kick-btn {
+      background: none; border: 0; color: #5c6660; cursor: pointer; font-size: 0.78rem; padding: 2px 5px;
+    }
+    .kick-btn:hover { color: var(--coral); }
+
+    .setting-block { margin-bottom: 12px; }
+    .setting-block:last-child { margin-bottom: 0; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      background: #0a0c0b;
+      border: 1px solid var(--line2);
+      color: var(--soft);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 6px 10px;
+      cursor: pointer;
+      transition: all 0.1s;
+    }
+    .chip:hover:not(:disabled) { border-color: var(--green); color: var(--green-hi); }
+    .chip.on { background: rgba(29,185,84,0.16); border-color: var(--green); color: var(--green-hi); font-weight: 700; }
+    .chip:disabled { cursor: default; opacity: 0.6; }
+    .chip.on:disabled { opacity: 1; }
+
+    .role-summary {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--gold-hi);
+      padding: 8px 10px;
+      background: rgba(232,176,74,0.07);
+      border: 1px solid rgba(232,176,74,0.25);
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Top dashed player strip — mimics the iconic word-over-avatar reveal bar */
+    .seat-strip-wrap {
+      padding: 12px 12px 10px;
+      background: #0d100e;
+      border-bottom: 1px solid var(--line);
+    }
+    .seat-strip {
+      border: 1.5px dashed rgba(232, 176, 74, 0.55);
+      border-radius: 10px;
+      padding: 10px 8px 8px;
+      background: rgba(232, 176, 74, 0.025);
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      justify-content: safe center;
+      scrollbar-width: thin;
+      scrollbar-color: #2b332e transparent;
+    }
+    .seat-strip.revealed {
+      border-color: rgba(255, 198, 72, 0.85);
+      background: rgba(232, 176, 74, 0.055);
+    }
+    .p-slot {
+      flex: 0 0 auto;
+      min-width: 72px;
+      max-width: 96px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      text-align: center;
+      position: relative;
+      padding: 2px 3px;
+      border-radius: 8px;
+      transition: transform 0.15s, opacity 0.2s;
+    }
+    .p-slot.dead { opacity: 0.44; }
+    .p-slot.dead .p-av { filter: grayscale(0.75); }
+    .p-slot.speaking .p-av {
+      border-color: var(--green-hi);
+      box-shadow: 0 0 0 3px rgba(29,185,84,0.28), 0 0 14px rgba(29,185,84,0.4);
+    }
+    .p-slot.clickable { cursor: pointer; }
+    .p-slot.clickable:hover .p-av { border-color: var(--coral); transform: scale(1.06); }
+    .p-slot.vote-picked .p-av { border-color: var(--coral); box-shadow: 0 0 0 3px rgba(255,107,107,0.3); }
+
+    .word-pill {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: #1a201c;
+      border: 1px solid #2a332d;
+      color: var(--soft);
+      max-width: 92px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .word-pill.hidden-word { color: #546058; font-family: var(--mono); font-weight: 400; }
+    .word-pill.mine { background: rgba(29,185,84,0.16); border-color: rgba(29,185,84,0.5); color: #9cf5bb; }
+    .word-pill.civ-rev { background: #1c221f; border-color: #36423a; color: #dce4df; }
+    .word-pill.spy-rev { background: rgba(255,107,107,0.22); border-color: rgba(255,107,107,0.72); color: #ffb3b3; box-shadow: 0 0 10px rgba(255,107,107,0.25); }
+    .word-pill.white-rev { background: rgba(180,140,255,0.2); border-color: rgba(180,140,255,0.65); color: #dccaff; }
+
+    .p-av {
+      width: 46px; height: 46px;
+      border-radius: 50%;
+      background: #141916;
+      border: 2px solid #2b342e;
+      display: grid;
+      place-items: center;
+      font-size: 1.55rem;
+      position: relative;
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .p-num {
+      position: absolute;
+      bottom: -3px;
+      right: -4px;
+      font-family: var(--mono);
+      font-size: 0.56rem;
+      font-weight: 700;
+      background: #0a0d0b;
+      border: 1px solid #354039;
+      color: var(--soft);
+      border-radius: 99px;
+      padding: 1px 4px;
+      line-height: 1.1;
+    }
+    .p-out-tag {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: rgba(8,8,8,0.58);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 0.58rem;
+      font-weight: 700;
+      color: var(--coral);
+      letter-spacing: 0.5px;
+    }
+    .p-name {
+      font-size: 0.72rem;
+      color: var(--soft);
+      max-width: 84px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .p-name.me { color: var(--green-hi); font-weight: 600; }
+    .p-state { font-family: var(--mono); font-size: 0.56rem; color: var(--muted); min-height: 12px; }
+    .p-state.speaking { color: var(--green-hi); }
+    .p-state.voted { color: var(--gold-hi); }
+    .p-state.pk { color: var(--coral); font-weight: 700; }
+
+    .sys-pill {
+      align-self: center;
+      font-size: 0.72rem;
+      color: var(--soft);
+      background: rgba(255,255,255,0.05);
+      border: 1px solid #222925;
+      padding: 4px 12px;
+      border-radius: 99px;
+      text-align: center;
+      max-width: 94%;
+      line-height: 1.45;
+    }
+    .sys-pill.elim {
+      background: rgba(29, 185, 84, 0.1);
+      border-color: rgba(29, 185, 84, 0.35);
+      color: #dcf7e5;
+      font-weight: 600;
+    }
+    .sys-pill.elim::before {
+      content: '● ';
+      color: var(--green-hi);
+    }
+    .sys-pill.vote {
+      font-family: var(--mono);
+      font-size: 0.67rem;
+      color: var(--muted);
+      border-radius: 8px;
+      background: rgba(15, 19, 17, 0.9);
+    }
+
+    .result-card {
+      align-self: center;
+      width: min(100%, 520px);
+      background: linear-gradient(180deg, rgba(232,176,74,0.11), rgba(16,18,17,0.96));
+      border: 1px solid rgba(232,176,74,0.5);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+      margin-top: 4px;
+    }
+    .result-card.civ {
+      background: linear-gradient(180deg, rgba(29,185,84,0.13), rgba(16,18,17,0.96));
+      border-color: rgba(29,185,84,0.55);
+    }
+    .result-title { font-size: 1.08rem; font-weight: 700; color: var(--gold-hi); margin-bottom: 6px; }
+    .result-card.civ .result-title { color: var(--green-hi); }
+    .result-words {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 10px 0;
+    }
+    .rw-box {
+      background: #0c0f0d;
+      border: 1px solid var(--line2);
+      border-radius: 8px;
+      padding: 7px 12px;
+      min-width: 130px;
+    }
+    .rw-box.spy { border-color: rgba(255,107,107,0.55); background: rgba(255,107,107,0.08); }
+    .rw-lbl { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+    .rw-val { font-size: 0.98rem; font-weight: 700; color: var(--text); margin-top: 2px; }
+    .rw-box.spy .rw-val { color: #ffb3b3; }
+
+    /* ── Pass & Play UI ── */
+    .pp-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .pp-player-row {
+      display: flex; align-items: center; gap: 6px;
+      background: #0b0d0c; border: 1px solid var(--line); padding: 6px 8px;
+    }
+    .pp-av-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line2);
+      background: #141916; font-size: 1.15rem; cursor: pointer; flex-shrink: 0;
+    }
+    .pp-player-row .input { min-height: 34px; padding: 4px 8px; font-size: 0.84rem; }
+
+    .reveal-stage {
+      text-align: center;
+      padding: 28px 18px;
+      background: radial-gradient(circle at 50% 30%, #141a16 0%, #0b0d0c 70%);
+      border: 1px solid var(--line);
+    }
+    .reveal-av { font-size: 3.2rem; margin-bottom: 8px; }
+    .reveal-name { font-size: 1.2rem; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+    .reveal-sub { font-size: 0.82rem; color: var(--muted); margin-bottom: 18px; }
+    .reveal-word-card {
+      display: inline-block;
+      min-width: 210px;
+      padding: 18px 26px;
+      border-radius: 12px;
+      border: 1.5px solid var(--gold);
+      background: rgba(232,176,74,0.09);
+      margin-bottom: 18px;
+    }
+    .reveal-word-card.white { border-color: var(--violet); background: rgba(180,140,255,0.1); }
+    .reveal-word-big { font-size: 1.65rem; font-weight: 800; color: var(--gold-hi); letter-spacing: 0.5px; }
+    .reveal-word-card.white .reveal-word-big { color: #e0d1ff; }
+    .reveal-word-tip { font-size: 0.74rem; color: var(--soft); margin-top: 6px; }
+
+    .pp-vote-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .pp-vote-card {
+      background: #0d100e;
+      border: 1px solid var(--line2);
+      padding: 11px 8px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .pp-vote-card:hover { border-color: var(--coral); background: rgba(255,107,107,0.07); }
+    .pp-vote-card.picked { border-color: var(--coral); background: rgba(255,107,107,0.16); }
+    .pp-vote-card.dead { opacity: 0.35; cursor: default; pointer-events: none; }
+    .pp-vote-av { font-size: 1.6rem; }
+    .pp-vote-nm { font-size: 0.84rem; font-weight: 600; color: var(--text); }
+
+    .custom-word-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    @media (max-width: 520px) { .custom-word-row { grid-template-columns: 1fr; } }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 560px) {
+      body { padding: 12px 10px 36px; }
+      .panel { padding: 11px; }
+      .p-slot { min-width: 64px; }
+      .p-av { width: 42px; height: 42px; font-size: 1.4rem; }
+    }
+  </style></head><body><main class="wrap">
+<header class="pg-header"><div><h1 class="pg-title" id="localTitle"></h1><a class="pg-back" href="undercover.html" id="onlineLink"></a></div><button type="button" class="lang-btn" id="language"></button></header>
+<div id="passPlayScreen"></div></main><script src="undercover-words.js?v=2"></script><script src="undercover-online.js?v=2"></script><script>
+'use strict';
+const O=window.UndercoverOnline, W=window.UndercoverWords;
+let lang=navigator.language.startsWith('zh')?'zh':'en';
+try { lang=localStorage.getItem('arcade_lang')||lang; } catch {}
+function showScreen(name) { if(name==='home') location.href='undercover.html'; else renderPassPlay(); }
+function $(id) { return document.getElementById(id); }
+function t(en, zh) { return lang === 'zh' ? zh : en; }
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function seatLabel(p) {
+  const num = p.seat + 1;
+  if (p.name) return `${num}${lang === 'zh' ? '号' : ''} · ${p.name}`;
+  return lang === 'zh' ? `${num}号` : `Player ${num}`;
+}
+const pp = {
+  stage: 'setup', // 'setup' | 'pass' | 'peek' | 'play' | 'over'
+  players: [
+    { avatar: 0, name: '' },
+    { avatar: 1, name: '' },
+    { avatar: 2, name: '' },
+    { avatar: 3, name: '' },
+  ],
+  settings: O.defaultSettings(lang === 'zh' ? 'zh' : 'en'),
+  usedPairs: [],
+  useCustom: false,
+  customCiv: '',
+  customSpy: '',
+  game: null,
+  dealIdx: 0,
+  pickedOut: null,
+  peekSeat: -1,
+};
+
+function ppAddPlayer() {
+  if (pp.players.length >= O.MAX_PLAYERS) return;
+  const taken = new Set(pp.players.map(p => p.avatar));
+  let av = 0;
+  while (taken.has(av) && av < O.AVATARS.length - 1) av++;
+  pp.players.push({ avatar: av, name: '' });
+  renderPassPlay();
+}
+
+function ppRemovePlayer(idx) {
+  if (pp.players.length <= O.MIN_PLAYERS) return;
+  pp.players.splice(idx, 1);
+  renderPassPlay();
+}
+
+function ppCycleAvatar(idx) {
+  pp.players[idx].avatar = (pp.players[idx].avatar + 1) % O.AVATARS.length;
+  renderPassPlay();
+}
+
+function ppSetName(idx, val) {
+  pp.players[idx].name = O.cleanName(val);
+}
+
+function ppSetSetting(patch) {
+  pp.settings = O.cleanSettings(Object.assign({}, pp.settings, patch));
+  renderPassPlay();
+}
+
+function ppStartGame() {
+  let picked;
+  if (pp.useCustom) {
+    const custom = W.customPair(pp.customCiv, pp.customSpy);
+    if (!custom) {
+      alert(t('Please enter both custom words first.', '请先输入两个自定义词语。'));
+      return;
+    }
+    picked = { pair: custom, flipped: Math.random() >= 0.5 };
+  } else {
+    picked = W.pickPair(pp.settings.category, pp.usedPairs);
+    if (picked.pair.id !== 'custom') pp.usedPairs = pp.usedPairs.filter(id => id !== picked.pair.id).concat(picked.pair.id);
+  }
+  const fakeRoom = {
+    match: 1,
+    epoch: 1,
+    settings: pp.settings,
+    seats: pp.players.map((p, i) => ({
+      pid: 'localplayer' + String(i).padStart(4, '0'),
+      avatar: p.avatar,
+      name: p.name,
+    })),
+  };
+  pp.game = O.startGame(fakeRoom, picked, Date.now());
+  pp.dealIdx = 0;
+  pp.pickedOut = null;
+  pp.peekSeat = -1;
+  pp.stage = 'pass';
+  renderPassPlay();
+}
+
+function ppRevealCurrent() {
+  pp.stage = 'peek';
+
+  renderPassPlay();
+}
+
+function ppNextDeal() {
+  pp.dealIdx++;
+  if (pp.dealIdx >= pp.game.players.length) {
+    pp.stage = 'play';
+
+  } else {
+    pp.stage = 'pass';
+  }
+  renderPassPlay();
+}
+
+function ppPickElim(seat) {
+  pp.pickedOut = pp.pickedOut === seat ? null : seat;
+  renderPassPlay();
+}
+
+function ppConfirmElim() {
+  if (pp.pickedOut == null || !pp.game) return;
+  const g = pp.game;
+  const out = g.players[pp.pickedOut];
+  if (!out || !out.alive) return;
+  out.alive = false;
+  out.eliminatedRound = g.round;
+  pp.pickedOut = null;
+  pp.peekSeat = -1;
+
+  const roleSuffixEn = g.revealRoleOnElim ? ` (${O.roleLabel(out.role, 'en')})` : '';
+  const roleSuffixZh = g.revealRoleOnElim ? `（${O.roleLabel(out.role, 'zh')}）` : '';
+  g.chat.push({
+    id: ++g.nextMsgId,
+    kind: 'elim',
+    seat: out.seat,
+    en: `${O.AVATARS[out.avatar]} ${O.seatDisplayName(out, 'en')} has been voted out${roleSuffixEn}`,
+    zh: `${O.AVATARS[out.avatar]} ${O.seatDisplayName(out, 'zh')} 已被投票出局${roleSuffixZh}`,
+  });
+
+  // Check win
+  let civ = 0, bad = 0;
+  for (const p of g.players) {
+    if (!p.alive) continue;
+    if (p.role === 'civilian') civ++;
+    else bad++;
+  }
+  if (bad === 0 || bad >= civ) {
+    g.phase = 'over';
+    g.winner = bad === 0 ? 'civilians' : 'undercover';
+    pp.stage = 'over';
+
+  } else {
+    g.round++;
+
+  }
+  renderPassPlay();
+}
+
+function renderPassPlay() {
+  const root = $('passPlayScreen');
+  if (pp.stage === 'setup') {
+    const n = pp.players.length;
+    const s = pp.settings;
+    const counts = O.resolveRoleCounts(n, s);
+    const rows = pp.players.map((p, i) => `
+      <div class="pp-player-row">
+        <button type="button" class="pp-av-btn" onclick="ppCycleAvatar(${i})" title="${t('Tap to change avatar', '点击换头像')}">${O.AVATARS[p.avatar]}</button>
+        <input class="input" maxlength="14" value="${esc(p.name)}" oninput="ppSetName(${i}, this.value)" placeholder="${t(`Player ${i + 1}`, `${i + 1}号玩家`)}">
+        ${n > O.MIN_PLAYERS ? `<button class="kick-btn" type="button" onclick="ppRemovePlayer(${i})">✕</button>` : ''}
+      </div>
+    `).join('');
+
+    const langChips = [['zh', '中文词库'], ['en', 'English'], ['both', t('Bilingual', '中英双语')]].map(([v, l]) =>
+      `<button type="button" class="chip ${s.wordLang === v ? 'on' : ''}" onclick="ppSetSetting({wordLang:'${v}'})">${esc(l)}</button>`
+    ).join('');
+
+    const catChips = W.CATEGORIES.map(c =>
+      `<button type="button" class="chip ${!pp.useCustom && s.category === c.id ? 'on' : ''}" onclick="pp.useCustom=false;ppSetSetting({category:'${c.id}'})">${esc(t(c.en, c.zh))} (${W.pairsFor(c.id).length})</button>`
+    ).join('') + `<button type="button" class="chip ${pp.useCustom ? 'on' : ''}" onclick="pp.useCustom=!pp.useCustom;renderPassPlay()">${t('Custom Words', '自定义词组')}</button>`;
+
+    const spyChips = [[0, t('Auto', '自动')], [1, '1'], [2, '2'], [3, '3']].map(([v, l]) =>
+      `<button type="button" class="chip ${s.undercovers === v ? 'on' : ''}" onclick="ppSetSetting({undercovers:${v}})">${esc(l)}</button>`
+    ).join('');
+
+    root.innerHTML = `
+      <div class="panel">
+        <div class="panel-title">
+          <span>${t(`// pass & play players (${n}/${O.MAX_PLAYERS})`, `// 同机玩家列表（${n}/${O.MAX_PLAYERS}）`)}</span>
+          <button class="btn sm" type="button" onclick="showScreen('home')">${t('← Back', '← 返回')}</button>
+        </div>
+        <div class="pp-players">${rows}</div>
+        <button class="btn sm primary" type="button" onclick="ppAddPlayer()" ${n >= O.MAX_PLAYERS ? 'disabled' : ''}>+ ${t('Add Player', '添加玩家')}</button>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><span>${t('// settings', '// 游戏设置')}</span></div>
+        <div class="setting-block">
+          <span class="field-label">${t('Word Language', '词库语言')}</span>
+          <div class="chip-row">${langChips}</div>
+        </div>
+        <div class="setting-block">
+          <span class="field-label">${t('Word Pack', '词库主题')}</span>
+          <div class="chip-row">${catChips}</div>
+          ${pp.useCustom ? `<div class="custom-word-row">
+            <input class="input" maxlength="24" value="${esc(pp.customCiv)}" oninput="pp.customCiv=this.value" placeholder="${t('Word A (e.g. Boyfriend)', '词语 A（如：男朋友）')}">
+            <input class="input" maxlength="24" value="${esc(pp.customSpy)}" oninput="pp.customSpy=this.value" placeholder="${t('Word B (e.g. Partner)', '词语 B（如：伴侣）')}">
+          </div>` : ''}
+        </div>
+        <div class="setting-block">
+          <span class="field-label">${t('Undercovers & Mr. White', '卧底与白板')}</span>
+          <div class="chip-row">
+            ${spyChips}
+            <button type="button" class="chip ${s.mrWhite ? 'on' : ''}" onclick="ppSetSetting({mrWhite:${!s.mrWhite}})">${t('Mr. White (5+ players)', '白板（至少5人）')}: ${s.mrWhite ? t('ON', '开') : t('OFF', '关')}</button>
+          </div>
+        </div>
+        <div class="setting-block">
+          <span class="field-label">${t('Does the undercover know their role?', '卧底知道自己的身份吗？')}</span>
+          <div class="chip-row">
+            ${[false, true].map(on => `<button type="button" aria-pressed="${s.undercoverKnows === on}" class="chip ${s.undercoverKnows === on ? 'on' : ''}" onclick="ppSetSetting({undercoverKnows:${on}})">${on ? t('Yes','是') : t('No','否')}</button>`).join('')}
+          </div>
+        </div>
+        <div class="role-summary">
+          <span>${t(`${n} players → ${counts.civilians} Civilian · ${counts.undercovers} Undercover${counts.white ? ' · 1 Mr. White' : ''}`,
+            `${n} 人 → ${counts.civilians} 平民 · ${counts.undercovers} 卧底${counts.white ? ' · 1 白板' : ''}`)}</span>
+        </div>
+        <div style="margin-top:12px;">
+          <button class="btn solid" style="width:100%;" type="button" onclick="ppStartGame()">${t('› DEAL SECRET WORDS', '› 开始发词')}</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const g = pp.game;
+  if (pp.stage === 'pass' || pp.stage === 'peek') {
+    const p = g.players[pp.dealIdx];
+    const name = seatLabel(p);
+    const wordText = p.role === 'white'
+      ? t('MR. WHITE (BLANK)', '你是白板（无词）')
+      : W.formatWord(p.word, g.wordLang, lang);
+    root.innerHTML = `
+      <div class="reveal-stage">
+        <div style="font-family:var(--mono);font-size:0.7rem;color:var(--muted);margin-bottom:14px;">
+          ${t(`WORD DEAL · ${pp.dealIdx + 1} / ${g.players.length}`, `发词进度 · ${pp.dealIdx + 1} / ${g.players.length}`)}
+        </div>
+        <div class="reveal-av">${O.AVATARS[p.avatar]}</div>
+        <div class="reveal-name">${esc(name)}</div>
+        ${pp.stage === 'pass'
+          ? `<div class="reveal-sub">${t('Pass the phone to this player. Nobody else look!', '请把手机交给这位玩家，其他人不要偷看！')}</div>
+             <button class="btn solid" type="button" onclick="ppRevealCurrent()">${t('👁 TAP TO REVEAL MY WORD', '👁 点击查看我的词语')}</button>`
+          : `<div class="reveal-word-card ${p.role === 'white' ? 'white' : ''}">
+               <div class="reveal-word-big">${esc(wordText)}</div>
+               ${pp.settings.undercoverKnows && p.role === 'undercover' ? `<b>${t('You’re the undercover', '你是卧底')}</b>` : ''}
+               <div class="reveal-word-tip">${p.role === 'white'
+                 ? t('Listen carefully and blend in!', '仔细听大家描述，靠演技蒙混过关！')
+                 : t('Memorize it — don\'t say it out loud!', '记在心里，发言时不能说出原词！')}</div>
+             </div>
+             <div>
+               <button class="btn primary" type="button" onclick="ppNextDeal()">
+                 ${pp.dealIdx + 1 < g.players.length ? t('HIDE & PASS TO NEXT ›', '记住了，隐藏并传给下一位 ›') : t('EVERYONE READY — START DISCUSSION ›', '全员看完，开始发言讨论 ›')}
+               </button>
+             </div>`}
+        <div style="margin-top:20px;">
+          <button class="btn sm" type="button" onclick="pp.stage='setup';renderPassPlay()">${t('Cancel', '取消')}</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  // 'play' or 'over'
+  const isOver = pp.stage === 'over';
+  const alive = O.aliveSeats(g);
+  const firstSeat = g.turnOrder && g.turnOrder.length ? (g.round === 1 ? g.turnOrder[0] : alive[(g.round - 1) % alive.length]) : 0;
+  const firstP = g.players[firstSeat] || g.players[0];
+
+  const stripHtml = g.players.map(p => {
+    let pill;
+    if (isOver) {
+      const txt = p.role === 'white' ? t('BLANK', '白板') : W.formatWord(p.word, g.wordLang, lang);
+      const cls = p.role === 'undercover' ? 'spy-rev' : (p.role === 'white' ? 'white-rev' : 'civ-rev');
+      pill = `<div class="word-pill ${cls}">${esc(txt)}</div>`;
+    } else {
+      pill = `<div class="word-pill hidden-word">${p.alive ? '?' : '✕'}</div>`;
+    }
+    return `<div class="p-slot ${p.alive ? '' : 'dead'}">
+      ${pill}
+      <div class="p-av">${O.AVATARS[p.avatar]}<span class="p-num">${p.seat + 1}</span>${!p.alive ? `<span class="p-out-tag">${t('OUT', '出局')}</span>` : ''}</div>
+      <div class="p-name">${esc(O.seatDisplayName(p, lang))}</div>
+      <div class="p-state">${isOver ? esc(O.roleLabel(p.role, lang)) : ''}</div>
+    </div>`;
+  }).join('');
+
+  const historyHtml = g.chat.filter(m => m.kind === 'elim').map(m =>
+    `<div class="sys-pill elim" style="margin:4px auto;">${esc(lang === 'zh' ? m.zh : m.en)}</div>`
+  ).join('');
+
+  if (isOver) {
+    const civW = W.formatWord(g.civWord, g.wordLang, lang);
+    const spyW = W.formatWord(g.spyWord, g.wordLang, lang);
+    root.innerHTML = `
+      <div class="panel">
+        <div class="seat-strip revealed" style="margin-bottom:14px;">${stripHtml}</div>
+        ${historyHtml}
+        <div class="result-card ${g.winner === 'civilians' ? 'civ' : ''}" style="margin:12px auto 0;">
+          <div class="result-title">${g.winner === 'civilians'
+            ? t('🎉 CIVILIANS WIN!', '🎉 平民胜利！')
+            : (g.winner === 'undercover'
+              ? t('🕵️ UNDERCOVER WINS!', '🕵️ 卧底胜利！')
+              : t('🃏 ALL WORDS REVEALED', '🃏 全员底牌已揭晓'))}</div>
+          <div class="result-words">
+            <div class="rw-box"><div class="rw-lbl">${t('Civilian Word', '平民词')}</div><div class="rw-val">${esc(civW)}</div></div>
+            <div class="rw-box spy"><div class="rw-lbl">${t('Undercover Word', '卧底词')}</div><div class="rw-val">${esc(spyW)}</div></div>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px;">
+            <button class="btn solid" type="button" onclick="ppStartGame()">${t('› PLAY AGAIN (NEW WORD)', '› 再来一局（换新词）')}</button>
+            <button class="btn" type="button" onclick="pp.stage='setup';renderPassPlay()">${t('Edit Players / Pack', '修改人数与词库')}</button>
+            <button class="btn" type="button" onclick="showScreen('home')">${t('Home', '首页')}</button>
+          </div>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const voteCards = g.players.map(p => `
+    <button type="button" class="pp-vote-card ${p.alive ? '' : 'dead'} ${pp.pickedOut === p.seat ? 'picked' : ''}" onclick="ppPickElim(${p.seat})">
+      <div class="pp-vote-av">${O.AVATARS[p.avatar]}</div>
+      <div class="pp-vote-nm">${esc(seatLabel(p))}</div>
+      <div style="font-family:var(--mono);font-size:0.62rem;color:var(--muted);">${p.alive ? t('Tap to select', '点击选中') : t('OUT', '已出局')}</div>
+    </button>
+  `).join('');
+
+  let peekHtml = '';
+  if (pp.peekSeat >= 0) {
+    const pk = g.players[pp.peekSeat];
+    const w = pk.role === 'white' ? t('MR. WHITE (BLANK)', '白板（无词）') : W.formatWord(pk.word, g.wordLang, lang);
+    peekHtml = `<div style="margin-top:10px;padding:10px;border:1px dashed var(--gold);background:rgba(232,176,74,0.08);display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <span>${O.AVATARS[pk.avatar]} ${esc(O.seatDisplayName(pk, lang))}: <b style="color:var(--gold-hi);">${esc(w)}</b>${pp.settings.undercoverKnows && pk.role === 'undercover' ? t(' · You’re the undercover', ' · 你是卧底') : ''}</span>
+      <button class="btn sm" type="button" onclick="pp.peekSeat=-1;renderPassPlay()">${t('Hide', '隐藏')}</button>
+    </div>`;
+  }
+
+  root.innerHTML = `
+    <div class="panel">
+      <div class="panel-title">
+        <span>${t(`// round ${g.round} · ${alive.length} alive`, `// 第 ${g.round} 轮 · 存活 ${alive.length} 人`)}</span>
+        <button class="btn sm" type="button" onclick="pp.stage='setup';renderPassPlay()">${t('Restart', '重新设置')}</button>
+      </div>
+      <div class="seat-strip" style="margin-bottom:10px;">${stripHtml}</div>
+      ${historyHtml}
+      <div style="font-size:0.84rem;color:var(--soft);margin:10px 0;line-height:1.55;">
+        ${t(`Start speaking from <b>${O.AVATARS[firstP.avatar]} ${esc(O.seatDisplayName(firstP, 'en'))}</b> going clockwise. Once everyone has spoken, point on 3-2-1 and tap who got voted out:`,
+          `建议从 <b>${O.AVATARS[firstP.avatar]} ${esc(O.seatDisplayName(firstP, 'zh'))}</b> 开始顺时针轮流描述。全员发言后一起指认，点击被投出局的玩家：`)}
+      </div>
+      <div class="pp-vote-grid">${voteCards}</div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="btn danger" type="button" onclick="ppConfirmElim()" ${pp.pickedOut == null ? 'disabled' : ''}>
+          ${pp.pickedOut != null
+            ? t(`ELIMINATE ${O.seatDisplayName(g.players[pp.pickedOut], 'en').toUpperCase()}`, `确认淘汰 ${O.seatDisplayName(g.players[pp.pickedOut], 'zh')}`)
+            : t('Tap a player above to eliminate', '请先点选上方要淘汰的玩家')}
+        </button>
+        <button class="btn sm" type="button" onclick="pp.stage='over';pp.game.phase='over';renderPassPlay()">${t('Reveal All Words', '直接翻牌结束')}</button>
+      </div>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid #191e1b;">
+        <span class="field-label">${t('Forgot your word? Tap your seat privately to peek:', '忘记自己的词了？私下点自己头像偷看一眼：')}</span>
+        <div class="chip-row">
+          ${g.players.filter(p => p.alive).map(p => `<button type="button" class="chip" onclick="pp.peekSeat=${p.seat};renderPassPlay()">${O.AVATARS[p.avatar]} ${p.seat + 1}${lang === 'zh' ? '号' : ''}</button>`).join('')}
+        </div>
+        ${peekHtml}
+      </div>
+    </div>`;
+}
+
+
+function labels() {
+  document.documentElement.lang=lang==='zh'?'zh-CN':'en';
+  $('onlineLink').textContent=t('Online rooms','联机房间'); $('localTitle').textContent=t('Local game','同机游戏');
+  $('language').textContent=t('中文','English'); renderPassPlay();
+}
+$('language').onclick=()=>{lang=lang==='zh'?'en':'zh';try{localStorage.setItem('arcade_lang',lang)}catch{}labels()};
+labels();</script></body></html>

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#171c19" />
+    <meta
+      name="description"
+      content="Play Undercover with 3–10 friends. Join a room from your own phone, describe your secret word in chat and vote. In English and Chinese."
+    />
+    <title>Undercover · 谁是卧底 | Life Game Arcade</title>
+    <link rel="icon" href="/gameicon.png" />
+    <link rel="stylesheet" href="undercover.css?v=2" />
+    <script defer src="undercover-room.js?v=2"></script>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="site-header">
+        <a class="brand" href="/arcade.html"
+          ><span class="brand-icon" aria-hidden="true">•••</span> <span>Life Game <b>Arcade</b></span></a
+        >
+        <nav>
+          <button class="nav-action" id="rulesBtn" type="button" data-zh="玩法说明">How to play</button>
+          <button class="lang" id="langBtn" type="button" lang="zh">中文</button>
+        </nav>
+      </header>
+      <main>
+        <section id="homeScreen">
+          <div class="home-grid">
+            <div class="poster">
+              <div class="poster-top">
+                <span class="player-icon" aria-hidden="true"></span
+                ><span data-zh="3–10 人">3–10 players</span>
+              </div>
+              <h1 data-zh="谁是卧底">Undercover</h1>
+              <p data-zh="大多数人拿到同一个词，卧底的词稍有不同。听听谁的描述露出了马脚。">
+                Most players get the same word. The undercover gets a different one. Who sounds a little off?
+              </p>
+              <div class="lineup" aria-hidden="true">
+                <div class="mugshot first">
+                  <i class="face" style="--x: 66.6667%; --y: 0%"></i><span data-zh="平民">Civilian</span>
+                </div>
+                <div class="mugshot second">
+                  <i class="face" style="--x: 33.3333%; --y: 0%"></i><span data-zh="卧底">Undercover</span>
+                </div>
+                <div class="mugshot third">
+                  <i class="face" style="--x: 0%; --y: 0%"></i><span data-zh="平民">Civilian</span>
+                </div>
+                <i class="suspect">?</i>
+              </div>
+            </div>
+            <div class="entry">
+              <h2 data-zh="和朋友一起玩">Play with friends</h2>
+              <p class="lede" data-zh="各自用手机进入同一个聊天室。">
+                One chat room. Everyone on their own device.
+              </p>
+              <form id="entryForm">
+                <fieldset class="entry-modes">
+                  <legend class="sr" data-zh="选择房间">Choose a room</legend>
+                  <label
+                    ><input type="radio" name="mode" value="create" checked /><span data-zh="创建房间"
+                      >Create room</span
+                    ></label
+                  >
+                  <label
+                    ><input type="radio" name="mode" value="join" /><span data-zh="加入房间"
+                      >Join room</span
+                    ></label
+                  >
+                </fieldset>
+                <label class="field" for="myNameInput" data-zh="你的昵称">Your nickname</label>
+                <div class="identity">
+                  <button class="avatar-button" type="button" id="avatarBtn" aria-haspopup="dialog">
+                    <i class="face"></i><span aria-hidden="true">▾</span>
+                  </button>
+                  <input
+                    id="myNameInput"
+                    maxlength="14"
+                    autocomplete="nickname"
+                    data-placeholder-en="Choose a nickname"
+                    data-placeholder-zh="给自己取个名字"
+                    placeholder="Choose a nickname"
+                  />
+                </div>
+                <div id="joinFields" hidden>
+                  <label class="field" for="joinCodeInput" data-zh="房间码或邀请链接"
+                    >Room code or invite link</label
+                  >
+                  <input
+                    id="joinCodeInput"
+                    maxlength="240"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    autocomplete="off"
+                    placeholder="ABCDEFG"
+                  />
+                </div>
+                <button type="submit" class="button primary enter" id="enterBtn" data-zh="创建聊天室">
+                  Create chat room
+                </button>
+                <p class="hint" id="entryHint" data-zh="创建后，把邀请链接发给朋友即可。">
+                  You’ll get an invite link to share with friends.
+                </p>
+                <p id="homeStatus" role="status" class="feedback" hidden></p>
+              </form>
+              <p class="local-note" id="localNotice" hidden>
+                <span data-zh="要邀请其他设备上的朋友，请">To invite friends on other devices, </span
+                ><a href="https://lifegameproject.com/game/undercover.html" data-zh="打开线上版。"
+                  >open the live game.</a
+                >
+              </p>
+            </div>
+          </div>
+          <section class="how" aria-labelledby="howTitle">
+            <h2 id="howTitle" data-zh="玩法">How it works</h2>
+            <div class="how-grid">
+              <article>
+                <span class="step-icon card-icon" aria-hidden="true"></span>
+                <div>
+                  <h3 data-zh="查看你的词">Peek at your word</h3>
+                  <p data-zh="发词后，在自己的屏幕上查看秘密词。">
+                    Open your private word card when the host starts.
+                  </p>
+                </div>
+              </article>
+              <article>
+                <span class="step-icon bubble-icon" aria-hidden="true"></span>
+                <div>
+                  <h3 data-zh="在群里给线索">Drop a clue</h3>
+                  <p data-zh="轮流在群里描述自己的词，别直接说出答案。">
+                    Take turns describing your word in the room chat.
+                  </p>
+                </div>
+              </article>
+              <article>
+                <span class="step-icon vote-icon" aria-hidden="true">×</span>
+                <div>
+                  <h3 data-zh="投出卧底">Vote out the spy</h3>
+                  <p data-zh="比较大家的线索，投票给你怀疑的人。">
+                    Compare clues and cast your vote for the odd one out.
+                  </p>
+                </div>
+              </article>
+            </div>
+          </section>
+        </section>
+        <section id="roomScreen" hidden aria-labelledby="roomTitle">
+          <header class="room-head">
+            <div>
+              <span class="kicker" data-zh="谁是卧底">Undercover</span>
+              <h1 id="roomTitle" data-zh="聊天室">Chat room</h1>
+            </div>
+            <div class="room-links">
+              <button type="button" class="code" id="codeBtn"></button
+              ><button type="button" class="button primary" id="inviteBtn" data-zh="邀请好友">
+                Invite friends</button
+              ><button type="button" class="text-btn" id="leaveBtn" data-zh="离开">Leave</button>
+            </div>
+          </header>
+          <p id="networkStatus" role="status" class="notice" hidden></p>
+          <div class="room-grid">
+            <aside class="room-side">
+              <details id="rosterDetails" open>
+                <summary>
+                  <span data-zh="房间成员">Players</span><span id="seatCount" class="count"></span>
+                </summary>
+                <div id="roster"></div>
+              </details>
+              <div id="sideFooter">
+                <span id="packText"></span
+                ><button type="button" id="settingsBtn" class="text-btn" data-zh="对局设置">
+                  Game settings
+                </button>
+              </div>
+            </aside>
+            <section class="channel" aria-labelledby="chatTitle">
+              <header class="channel-head">
+                <h2 id="chatTitle" data-zh="房间聊天">Room chat</h2>
+                <span id="phase"></span>
+              </header>
+              <div id="stage" class="stage"></div>
+              <div
+                id="chatFeed"
+                role="log"
+                aria-live="polite"
+                aria-relevant="additions"
+                aria-label="Room chat"
+              ></div>
+              <div class="composer">
+                <div id="composeModes" hidden>
+                  <button type="button" data-compose="clue" data-zh="回合线索">Turn clue</button
+                  ><button type="button" data-compose="chat" data-zh="普通消息">Chat message</button>
+                </div>
+                <form id="chatForm">
+                  <label class="sr" for="chatInput" id="chatLabel" data-zh="消息">Message</label
+                  ><input
+                    type="text"
+                    id="chatInput"
+                    maxlength="120"
+                    autocomplete="off"
+                    enterkeyhint="send"
+                  /><button class="button primary" id="sendBtn" type="submit" data-zh="发送">Send</button>
+                </form>
+                <p class="feedback" id="roomStatus" role="status" hidden></p>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+    <dialog id="panel" aria-labelledby="panelTitle">
+      <div class="dialog-head">
+        <h2 id="panelTitle"></h2>
+        <button id="closePanel" class="close" type="button" aria-label="Close">×</button>
+      </div>
+      <div id="panelBody"></div>
+    </dialog>
+    <noscript>This game requires JavaScript. 此游戏需要启用 JavaScript。</noscript>
+  </body>
+</html>
