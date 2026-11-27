@@ -14,6 +14,14 @@ class_name = "Room"
 tag = "v1"
 new_sqlite_classes = ["Room"]
 
+[[durable_objects.bindings]]
+name = "UNDERCOVER"
+class_name = "UndercoverRoom"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["UndercoverRoom"]
+
 # Only your own pages (and the Manilha app, which sends
 # Origin: https://lifegameproject.com) may open rooms.
 [vars]

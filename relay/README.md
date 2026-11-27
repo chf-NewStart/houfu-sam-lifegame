@@ -7,10 +7,9 @@ mainland China, so a game with a friend there could not connect at all. It did
 not even fail: it sat on "连接中…" forever.
 
 One Durable Object per room code holds that room's state; every player keeps a
-WebSocket open to it. The relay knows nothing about any game — a room is a flat
-map of key to JSON value, and whoever writes a key, everyone in that room is
-told. On top of that it keeps presence: a socket may name itself with `?id=…`,
-and the room tells everyone which ids are connected.
+WebSocket open to it. Manilha and gomoku use a shared map with presence at
+`/room/<code>`. Undercover uses a separate room type at `/undercover/<code>`
+that deals private words and enforces turns and voting on the server.
 
 Who uses it:
 
@@ -21,7 +20,36 @@ Who uses it:
 - **gomoku** can use it too: set `RELAY` in `game/gomoku.html` (empty means
   it keeps using Firebase).
 
-## Messages
+- **Undercover** (`game/undercover.html`) uses the dedicated room protocol below.
+
+## Undercover rooms
+
+Clients connect to `/undercover/<7-character code>` and send
+`{t:"hello", mode:"create"|"join"|"resume", token, name, avatar}`. A client
+generates 32 random bytes for its private seat credential and encodes them as
+64 lowercase hex characters. Only the room code belongs in an invite link.
+The room stores the token digest and binds the authenticated seat to the
+socket. Reconnecting with the same token restores the seat and replaces its
+old connection. Host controls transfer to a connected member when needed.
+
+The server sends each member a `state` message with their public seat ID, the
+roster, room settings, recent messages and their own game view. During a match
+only that member's word is included. If the host enables the informed option,
+undercover players privately receive their role. Final results show everyone's
+words and roles. The host can change settings in the lobby and start a game
+with 3–10 connected members.
+
+`chat` takes up to 280 characters and works in every phase, including after
+elimination. `clue` takes up to 120 characters on the speaker's turn and
+`vote` takes a target seat. Host controls include `skip` for an offline
+speaker, `tally` after every connected eligible voter has voted, and `lobby` to
+return the group to the lobby. A client can send `leave` to relinquish its seat.
+An optional unique `requestId` on an action yields an `ack` or `error` with the
+same ID. Recent successful IDs survive reconnection for safe retries. The room
+retains up to 160 recent events within a 48 KB transcript and expires after
+six hours without activity.
+
+## Shared map messages
 
 Client → room:
 

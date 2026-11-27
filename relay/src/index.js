@@ -29,6 +29,8 @@
  *   {"t":"who","ids":[ids]}           who is connected
  */
 
+export { UndercoverRoom } from './undercover.js';
+
 const ROOM_TTL = 6 * 60 * 60 * 1000;      // a room nobody has touched in six hours is gone
 const STALE_AFTER = 45 * 1000;            // no ping for this long: the socket is gone
 const MAX_VALUE = 64 * 1024;              // one key's JSON; a truco game state is ~5 KB
@@ -40,8 +42,9 @@ export default {
     if (url.pathname === '/' || url.pathname === '/health') {
       return new Response('lifegame relay: ok\n', { headers: { 'content-type': 'text/plain' } });
     }
+    const undercover = url.pathname.match(/^\/undercover\/([A-HJ-NP-Z2-9]{7})$/);
     const m = url.pathname.match(/^\/room\/([A-Za-z0-9]{4,16})$/);
-    if (!m) return new Response('not found', { status: 404 });
+    if (!undercover && !m) return new Response('not found', { status: 404 });
 
     // Only the pages this is for. ALLOW_ORIGINS unset means allow anything,
     // so a fresh deploy works before it has been configured. The Manilha iOS
@@ -56,8 +59,9 @@ export default {
     if (req.headers.get('Upgrade') !== 'websocket') {
       return new Response('expected a websocket', { status: 426 });
     }
-    const id = env.ROOM.idFromName(m[1].toUpperCase());
-    return env.ROOM.get(id).fetch(req);
+    const namespace = undercover ? env.UNDERCOVER : env.ROOM;
+    const code = (undercover || m)[1].toUpperCase();
+    return namespace.get(namespace.idFromName(code)).fetch(req);
   },
 };
 
