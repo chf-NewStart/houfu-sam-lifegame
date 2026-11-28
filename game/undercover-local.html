@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Undercover · Local game</title><link rel="icon" href="/gameicon.png"><style>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Undercover, but Introverted · 卧底但社恐 | Local game</title><link rel="icon" href="/gameicon.png"><style>
     :root {
       --bg: #080808;
       --panel: #101211;
@@ -792,7 +792,8 @@ function renderPassPlay() {
 
 function labels() {
   document.documentElement.lang=lang==='zh'?'zh-CN':'en';
-  $('onlineLink').textContent=t('Online rooms','联机房间'); $('localTitle').textContent=t('Local game','同机游戏');
+  document.title=t('Undercover, but Introverted · Local game','卧底但社恐 · 同机游戏');
+  $('onlineLink').textContent=t('Online rooms','联机房间'); $('localTitle').textContent=document.title;
   $('language').textContent=t('中文','English'); renderPassPlay();
 }
 $('language').onclick=()=>{lang=lang==='zh'?'en':'zh';try{localStorage.setItem('arcade_lang',lang)}catch{}labels()};

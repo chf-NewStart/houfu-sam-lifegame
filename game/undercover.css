@@ -708,6 +708,80 @@ input::placeholder {
   font-size: 0.87rem;
   padding: 7px 11px;
 }
+.channel:has(.reveal-lineup) {
+  min-height: 30rem;
+}
+.reveal-lineup {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(6.1rem, 1fr);
+  grid-template-rows: auto auto auto auto;
+  gap: 3px 10px;
+  flex: none;
+  margin: 0;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--line);
+  background: #202720;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-color: #738164 transparent;
+  scrollbar-width: thin;
+}
+.short-lineup {
+  grid-auto-columns: minmax(0, 1fr);
+}
+.channel:has(.reveal-lineup) #chatFeed .system:not(.elim) {
+  display: none;
+}
+.result-events {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.result-events summary { color: var(--acid); }
+.result-events ol { padding-inline-start: 1.5rem; }
+.result-events li { margin-block: .5rem; }
+.reveal-lineup:focus-visible {
+  outline: 2px solid var(--acid);
+  outline-offset: -3px;
+}
+.reveal-player {
+  --reveal-color: #dce7cd;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 4;
+  justify-items: center;
+  align-items: end;
+  min-width: 0;
+  text-align: center;
+}
+.reveal-player[data-role='undercover'] { --reveal-color: var(--coral); }
+.reveal-player[data-role='white'] { --reveal-color: #c8d5ee; }
+.reveal-word {
+  position: relative;
+  max-width: 100%;
+  padding: 4px 8px;
+  margin-bottom: 3px;
+  border-radius: 7px;
+  background: var(--reveal-color);
+  color: var(--dark);
+  line-height: 1.12;
+  font-size: .88rem;
+  overflow-wrap: anywhere;
+}
+.reveal-word::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 4px);
+  border: 4px solid transparent;
+  border-top-color: var(--reveal-color);
+}
+.reveal-word span { display: block; margin-top: 2px; font-size: .79rem; }
+.reveal-player .face { width: 34px; border-radius: 6px; }
+.reveal-name { align-self: start; font-size: .84rem; line-height: 1.15; overflow-wrap: anywhere; }
+.reveal-role { color: var(--reveal-color); font-size: .76rem; line-height: 1.15; }
 #chatFeed {
   flex: 1;
   min-height: 85px;
@@ -766,6 +840,8 @@ input::placeholder {
   font-size: 0.75rem;
 }
 .message p {
+  width: fit-content;
+  max-width: 100%;
   background: #373f36;
   border: 1px solid #475044;
   border-radius: 10px 10px 10px 3px;
@@ -778,6 +854,7 @@ input::placeholder {
   flex-direction: row-reverse;
 }
 .message.mine p {
+  margin-inline-start: auto;
   background: #cfdf91;
   border-color: #cfdf91;
   color: var(--dark);
@@ -966,6 +1043,13 @@ dialog::backdrop {
   }
 }
 @media (max-width: 650px) {
+  .channel:has(.reveal-lineup) .channel-head { display: none; }
+  .channel:has(.reveal-lineup) #chatFeed { gap: 6px; padding-block: 7px; }
+  .channel:has(.reveal-lineup) .message p { padding: 4px 9px; }
+  .reveal-lineup { gap: 2px 6px; padding: 8px 7px 7px; }
+  .short-lineup .reveal-word { padding-inline: 4px; }
+  .short-lineup .reveal-role { overflow-wrap: anywhere; }
+
   .shell {
     width: calc(100% - 28px);
     padding-bottom: max(22px, env(safe-area-inset-bottom));
@@ -1200,4 +1284,24 @@ dialog::backdrop {
   align-items: center;
   text-decoration: none;
   margin-right: 12px;
+}
+
+/* Balance the two lines of the English title inside the poster. */
+html[lang='en'] .poster h1 {
+  max-width: 14ch;
+  font-size: clamp(2.35rem, 4.7vw, 3.4rem);
+  text-transform: none;
+  text-wrap: balance;
+  white-space: normal;
+}
+@media (max-width: 650px) {
+  html[lang='en'] .poster h1 {
+    max-width: 14ch;
+    font-size: clamp(1.95rem, 7vw, 2.7rem);
+  }
+}
+
+html[lang='en'] .room-head .kicker {
+  text-transform: none;
+  letter-spacing: normal;
 }

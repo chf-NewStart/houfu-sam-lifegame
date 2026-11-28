@@ -279,10 +279,10 @@
 
   <div class="card glow-undercover star" data-players="34">
     <div class="ribbon p12" data-en="3–10P · NEW" data-zh="3–10人 · 新">3–10P · NEW</div>
-    <canvas class="card-thumb uc-canvas" role="img" aria-label="Who is the Undercover preview: four players with secret words and chat clues" width="440" height="240"></canvas>
+    <canvas class="card-thumb uc-canvas" role="img" aria-label="Undercover, but Introverted preview. Four players trade clues in a chat room." width="440" height="240"></canvas>
     <div class="card-icon">[卧]</div>
-    <div class="card-title" data-en="undercover.exe" data-zh="谁是卧底.exe">undercover.exe</div>
-    <div class="card-desc" data-en="Everyone gets a secret word on their own phone. Give a clue in the group chat, hear your friends out, then vote for whoever sounds a little off." data-zh="每个人用自己的手机领词。在群聊里轮流给线索，听听朋友怎么说，再投票找出拿到不同词的人。">Everyone gets a secret word on their own phone. Give a clue in the group chat, hear your friends out, then vote for whoever sounds a little off.</div>
+    <div class="card-title" data-en="Undercover, but Introverted" data-zh="卧底但社恐">Undercover, but Introverted</div>
+    <div class="card-desc" data-en="Everyone gets a secret word on their own phone. Give a clue in the group chat, hear your friends out, then vote for whoever sounds a little off." data-zh="和朋友在群聊里玩「谁是卧底」。各自用手机领词，轮流给线索，再投票找出拿到不同词的人。">Everyone gets a secret word on their own phone. Give a clue in the group chat, hear your friends out, then vote for whoever sounds a little off.</div>
     <div class="card-tags">
       <span class="tag green" data-en="live group chat" data-zh="实时群聊">live group chat</span>
       <span class="tag" data-en="English / 中文" data-zh="中文 / English">English / 中文</span>
@@ -1681,7 +1681,8 @@ try { if (localStorage.getItem('arcade_lang') === 'zh') toggleLang(); } catch (e
     ctx.fillStyle = '#111513'; ctx.fillRect(0, 0, W, 34);
     ctx.font = 'bold 10px Consolas,monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ff6b6b';
-    ctx.fillText(zh ? '🔥 谁是卧底 // 聊天房' : '🔥 UNDERCOVER // CHAT ROOM', 14, 17);
+    cv.setAttribute('aria-label', zh ? '卧底但社恐预览：四名玩家在聊天室里互相给线索。' : 'Undercover, but Introverted preview. Four players trade clues in a chat room.');
+    ctx.fillText(zh ? '卧底但社恐 // 聊天室' : 'Undercover, but Introverted // CHAT ROOM', 14, 17);
 
     // Dashed reveal box at top
     ctx.save();

@@ -230,6 +230,7 @@
   }
   function applyLang() {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = tr('Undercover, but Introverted | Life Game Arcade', '卧底但社恐 | Life Game Arcade');
     document.querySelectorAll('[data-zh]').forEach((el) => {
       if (!el.dataset.en) el.dataset.en = el.textContent;
       el.textContent = tr(el.dataset.en, el.dataset.zh);
@@ -267,6 +268,7 @@
     entryError = code;
     roomFeedback = null;
     $('chatFeed').replaceChildren();
+    $('revealLineup')?.remove();
     $('chatInput').value = '';
     $('roomScreen').hidden = true;
     $('homeScreen').hidden = false;
@@ -477,7 +479,6 @@
         game.winner === 'civilians'
           ? tr('Civilians win!', '平民胜利！')
           : tr('Undercover wins!', '卧底胜利！');
-      hint = tr('Everyone’s words are revealed.', '身份和词语已揭晓。');
       stageBtn(tr('Reveal results', '查看结果'), showResults);
       if (host()) stageBtn(tr('Play again', '再来一局'), () => act('lobby'), true);
     } else {
@@ -514,8 +515,50 @@
           stageBtn(tr('Skip offline turn', '跳过离线玩家'), () => act('skip'));
       }
     }
-    details.append(htmlEl('strong', '', title), htmlEl('p', '', hint));
+    details.append(htmlEl('strong', '', title));
+    if (hint) details.append(htmlEl('p', '', hint));
     stage.replaceChildren(details, actions);
+    renderReveal(stage, game);
+  }
+
+  function wordParts(word) {
+    if (!word) return [tr('No word', '无词')];
+    const mode = state.room.settings.wordLang;
+    const languages = mode === 'both' ? [lang, lang === 'en' ? 'zh' : 'en'] : [mode];
+    return languages.map((language) => word[language]).filter(Boolean);
+  }
+
+  function renderReveal(stage, game) {
+    const previous = $('revealLineup');
+    if (game?.phase !== 'over') {
+      previous?.remove();
+      return;
+    }
+    // Chat and presence keep updating after the reveal. Leave the finished
+    // lineup in place so a reader's horizontal scroll and focus stay put.
+    const key = [session.code, game.match, lang, state.room.settings.wordLang].join('.');
+    if (previous?.dataset.key === key) return;
+    const list = htmlEl('ul', game.players.length <= 4 ? 'reveal-lineup short-lineup' : 'reveal-lineup');
+    list.id = 'revealLineup';
+    list.dataset.key = key;
+    list.tabIndex = 0;
+    list.setAttribute('aria-label', tr('Players and their final words', '玩家身份与词语'));
+    for (const player of game.players) {
+      const cell = htmlEl('li', 'reveal-player');
+      cell.dataset.role = player.role;
+      const words = htmlEl('div', 'reveal-word');
+      const [primary, translation] = wordParts(player.word);
+      words.append(htmlEl('b', '', primary));
+      if (translation) words.append(htmlEl('span', '', translation));
+      cell.append(
+        words, face(player.avatar),
+        htmlEl('b', 'reveal-name', playerName(player, player.seat)),
+        htmlEl('span', 'reveal-role', role(player.role))
+      );
+      list.append(cell);
+    }
+    if (previous) previous.replaceWith(list);
+    else stage.after(list);
   }
   function appendMessage(m) {
     if (['clue', 'chat'].includes(m.kind)) {
@@ -539,11 +582,11 @@
       tr(m.en || m.text || '', m.zh || m.text || '')
     );
   }
-  function renderFeed() {
+  function renderFeed(enteringResults) {
     const feed = $('chatFeed'),
       messages = state.messages || [],
       last = messages.at(-1);
-    if (feedLanguage === lang && feedLast === last?.id && feed.childElementCount) return;
+    if (!enteringResults && feedLanguage === lang && feedLast === last?.id && feed.childElementCount) return;
     const atBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 48;
     const reset = feedLanguage !== lang || feedLast == null || !messages.some((m) => m.id === feedLast);
     if (reset) feed.replaceChildren();
@@ -565,7 +608,7 @@
       for (const m of messages) {
         if (reset || m.id > feedLast) feed.append(appendMessage(m));
       }
-    if (atBottom || reset || last?.pid === state.me) feed.scrollTop = feed.scrollHeight;
+    if (enteringResults || atBottom || reset || last?.pid === state.me) feed.scrollTop = feed.scrollHeight;
     feedLanguage = lang;
     feedLast = last?.id;
   }
@@ -599,9 +642,10 @@
     $('codeBtn').ariaLabel = tr('Copy room code ' + session.code, '复制房间码 ' + session.code);
     $('leaveBtn').disabled = !connected;
     feedback('networkStatus', connected ? '' : tr('Reconnecting to your seat…', '正在重新连接你的座位…'));
+    const enteringResults = state.game?.phase === 'over' && !$('revealLineup');
     renderRoster();
     renderStage();
-    renderFeed();
+    renderFeed(enteringResults);
     renderComposer();
   }
   function showRules() {
@@ -610,7 +654,7 @@
       const steps = [
         tr(
           'Invite 3–10 players into one room. The host chooses a word pack and deals the words.',
-          '邀请 3–10 人进入聊天室，房主选择词库并发词。'
+          '邀请 3–10 人在聊天室玩「谁是卧底」。房主选择词库并发词。'
         ),
         tr(
           'Open your private word card. Most players have one word and the undercover has a related word. By default, roles are hidden.',
@@ -713,8 +757,7 @@
   function showResults() {
     const g = state?.game;
     if (g?.phase !== 'over') return;
-    const format = (w) =>
-      w ? [w[lang], w[lang === 'zh' ? 'en' : 'zh']].filter(Boolean).join(' · ') : tr('Blank', '白板');
+    const format = (w) => wordParts(w).join(' · ');
     showDialog('results', tr('Final reveal', '底牌揭晓'), (body) => {
       body.append(
         htmlEl('p', '', tr('Civilian word', '平民词') + ' · ' + format(g.civWord)),
@@ -723,6 +766,14 @@
       const list = htmlEl('ul', 'result-list');
       g.players.forEach((p) => list.append(htmlEl('li', '', playerName(p, p.seat) + ' · ' + role(p.role))));
       body.append(list);
+      const events = state.messages.filter((m) => !['clue', 'chat'].includes(m.kind));
+      if (events.length) {
+        const details = htmlEl('details', 'result-events');
+        const log = htmlEl('ol');
+        for (const m of events) log.append(htmlEl('li', '', tr(m.en || '', m.zh || '')));
+        details.append(htmlEl('summary', '', tr('Room events and vote counts', '房间记录与票数')), log);
+        body.append(details);
+      }
     });
   }
   function showSettings() {
@@ -911,7 +962,7 @@
     }
     if (navigator.share) {
       try {
-        await navigator.share({ title: tr('Join my Undercover room', '加入我的谁是卧底房间'), url });
+        await navigator.share({ title: tr('Undercover, but Introverted · Join my room', '来我的「卧底但社恐」房间'), url });
         return;
       } catch (e) {
         if (e.name === 'AbortError') return;
