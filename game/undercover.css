@@ -709,7 +709,7 @@ input::placeholder {
   padding: 7px 11px;
 }
 .channel:has(.reveal-lineup) {
-  min-height: 30rem;
+  min-height: 26rem;
 }
 .reveal-lineup {
   display: grid;
@@ -1045,7 +1045,8 @@ dialog::backdrop {
 @media (max-width: 650px) {
   .channel:has(.reveal-lineup) .channel-head { display: none; }
   .channel:has(.reveal-lineup) #chatFeed { gap: 6px; padding-block: 7px; }
-  .channel:has(.reveal-lineup) .message p { padding: 4px 9px; }
+  .channel:has(.reveal-lineup) .message-name { line-height: 1.15; margin-bottom: 2px; }
+  .channel:has(.reveal-lineup) .message p { padding: 4px 9px; line-height: 1.25; }
   .reveal-lineup { gap: 2px 6px; padding: 8px 7px 7px; }
   .short-lineup .reveal-word { padding-inline: 4px; }
   .short-lineup .reveal-role { overflow-wrap: anywhere; }

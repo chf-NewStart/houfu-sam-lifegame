@@ -1,6 +1,6 @@
 /* Life Game service worker — offline app shell.
    Bump CACHE on each release so clients pick up new files. */
-const CACHE = 'lifegame-v128';
+const CACHE = 'lifegame-v129';
 const CORE = [
   '/',
   '/index.html',
@@ -55,7 +55,7 @@ const CORE = [
   '/game/truco-online.js?v=5',
   '/game/thumbs/truco.png?v=1',
   '/game/undercover.html',
-  '/game/undercover.css?v=4',
+  '/game/undercover.css?v=5',
   '/game/undercover-room.js?v=4',
   '/game/undercover-portraits.png',
   '/game/undercover-local.html',
