@@ -76,7 +76,7 @@
     dialogType = '',
     previousTurn = '',
     feedLanguage = '',
-    feedLast = null,
+    feedSignature = '',
     entryError = null,
     roomFeedback = null;
   const key = (code) => 'undercover.room.v2.' + code;
@@ -84,6 +84,15 @@
     Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (n) => n.toString(16).padStart(2, '0')).join(
       ''
     );
+  let safetyToken;
+  function getSafetyToken() {
+    if (!safetyToken) {
+      const saved = store.get('undercover.safety.v1');
+      safetyToken = /^[a-f0-9]{64}$/.test(saved || '') ? saved : randomHex(32);
+      store.set('undercover.safety.v1', safetyToken);
+    }
+    return safetyToken;
+  }
   const newCode = () =>
     Array.from(crypto.getRandomValues(new Uint8Array(7)), (n) => alphabet[n % alphabet.length]).join('');
   const myIndex = () => state?.room.seats.findIndex((s) => s.pid === state.me) ?? -1;
@@ -182,6 +191,10 @@
       'Wait for your turn to give a clue. You can still chat.',
       '请在轮到你时提交线索，你仍可聊天。',
     ],
+    'content-filtered': ['Please reword that. Nicknames, chats and clues must follow the community rules.', '请换个说法。昵称、聊天消息和线索都需要遵守社区守则。'],
+    suspended: ['Online play is suspended on this device. Contact support to appeal.', '此设备的在线游戏已暂停。如需申诉，请联系游戏支持。'],
+    'report-limit': ['Please contact support for additional reports today.', '今天如需继续举报，请联系游戏支持。'],
+    'bad-report': ['Choose a reason for your report.', '请选择举报原因。'],
     empty: ['Write something first.', '请先输入内容。'],
     'bad-target': ['Choose another active player.', '请选择另一位在场玩家。'],
     'too-long': ['Shorten your message and try again.', '消息太长，请缩短后重试。'],
@@ -263,7 +276,7 @@
     pending = null;
     retry = 0;
     previousTurn = '';
-    feedLast = null;
+    feedSignature = '';
     compose = 'chat';
     entryError = code;
     roomFeedback = null;
@@ -296,6 +309,7 @@
           t: 'hello',
           mode: state ? 'resume' : session.mode,
           token: session.token,
+          safetyToken: getSafetyToken(),
           name: session.name,
           avatar,
         })
@@ -316,7 +330,7 @@
         return;
       }
       if (msg.t === 'error') {
-        if (!connected || ['expired', 'kicked', 'invalid-session'].includes(msg.code)) {
+        if (!connected || ['expired', 'kicked', 'invalid-session', 'suspended'].includes(msg.code)) {
           if (msg.code === 'code-taken' && session.mode === 'create' && session.collisions < 3) {
             session.collisions++;
             session.code = newCode();
@@ -334,6 +348,13 @@
         return;
       }
       if (msg.t === 'ack') {
+        if (msg.action === 'report' && msg.reportId) {
+          showDialog('report-receipt', tr('Report received', '举报已收到'), (body) => {
+            body.append(htmlEl('p', 'dialog-text', tr('Your report went privately to the game developer. Keep this reference for follow-up.', '你的举报已私下提交给游戏开发者。如需跟进，请保留此编号。')),
+              htmlEl('p', 'report-reference', msg.reportId), supportLink(),
+              button(tr('Done', '完成'), hideDialog, 'button primary enter'));
+          });
+        }
         if (pending && pending.requestId === msg.requestId) {
           if (['chat', 'clue'].includes(pending.t) && $('chatInput').value === pending.text)
             $('chatInput').value = '';
@@ -433,12 +454,18 @@
       info.append(htmlEl('strong', '', playerName(p, i)));
       const tags = [];
       if (p.pid === state.me) tags.push(tr('You', '你'));
+      if (state.blocked?.includes(p.pid)) tags.push(tr('Blocked', '已屏蔽'));
       if (i === room.host) tags.push(tr('Host', '房主'));
       if (!alive) tags.push(tr('Voted out', '已出局'));
       if (!p.online) tags.push(tr('Offline', '离线'));
       if (game?.phase === 'over') tags.push(role(game.players[i].role));
       if (tags.length) info.append(htmlEl('small', '', tags.join(' · ')));
       row.append(face(p.avatar), info);
+      if (p.pid !== state.me) {
+        const options = button('•••', () => showPlayerOptions(p), 'player-options');
+        options.ariaLabel = tr('Player options for ', '玩家选项：') + playerName(p, i);
+        row.append(options);
+      }
       return row;
     });
     $('roster').replaceChildren(...list);
@@ -564,11 +591,10 @@
     if (['clue', 'chat'].includes(m.kind)) {
       const mine = m.pid === state.me,
         outer = htmlEl('div', 'message' + (mine ? ' mine' : ''));
-      const author = htmlEl(
-        'div',
-        'message-name',
-        playerName(m, m.seat ?? state.room.seats.findIndex((p) => p.pid === m.pid))
-      );
+      const name = playerName(m, m.seat ?? state.room.seats.findIndex((p) => p.pid === m.pid));
+      const author = mine ? htmlEl('div', 'message-name', name)
+        : button(name, () => showPlayerOptions(m, m.id), 'message-name author-options');
+      if (!mine) author.ariaLabel = tr('Message options for ', '消息选项：') + name;
       if (m.kind === 'clue') author.append(htmlEl('small', '', tr('Clue', '线索')));
       if (m.ghost) author.append(htmlEl('small', '', tr('Voted out', '已出局')));
       const body = htmlEl('div');
@@ -586,17 +612,13 @@
     const feed = $('chatFeed'),
       messages = state.messages || [],
       last = messages.at(-1);
-    if (!enteringResults && feedLanguage === lang && feedLast === last?.id && feed.childElementCount) return;
+    const signature = messages.map(m => m.id + ':' + (m.name || '')).join('|');
+    if (!enteringResults && feedLanguage === lang && feedSignature === signature && feed.childElementCount) return;
     const atBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 48;
-    const reset = feedLanguage !== lang || feedLast == null || !messages.some((m) => m.id === feedLast);
-    if (reset) feed.replaceChildren();
-    else {
-      const delta = Math.max(
-        0,
-        feed.children.length + messages.filter((m) => m.id > feedLast).length - messages.length
-      );
-      for (let i = 0; i < delta; i++) feed.firstElementChild?.remove();
-    }
+    if (feedLanguage !== lang) feed.replaceChildren();
+    const byId = new Map([...feed.children].map(el => [el.dataset.messageId, el]));
+    const visible = new Set(messages.map(m => String(m.id)));
+    for (const [id, element] of byId) if (!visible.has(id)) element.remove();
     if (!messages.length) {
       const empty = htmlEl('p', 'chat-empty');
       empty.append(
@@ -606,11 +628,17 @@
       feed.replaceChildren(empty);
     } else
       for (const m of messages) {
-        if (reset || m.id > feedLast) feed.append(appendMessage(m));
+        const id = String(m.id), existing = byId.get(id);
+        if (existing && existing.dataset.name === (m.name || '')) continue;
+        const item = appendMessage(m);
+        item.dataset.messageId = id;
+        item.dataset.name = m.name || '';
+        if (existing) existing.replaceWith(item);
+        else feed.insertBefore(item, [...feed.children].find(el => Number(el.dataset.messageId) > m.id) || null);
       }
-    if (enteringResults || atBottom || reset || last?.pid === state.me) feed.scrollTop = feed.scrollHeight;
+    if (enteringResults || atBottom || !feedSignature || last?.pid === state.me) feed.scrollTop = feed.scrollHeight;
     feedLanguage = lang;
-    feedLast = last?.id;
+    feedSignature = signature;
   }
   function renderComposer() {
     if (!state) return;
@@ -676,7 +704,7 @@
         ),
       ];
       for (const step of steps) list.append(htmlEl('li', '', step));
-      body.append(list);
+      body.append(list, htmlEl('p', 'dialog-text', tr('Tap a sender’s name in chat to report a message or block that player. The player list also has safety controls.', '点聊天里的发言人昵称即可举报消息或屏蔽玩家。玩家列表中也有这些选项。')), supportLink());
       if (!state) {
         const link = htmlEl('a', 'local-link', tr('Play offline on one device', '单设备离线游戏'));
         link.href = 'undercover-local.html';
@@ -684,6 +712,46 @@
       }
     });
   }
+  function supportLink() {
+    const link = htmlEl('a', 'local-link', tr('Help & community rules', '帮助与社区守则'));
+    link.href = 'https://lifegameproject.com/game/undercover-support.html';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    return link;
+  }
+
+  function showPlayerOptions(player, messageId) {
+    const name = playerName(player, state.room.seats.findIndex(p => p.pid === player.pid));
+    const blocked = state.blocked?.includes(player.pid);
+    const target = { target: player.pid, ...(messageId ? { messageId } : {}) };
+    showDialog('player', name, (body) => {
+      const actions = htmlEl('div', 'safety-actions');
+      if (!blocked) {
+        const reportLabel = messageId ? tr('Report this message', '举报这条消息') : tr('Report nickname', '举报昵称');
+        actions.append(button(reportLabel, () => {
+          showDialog('report', reportLabel, (form) => {
+            const select = htmlEl('select');
+            select.id = 'reportReason';
+            const prompt = htmlEl('label', 'field', tr('Reason', '举报原因'));
+            prompt.htmlFor = select.id;
+            for (const [value, en, zh] of [
+              ['abuse', 'Harassment or hate', '骚扰或仇恨'], ['sexual', 'Sexual content', '色情内容'],
+              ['threat', 'Threats of harm', '威胁伤害'], ['spam', 'Spam', '垃圾信息'], ['other', 'Other', '其他']
+            ]) select.add(new Option(tr(en, zh), value));
+            form.append(prompt, select, htmlEl('p', 'dialog-text', tr('Only the selected content and reason will be sent to the developer with private moderation IDs.', '我们仅将所选内容、举报原因及私密管理编号发送给开发者。')),
+              button(tr('Send report', '提交举报'), () => { hideDialog(); act('report', { ...target, reason: select.value }); }, 'button primary enter'));
+          });
+        }));
+      }
+      actions.append(button(blocked ? tr('Unblock player', '取消屏蔽') : tr('Block player', '屏蔽玩家'), () => {
+        if (blocked) { hideDialog(); act('unblock', target); return; }
+        ask(tr('Block this player?', '屏蔽这位玩家？'), tr('You will no longer see each other’s chat messages or clues in rooms. Both players can still take their turns.', '你们将看不到彼此的消息和线索，仍然可以轮流完成游戏回合。'),
+          tr('Block player', '屏蔽玩家'), () => act('block', target));
+      }));
+      body.append(actions, supportLink());
+    });
+  }
+
   function showAvatars() {
     showDialog('avatars', tr('Choose an avatar', '选择头像'), (body) => {
       const grid = htmlEl('div', 'avatar-grid');

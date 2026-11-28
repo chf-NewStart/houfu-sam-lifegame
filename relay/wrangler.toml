@@ -22,6 +22,14 @@ class_name = "UndercoverRoom"
 tag = "v2"
 new_sqlite_classes = ["UndercoverRoom"]
 
+[[durable_objects.bindings]]
+name = "UNDERCOVER_SAFETY"
+class_name = "UndercoverSafety"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["UndercoverSafety"]
+
 # Only your own pages (and the Manilha app, which sends
 # Origin: https://lifegameproject.com) may open rooms.
 [vars]

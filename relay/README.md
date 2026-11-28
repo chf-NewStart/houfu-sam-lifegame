@@ -132,3 +132,11 @@ A Manilha match is a few hundred writes (one per move, each about two rows),
 so the free plan covers on the order of a hundred matches a day. On the free
 plan nothing is billed: past a limit, requests simply fail until the next day.
 Idle rooms hibernate and cost nothing.
+
+### Undercover moderation
+
+The room checks nicknames, chat and clues against the English/Chinese content filter before posting. Each installation generates an opaque safety credential for cross-room blocks. Room participants receive room-specific public IDs. A report forwards only the selected message, clue or nickname and its moderation references to the private SQLite-backed `UndercoverSafety` Durable Object. The Worker has no public route to this inbox. Support and appeals use the contact listed at <https://lifegameproject.com/game/undercover-support.html>.
+
+The responsible operator should review pending reports daily and promptly on emailed safety concerns. In the Cloudflare dashboard, open **Durable Objects → UndercoverSafety → Data Studio**, using the object name `moderation`. Open the `reports` table, filter to `decision = 'pending'` and review the reason and selected evidence. Match a follow-up email using its report receipt (the `id` column). Set that row's `decision` to `dismiss` when appropriate, `remove` to remove the reported post or nickname, or `suspend` to also suspend the reported game identity across online rooms. Ban checks run on admission and are refreshed during room activity at most 15 seconds apart. For an approved appeal, change the suspension decision to `remove` or `dismiss`. Previously deleted posts stay deleted. Operators can delete a report or block on a verified privacy request.
+
+Reports and related suspensions expire 30 days after filing. Blocks expire after one year or on unblock. The daily alarm clears expired rows separately from six-hour room expiry. Initializing a room does not create a report or maintain a global history of room membership. Legacy clients without an install credential remain interoperable, with safety actions limited to their room credential. Safety credentials do not identify a real person, and reinstalling or clearing storage generates a new identity.

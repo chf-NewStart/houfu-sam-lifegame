@@ -13,7 +13,13 @@ async function connect(testContext, code, player, mode) {
   testContext.after(() => socket.close());
   function send(data) { socket.send(JSON.stringify(data)); }
   const playerClient = {
-    socket, send, state: null, error: '',
+    socket, send, state: null, error: '', acks: new Map(),
+    async action(t, data = {}) {
+      const requestId = randomBytes(8).toString('hex');
+      send({t, ...data, requestId});
+      await this.until(() => this.acks.has(requestId), t);
+      return this.acks.get(requestId);
+    },
     async until(predicate, label) {
       const deadline = Date.now() + 7500;
       while (Date.now() < deadline) {
@@ -29,6 +35,7 @@ async function connect(testContext, code, player, mode) {
   socket.onmessage = event => {
     const packet = JSON.parse(event.data);
     if (packet.t === 'state') playerClient.state = packet;
+    if (packet.t === 'ack') playerClient.acks.set(packet.requestId, packet);
     if (packet.t === 'error') playerClient.error = 'Room action failed: ' + packet.code;
   };
   await playerClient.until(() => true, 'room entry');
@@ -110,4 +117,45 @@ test('three independent seats share bilingual chat, keep private deals on reconn
   }
   for (const c of clients) c.send({t: 'leave'});
 
+});
+
+test('report receipts stay private and player blocks carry between invited rooms', { skip }, async t => {
+  const privateToken = () => randomBytes(32).toString('hex');
+  const people = ['Reed', 'Finn', '林'].map((name, avatar) => ({ name, avatar, token: privateToken(), safetyToken: privateToken() }));
+  async function inviteGroup() {
+    const code = rules.makeRoomCode();
+    const clients = [];
+    for (const identity of people) clients.push(await connect(t, code, { ...identity, token: privateToken() }, clients.length ? 'join' : 'create'));
+    await clients[0].until(s => s.room.seats.length === 3, 'third player');
+    return clients;
+  }
+  const [reporter, sender, witness] = await inviteGroup();
+  await sender.action('chat', {text: 'Please review this sample message'});
+  const state = await reporter.until(s => s.messages.some(m => m.text === 'Please review this sample message'), 'message to report');
+  const target = sender.state.me, messageId = state.messages.find(m => m.text === 'Please review this sample message').id;
+  const report = await reporter.action('report', {target, messageId, reason: 'other'});
+  assert.match(report.reportId, /^[a-f0-9-]{36}$/);
+  const duplicate = await reporter.action('report', {target, messageId, reason: 'other'});
+  assert.equal(duplicate.reportId, report.reportId);
+  assert.equal(JSON.stringify(witness.state).includes(report.reportId), false);
+  await reporter.action('block', {target, messageId});
+  assert.ok(reporter.state.blocked.includes(target));
+  assert.ok(!reporter.state.messages.some(m => m.id === messageId));
+  await reporter.action('chat', {text: 'A second sample'});
+  await witness.until(s => s.messages.some(m => m.text === 'A second sample'), 'unaffected witness');
+  assert.ok(!sender.state.messages.some(m => m.text === 'A second sample'));
+
+  const [r2, s2, w2] = await inviteGroup();
+  await s2.action('chat', {text: 'New room sample'});
+  await w2.until(s => s.messages.some(m => m.text === 'New room sample'), 'new room post');
+  assert.ok(r2.state.blocked.includes(s2.state.me));
+  assert.ok(!r2.state.messages.some(m => m.text === 'New room sample'));
+  await r2.action('unblock', {target: s2.state.me});
+  assert.ok(r2.state.messages.some(m => m.text === 'New room sample'));
+  assert.equal(r2.state.blocked.length, 0);
+  await assert.rejects(s2.action('chat', {text: ' 去死吧 '}), /content-filtered/);
+  assert.ok(!w2.state.messages.some(m => m.text?.includes('去死吧')));
+  const badName = { ...people[1], name: 'send nudes', token: privateToken() };
+  await assert.rejects(connect(t, rules.makeRoomCode(), badName, 'create'), /content-filtered/);
+  for (const c of [reporter,sender,witness,r2,s2,w2]) c.send({t: 'leave'});
 });

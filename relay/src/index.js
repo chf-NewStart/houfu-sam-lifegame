@@ -29,6 +29,7 @@
  *   {"t":"who","ids":[ids]}           who is connected
  */
 
+export { UndercoverSafety } from './undercover-safety.js';
 export { UndercoverRoom } from './undercover.js';
 
 const ROOM_TTL = 6 * 60 * 60 * 1000;      // a room nobody has touched in six hours is gone

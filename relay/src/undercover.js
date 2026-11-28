@@ -2,6 +2,7 @@
 // Only the relay constructs game states or applies moves in an online room.
 import Engine from '../../game/undercover-online.js';
 import Words from '../../game/undercover-words.js';
+import { objectionable } from './undercover-safety.js';
 
 const EXPIRY = 6 * 60 * 60 * 1000;
 const MAX_MESSAGES = 160;
@@ -28,6 +29,11 @@ function requestId(value) {
   return null;
 }
 
+function allowText(text) {
+  if (objectionable(text)) reject('content-filtered');
+  return text;
+}
+
 function displayName(name) {
   return Engine.cleanName(typeof name === 'string' ? name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '') : '');
 }
@@ -37,7 +43,7 @@ function messageText(text, max) {
   const cleaned = text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim();
   if (!cleaned) reject('empty');
   if (cleaned.length > max) reject('too-long');
-  return cleaned.replace(/\s+/g, ' ');
+  return allowText(cleaned.replace(/\s+/g, ' '));
 }
 
 function archive(state, events, players) {
@@ -45,6 +51,7 @@ function archive(state, events, players) {
     const player = players[event.seat];
     const message = { ...event, id: ++state.lastId };
     if (player) Object.assign(message, { pid: player.pid, avatar: player.avatar, name: player.name });
+    if (player && ['chat', 'clue'].includes(event.kind)) message.author = state.members[player.pid]?.actor;
     state.messages.push(message);
   }
   if (state.messages.length > MAX_MESSAGES) state.messages.splice(0, state.messages.length - MAX_MESSAGES);
@@ -84,17 +91,30 @@ function filterLobby(state, keep) {
 
 // Project explicitly from public fields so future engine state cannot expose a
 // pair ID, another player's word, an individual ballot, or a session credential.
-function view(state, pid, online) {
+function view(state, pid, online, policy) {
   const { room, game } = state;
   const index = Engine.seatOf(room, pid);
+  const actor = state.members[pid].actor;
+  const blocked = new Set(policy.blocks.filter(b => b.owner === actor).map(b => b.subject));
+  const hidden = new Set([...blocked, ...policy.blocks.filter(b => b.subject === actor).map(b => b.owner)]);
+  const actorOf = p => p.author || state.members[p.pid]?.actor;
+  const anonymous = new Set(room.seats.filter(p => hidden.has(actorOf(p))).map(p => p.pid));
+  const blockedNames = room.seats.filter(p => anonymous.has(p.pid) && p.name).map(p => p.name);
+  const messages = [];
+  for (const { author, ...m } of state.messages) {
+    if (hidden.has(author || actorOf(m))) continue;
+    if (m.kind !== 'clue' && m.kind !== 'chat' && blockedNames.some(name => m.en?.includes(name) || m.zh?.includes(name))) continue;
+    messages.push(m);
+  }
   const result = {
     t: 'state', me: pid,
+    blocked: room.seats.filter(s => blocked.has(actorOf(s))).map(s => s.pid),
     room: {
       host: room.host, match: room.match, status: room.status, scores: room.scores,
       settings: { ...room.settings, difficulty: state.difficulty },
-      seats: room.seats.map(s => ({ pid: s.pid, name: s.name, avatar: s.avatar, online: online.has(s.pid) })),
+      seats: room.seats.map(s => ({ pid: s.pid, name: anonymous.has(s.pid) ? '' : s.name, avatar: s.avatar, online: online.has(s.pid) })),
     },
-    messages: state.messages, game: null,
+    messages, game: null,
   };
   if (game) {
     const over = game.phase === 'over';
@@ -105,7 +125,7 @@ function view(state, pid, online) {
       word: game.players[index].word, winner: game.winner,
       ...(room.settings.undercoverKnows && game.players[index].role === 'undercover' ? { myRole: 'undercover' } : {}),
       players: game.players.map(p => ({
-        seat: p.seat, pid: p.pid, name: p.name, avatar: p.avatar, alive: p.alive,
+        seat: p.seat, pid: p.pid, name: anonymous.has(p.pid) ? '' : p.name, avatar: p.avatar, alive: p.alive,
         ...(over ? { role: p.role, word: p.word } : {}),
       })),
       ...(over ? { civWord: game.civWord, spyWord: game.spyWord } : {}),
@@ -205,8 +225,12 @@ function close(ws, code, reason) {
 }
 
 export class UndercoverRoom {
-  constructor(ctx) {
+  constructor(ctx, env) {
     this.ctx = ctx;
+    this.safety = env.UNDERCOVER_SAFETY.getByName('moderation');
+    this.roomKey = ctx.id.toString();
+    this.policy = { blocks: [], suspended: [], removed: [] };
+    this.policyAt = 0;
     ctx.blockConcurrencyWhile(async () => { this.state = (await ctx.storage.get('room')) || null; });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
   }
@@ -254,8 +278,66 @@ export class UndercoverRoom {
     const online = this.online(sockets);
     for (const ws of sockets) {
       const pid = ws.deserializeAttachment().pid;
-      if (pid && this.state.members[pid]) send(ws, view(this.state, pid, online));
+      if (!pid || !this.state.members[pid]) continue;
+      if (this.policy.suspended.includes(this.state.members[pid].actor)) {
+        send(ws, { t: 'error', code: 'suspended' });
+        close(ws, 4003, 'suspended');
+      } else send(ws, view(this.state, pid, online, this.policy));
     }
+  }
+
+  async refreshPolicy(newActor) {
+    if (!newActor && Date.now() - this.policyAt < 15000) return;
+    const members = this.state?.members || {};
+    // Old room records used only per-room credentials. Keep those seats and
+    // associate their existing history with the same private safety identity.
+    for (const member of Object.values(members)) member.actor ||= member.hash;
+    const actors = new Set(Object.values(members).map(m => m.actor));
+    for (const event of this.state?.messages || []) {
+      if (['clue', 'chat'].includes(event.kind)) event.author ||= members[event.pid]?.actor;
+      if (event.author) actors.add(event.author);
+    }
+    if (newActor) actors.add(newActor);
+    this.policy = await this.safety.policy(this.roomKey + '/' + (this.state?.room.createdAt || 0), [...actors]);
+    this.policyAt = Date.now();
+    if (!this.state) return;
+    const byId = new Set(this.policy.removed.filter(r => r.message_id > 0).map(r => r.message_id));
+    const names = new Set(this.policy.removed.filter(r => r.message_id === 0).map(r => r.subject));
+    const badActors = new Set(this.policy.suspended);
+    const replacedNames = new Set();
+    for (const player of [...this.state.room.seats, ...(this.state.game?.players || [])]) {
+      const actor = members[player.pid]?.actor;
+      if ((names.has(actor) || badActors.has(actor)) && player.name) {
+        replacedNames.add(player.name);
+        player.name = '';
+      }
+    }
+    this.state.messages = this.state.messages.filter(m => {
+      if (byId.has(m.id) || badActors.has(m.author)) return false;
+      if (names.has(m.author)) m.name = '';
+      return ![...replacedNames].some(name => m.en?.includes(name) || m.zh?.includes(name));
+    });
+  }
+
+  async playerControl(pid, cmd) {
+    const state = this.state;
+    const member = state.members[pid];
+    const event = cmd.messageId != null ? state.messages.find(m => m.id === cmd.messageId && ['chat', 'clue'].includes(m.kind)) : null;
+    const seat = state.room.seats.find(p => p.pid === cmd.target);
+    if (cmd.messageId != null && (!event || event.pid !== cmd.target)) reject('bad-target');
+    const target = event?.author || state.members[cmd.target]?.actor;
+    if (!target || target === member.actor || (!seat && !event)) reject('bad-target');
+    if (cmd.t === 'report') {
+      if (!['abuse', 'sexual', 'threat', 'spam', 'other'].includes(cmd.reason)) reject('bad-report');
+      const evidence = event ? event.text : seat.name;
+      const ref = await this.safety.report(this.roomKey + '/' + state.room.createdAt, event?.id || 0, member.actor, target, cmd.reason, evidence);
+      if (!ref) reject('report-limit');
+      return ref;
+    }
+    await this.safety.block(member.actor, target, cmd.t === 'block');
+    this.policyAt = 0;
+    await this.refreshPolicy();
+    return null;
   }
 
   async persist() {
@@ -278,13 +360,16 @@ export class UndercoverRoom {
     if (!['create', 'join', 'resume'].includes(mode)) reject('invalid-session');
     let state = this.state;
     let pid = state && Object.keys(state.members).find(id => state.members[id].hash === hash);
+    const actor = cmd.safetyToken ? await digestToken(cmd.safetyToken) : (state?.members[pid]?.actor || hash);
     if (!pid) {
       if (mode === 'resume') reject(state ? 'invalid-session' : 'not-found');
       if (mode === 'create' && state) reject('code-taken');
       if (mode === 'join' && !state) reject('not-found');
       if (state?.game) reject('in-progress');
       if (state?.room.seats.length >= Engine.MAX_PLAYERS) reject('room-full');
-      const name = displayName(cmd.name);
+      const name = allowText(displayName(cmd.name));
+      await this.refreshPolicy(actor);
+      if (this.policy.suspended.includes(actor)) reject('suspended');
       pid = crypto.randomUUID();
       if (!state) {
         state = {
@@ -296,7 +381,13 @@ export class UndercoverRoom {
         const avatar = Engine.freeAvatar(state.room, {}, pid, cmd.avatar);
         state.room.seats.push({ pid, avatar, name });
       }
-      state.members[pid] = { hash, receipts: [] };
+      state.members[pid] = { hash, actor, receipts: [] };
+    } else {
+      // Resuming a seat cannot replace an existing moderation identity.
+      const member = state.members[pid];
+      member.actor ||= actor;
+      await this.refreshPolicy(member.actor);
+      if (this.policy.suspended.includes(member.actor)) reject('suspended');
     }
     // One live connection per seat. A replaced socket loses its identity
     // immediately, including while its WebSocket close handshake is pending.
@@ -314,6 +405,12 @@ export class UndercoverRoom {
   }
 
   async webSocketMessage(ws, frame) {
+    // A cross-object moderation lookup yields to other events. Keep room
+    // membership, move ordering and one-time receipts atomic across that wait.
+    return this.ctx.blockConcurrencyWhile(() => this.receive(ws, frame));
+  }
+
+  async receive(ws, frame) {
     let cmd, id = null;
     const a = ws.deserializeAttachment() || {};
     try {
@@ -352,7 +449,14 @@ export class UndercoverRoom {
       const sockets = this.sockets();
       const online = this.online(sockets);
       this.electHost(online);
-      applyAction(this.state, a.pid, cmd, online, now);
+      await this.refreshPolicy();
+      if (this.policy.suspended.includes(member.actor)) reject('suspended');
+      let reportId;
+      if (['report', 'block', 'unblock'].includes(cmd.t)) {
+        reportId = await this.playerControl(a.pid, cmd);
+      } else {
+        applyAction(this.state, a.pid, cmd, online, now);
+      }
       if (id !== null) {
         member.receipts.push(id);
         if (member.receipts.length > RECENT_REQUESTS) member.receipts.shift();
@@ -368,11 +472,13 @@ export class UndercoverRoom {
         }
       }
       this.broadcast(sockets);
-      if (id !== null) send(ws, { t: 'ack', action: cmd.t, requestId: id });
+      if (id !== null) send(ws, { t: 'ack', action: cmd.t, requestId: id, ...(reportId ? { reportId } : {}) });
     } catch (error) {
-      if (!(error instanceof RoomError)) throw error;
-      send(ws, { t: 'error', code: error.message, ...(id !== null ? { requestId: id } : {}) });
-      if (!a.pid) close(ws, 4003, error.message);
+      // Cloudflare RPC failures can include internal details. Return a retryable
+      // private error and leave unverified content unpublished.
+      const code = error instanceof RoomError ? error.message : 'network';
+      send(ws, { t: 'error', code, ...(id !== null ? { requestId: id } : {}) });
+      if (!a.pid || code === 'suspended') close(ws, 4003, code);
     }
   }
 

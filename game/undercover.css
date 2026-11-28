@@ -1307,3 +1307,29 @@ html[lang='en'] .room-head .kicker {
   text-transform: none;
   letter-spacing: normal;
 }
+
+.undercover-links {
+  display: flex;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  margin: 1.5rem 0;
+}
+.undercover-links a, .safety-actions + a { color: var(--muted); font-size: .85rem; }
+.player-options {
+  margin-inline-start: auto;
+  min-width: 40px;
+  min-height: 36px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+}
+.author-options {
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: start;
+}
+.author-options:hover, .author-options:focus-visible { text-decoration: underline; }
+.safety-actions { display: grid; gap: .65rem; margin-bottom: 1rem; }
+.report-reference { overflow-wrap: anywhere; font-family: monospace; user-select: all; margin: .75rem 0; }

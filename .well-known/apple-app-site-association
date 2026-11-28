@@ -10,6 +10,16 @@
             "comment": "Manilha online-room invites open the app when it is installed, the web game otherwise"
           }
         ]
+      },
+      {
+        "appIDs": ["DCC763A996.com.lifegameproject.undercover"],
+        "components": [
+          {
+            "/": "/game/undercover.html",
+            "?": { "room": "???????" },
+            "comment": "Undercover room invites open the iPhone game when installed, or the web game otherwise"
+          }
+        ]
       }
     ]
   }
