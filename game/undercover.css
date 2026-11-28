@@ -1250,6 +1250,7 @@ dialog::backdrop {
   }
 }
 @media (max-width: 370px) {
+  .channel:has(.reveal-lineup) { min-height: 30rem; }
   .shell {
     width: calc(100% - 18px);
   }

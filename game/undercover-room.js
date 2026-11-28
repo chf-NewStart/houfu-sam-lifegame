@@ -647,6 +647,8 @@
     renderStage();
     renderFeed(enteringResults);
     renderComposer();
+    if (enteringResults && matchMedia('(max-width:650px)').matches)
+      $('stage').parentElement.scrollIntoView({ block: 'nearest' });
   }
   function showRules() {
     showDialog('rules', tr('How to play', '玩法说明'), (body) => {
