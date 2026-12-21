@@ -267,6 +267,128 @@ test('a seat sees only its own cards, or everyone else\'s in a blind round', () 
   assert.ok(open[0].every(c => c === null));
 });
 
+test('an adjustable lobby seats people without dropping a host or friend during resize', () => {
+  const solo = O.setPartners(lobby(), false);
+  for (const size of [1, 9, 5.5, '5', NaN]) assert.equal(O.setTableSize(solo, size), solo);
+  assert.equal(O.setTableSize(lobby(), 8).seats.length, 4, 'partners need four');
+  const people = {
+    [HOST]: O.joinRecord(3, 7, 1),
+    [pid(1)]: O.joinRecord(4, 5, 2),
+    [pid(2)]: O.joinRecord(5, 1, 3),
+  };
+  const eight = O.reconcile(O.setTableSize(solo, 8), people);
+  assert.equal(eight.host, 7);
+  assert.deepEqual(O.humanSeats(eight), [1, 5, 7]);
+  assert.equal(O.validRoom(eight), true);
+  assert.equal(O.validRoom({ ...eight, schema: 2 }), false);
+  assert.equal(O.setTableSize(eight, 2), eight, 'no one is removed');
+  const three = O.setTableSize(eight, 3);
+  assert.equal(O.reconcile(three, people), three, 'past seat requests cannot extend the array');
+  assert.equal(O.seatCount(three), 3);
+  assert.equal(O.hostPid(three), HOST);
+  assert.equal(O.seatOf(three, pid(2)), 1, 'an existing seat stays put');
+  assert.deepEqual(three.seats.map(r => r.pid), [pid(1), pid(2), HOST]);
+  assert.equal(O.validRoom(three), true);
+  assert.equal(O.validRoom(O.handOver(three, [])), true);
+  const teams = O.setPartners(eight, true);
+  assert.equal(teams.seats.length, 4);
+  assert.equal(O.hasPartners(teams), true);
+  assert.equal(O.hostPid(teams), HOST);
+  assert.equal(teams.schema, 2);
+  assert.equal(teams.rev, eight.rev + 1);
+  assert.equal(O.validRoom(teams), true);
+
+  for (let i = 3; i <= 8; i++) people[pid(i)] = O.joinRecord(i, null, i + 1);
+  const full = O.reconcile(eight, people);
+  assert.equal(O.humanSeats(full).length, 8);
+  assert.equal(O.seatOf(full, pid(8)), -1);
+  assert.equal(O.setPartners(full, true), full);
+  const match = O.startMatch(full, Object.keys(people), people);
+  assert.deepEqual(match.seats, full.seats);
+  assert.equal(O.validRoom(match), true);
+});
+
+test('new tables reject older clients while classic and people-only stay compatible', () => {
+  const solo = O.setPartners(lobby(), false);
+  const people = O.joinsOf({
+    [O.KEYS.join(HOST)]: O.joinRecord(3, 0, 1),
+    [O.KEYS.join(pid(1))]: { avatar: 4, want: 7, at: 2, v: 3 },
+    [O.KEYS.join(pid(2))]: O.joinRecord(5, 7, 3),
+  });
+  assert.equal(people[pid(1)].want, null);
+  assert.equal(people[pid(2)].want, 7);
+  const classic = O.reconcile(solo, people);
+  assert.equal(O.allCurrent(classic, people), true);
+  assert.equal(O.supportsTableOptions(classic, people), false);
+  const compact = O.startMatch(O.setComputer(classic, false), Object.keys(people), people);
+  assert.equal(compact.seats.length, 3);
+  assert.equal(compact.schema, 2);
+  assert.equal(O.validRoom({ ...classic, rules: 'clubs' }), false, 'schema 2 cannot carry Clubs');
+  assert.equal(O.validRoom({ ...classic, rules: 'unknown' }), false);
+  const clubs = O.setClubs(solo, true);
+  assert.equal(clubs.schema, 3);
+  assert.equal(O.setClubs(clubs, false).schema, 2);
+  assert.equal(O.setClubs(clubs, false).rules, undefined);
+  for (const configured of [clubs, O.setTableSize(solo, 2), O.setTableSize(solo, 8)]) {
+    const joined = O.reconcile(configured, people);
+    assert.equal(O.seatOf(joined, pid(1)), -1, 'late join from an old client is ignored');
+    assert.equal(O.supportsTableOptions(joined, people), true);
+    assert.equal(O.humanSeats(joined).length, 2);
+    const outdated = { ...people, [pid(2)]: { ...people[pid(2)], v: 3 } };
+    assert.throws(() => O.startMatch(joined, Object.keys(people), outdated), /update-required/);
+  }
+});
+
+test('Clubs survives mixed seats, host succession and a rematch with fewer players', () => {
+  const people = { [HOST]: O.joinRecord(3, 0, 1), [pid(1)]: O.joinRecord(4, 7, 2), [pid(2)]: O.joinRecord(5, 6, 3) };
+  const waiting = O.reconcile(O.setClubs(O.setTableSize(O.setPartners(lobby(), false), 8), true), people);
+  const room = O.startMatch(waiting, Object.keys(people), people);
+  assert.equal(room.seats.filter(r => r.kind === 'ai').length, 5);
+  assert.equal(O.setTableSize(room, 6), room);
+  assert.equal(O.setClubs(room, false), room);
+  const game = E.newGame(8, seeded(8), { rules: room.rules });
+  game.startRound();
+  const g = O.gameRecord(room, game, null);
+  assert.equal(g.acks.length, 8);
+  assert.equal(O.gameFitsRoom(room, g), true);
+  assert.equal(O.validGameRecord({ ...g, schema: 2 }), false);
+  assert.equal(O.validGameRecord({ ...g, acks: g.acks.slice(2) }), false);
+  const inherited = O.handOver(room, [pid(1), pid(2)]);
+  assert.equal(inherited.host, 6);
+  assert.equal(O.gameFitsRoom(inherited, g), true);
+  const restored = E.restoreGame(g.state);
+  const published = O.gameRecord(inherited, restored, g);
+  assert.equal(O.newerGame(published, g), true);
+  assert.equal(published.state.rules, 'clubs');
+  const again = O.startMatch(inherited, [pid(1), pid(2)], people);
+  assert.equal(again.rules, 'clubs');
+  assert.equal(again.seats.filter(r => r.kind === 'ai').length, 6);
+  assert.equal(O.gameFitsRoom(again, published), false);
+  const compact = O.startMatch(O.setComputer(waiting, false), Object.keys(people), people);
+  assert.deepEqual(compact.seats.map(s => s.pid), [HOST, pid(2), pid(1)]);
+  assert.equal(O.gameFitsRoom(compact, g), false);
+});
+
+test('Clubs intents check the led suit and support tens and either joker on seat eight', () => {
+  const people = { [HOST]: O.joinRecord(3, 0, 1), [pid(1)]: O.joinRecord(4, 7, 2) };
+  const waiting = O.reconcile(O.setClubs(O.setTableSize(O.setPartners(lobby(), false), 8), true), people);
+  const room = O.startMatch(waiting, Object.keys(people), people);
+  const game = E.newGame(8, seeded(12), { rules: 'clubs' });
+  game.startRound();
+  game.phase = 'playing';
+  game.turn = 7;
+  game.trick = [{ player: 6, card: { rank: '4', suit: 'H' } }];
+  const ids = ['10H', '9D', 'XC', 'XH', '8C', '2C', 'AS'];
+  game.players[7].hand = ids.map(id => ({ rank: id.slice(0, -1), suit: id.at(-1) }));
+  const g = O.gameRecord(room, game, null);
+  for (const card of [...ids, 'XD']) {
+    const intent = O.makeIntent(pid(1), 1, g, { type: 'play', card });
+    const illegal = card === '9D' || card === 'XD';
+    assert.equal(O.checkIntent(room, g, 7, intent, game), illegal ? 'illegal' : 'ok', card);
+    if (!illegal) assert.equal(E.cardId(O.applyIntent(E.restoreGame(g.state), 7, intent)), card);
+  }
+});
+
 test('two players never end up with the same animal: the later joiner moves on', () => {
   const room = lobby();                                   // host is 🐯 (3)
   // a newcomer who also likes 🐯 takes the next free animal; their own favourite is kept otherwise

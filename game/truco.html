@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Manilha // Life Game Project</title>
-  <link rel="icon" type="image/png" href="/gameicon.png">
-  <meta name="description" content="Brazilian-style trick-taking: guess your tricks, team up locally, or invite up to three friends to an online room — in a browser or the Manilha app.">
+  <link rel="icon" type="image/png" href="../gameicon.png">
+  <meta name="description" content="Brazilian-style trick-taking: guess your tricks, team up locally, or mix people and AI at a table of up to eight — in a browser or the Manilha app.">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: Consolas, 'Courier New', monospace; background: #080808; color: #ccc; min-height: 100vh; padding: 20px 16px 60px; }
@@ -20,6 +20,12 @@
     .pg-back:hover { text-decoration: underline; }
     .lang-btn { background: transparent; border: 1px solid #1db954; color: #1db954; font-family: Consolas, monospace; font-size: 0.72rem; padding: 5px 11px; cursor: pointer; transition: background 0.1s; flex-shrink: 0; }
     .lang-btn:hover { background: rgba(29,185,84,0.1); }
+    .pg-header-row .btn-row { flex-shrink:0; justify-content:flex-end; }
+    .pg-header-row .lang-btn { min-height:32px; }
+    #aidBtn { display:inline-flex; align-items:center; gap:6px; color:#b0bdb4; border-color:#516456; }
+    #aidBtn::after { content:''; width:22px; height:12px; border-radius:12px; background:radial-gradient(circle at 6px,#e0e9e2 4px,transparent 4.5px),#47554a; }
+    #aidBtn[aria-pressed=true] { color:#94f3b6; background:#0d2918; border-color:#1db954; }
+    #aidBtn[aria-pressed=true]::after { background:radial-gradient(circle at 16px,#0b2213 4px,transparent 4.5px),#60de88; }
 
     .wrap { max-width: 900px; margin: 0 auto; }
     .panel { background: #111; border: 1px solid #1c1c1c; padding: 12px 14px; margin-bottom: 10px; }
@@ -75,15 +81,7 @@
     @media (max-width: 640px) { .table-wrap { height: 520px; } }
 
     .seat-zone { position: absolute; text-align: center; z-index: 3; }
-    .pos-s { left: 50%; bottom: 6px; transform: translateX(-50%); }
-    .pos-n { left: 50%; top: 34px; transform: translateX(-50%); }
-    .pos-w { left: 3%;  top: 39%; }
-    .pos-e { right: 3%; top: 39%; }
-    .pos-s, .pos-n { width: min(94%, 760px); }
-    @media (max-width: 640px) {
-      .pos-w { left: 2%; top: 38%; }
-      .pos-e { right: 2%; top: 38%; }
-    }
+    .pos-s { width: min(96%, 760px); margin: 0 auto; }
     .seat-name { color: #666; font-size: 0.64rem; letter-spacing: 1px; margin-bottom: 4px; text-transform: uppercase; }
     .seat-name .you { color: #1db954; }
     .seat-name .team-tag { color: #4b4b4b; font-size: .52rem; }
@@ -105,8 +103,6 @@
     .card.fan.selected, .card.fan.selected:hover { transform: translateY(calc(var(--fan-y, 0px) - 26px)) rotate(var(--fan-rot, 0deg)); border-color: #ffd36f; box-shadow: 0 -2px 14px rgba(255,211,111,.28), 0 12px 18px rgba(0,0,0,.6); }
     /* Very big hands (2-player tables reach 19 cards) take two overlapping rows. */
     .hand-rows .card-row.human-hand + .card-row.human-hand { margin-top: -50px; padding-top: 0; }
-    .table-wrap.tall-hand { height: 560px; }
-    @media (max-width: 640px) { .table-wrap.tall-hand { height: 600px; } }
     /* Whose turn: their name glows, their cards light up, and yours says so. */
     /* A label, not a button: a pulsing dot and a glowing name. */
     .seat-zone.turn .seat-name { color:#8ff0b1; text-shadow:0 0 10px rgba(29,185,84,.55); }
@@ -269,9 +265,6 @@
       .centre { width:82%; top:51%; }
       .ctl { bottom:116px; }
       .banner.trick-banner { bottom:108px; }
-      .pos-w .card-row,.pos-e .card-row { transform:scale(.86); transform-origin:center; }
-      .pos-w { transform:translateX(-7%); }
-      .pos-e { transform:translateX(7%); }
       .room-roster { grid-template-columns:1fr; }
       .online-fields { grid-template-columns:1fr; }
       .online-fields .btn { min-height:42px; }
@@ -283,6 +276,166 @@
       .card,.card.clickable,.card.mnh::after { animation:none!important; transition:none!important; }
       .card.deal-in { opacity:1; transform:none; }
     }
+    /* Let setup and room rosters grow with the page, with no nested scroll area. */
+    .wrap:has(.overlay.online) > .panel,
+    .table-wrap:has(.overlay.online) > :not(#overlayLayer) { display:none; }
+    .table-wrap:has(.overlay.online) { height:auto; overflow:visible; border:none; box-shadow:none; }
+    .overlay.online { position:relative; padding:22px 12px; overflow:visible; }
+    .overlay.lobby { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:stretch; text-align:left; padding:0; background:#080808; }
+    .lobby .setup, .lobby .online-menu { width:100%; min-width:0; border:1px solid #2b3b31; padding:clamp(16px, 3vw, 28px); background:linear-gradient(140deg,#101a13,#090e0a 75%); }
+    .lobby .online-menu { background:linear-gradient(140deg,#19170f,#0d0e0a 75%); border-color:#38331f; }
+    .lobby h2 { display:flex; align-items:center; justify-content:space-between; color:#8ff0b1; font-size:1.03rem; letter-spacing:.04em; text-transform:uppercase; }
+    .lobby h2 span { font-size:.72rem; color:#a4b3a7; font-weight:400; text-transform:none; letter-spacing:0; }
+    .lobby .online-menu h2 { color:#ffd36f; }
+    .lobby .btn, .rule-picker .btn, .counter .btn { min-height:40px; border-color:#37463b; }
+    .seat-preview { margin:18px 0 14px; display:grid; grid-template-columns:repeat(8,1fr); gap:5px; }
+    .seat-preview span { border:1px dashed #344338; border-radius:5px; height:42px; display:grid; place-items:center; color:#68746d; font-weight:bold; font-size:.75rem; }
+    .seat-preview .person { color:#8ff0b1; border:1px solid #3e995e; background:#1b3d27; }
+    .seat-preview .bot { color:#ffd36f; border:1px solid #836628; background:#282313; }
+    .counter { display:grid; grid-template-columns:1fr 42px 42px 42px; align-items:center; width:min(100%,400px); text-align:center; }
+    .counter + .counter { margin-top:7px; }
+    .counter > span { color:#e3ebe4; font-size:.9rem; text-align:left; }
+    .counter strong { font-size:1.08rem; color:white; }
+    .counter .btn { font-size:1.1rem; }
+    .setup-help, .rule-note, .rules, .lobby .online-help, .divider { font-size:.77rem; line-height:1.55; color:#a4b3a7; }
+    .setup-help { margin:13px 0 18px; }
+    .rule-picker, .room-rules { width:min(100%,400px); }
+    .rule-picker { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+    .rule-picker .btn { font-weight:bold; font-size:.86rem; }
+    .rule-picker [aria-pressed=true] { border-color:#e8b04a; color:#ffd36f; background:#272314; }
+    .rule-note { margin:10px 0 5px; }
+    .rules summary { cursor:pointer; color:#85cb99; padding-block:3px; }
+    .rules p { padding-top:8px; }
+    .lobby .deal, .lobby .team, .lobby .go { display:block; width:100%; margin-top:17px; }
+    .lobby .deal { color:#062611; background:#6be895; border-color:#76f49f; font-weight:bold; text-transform:uppercase; min-height:46px; font-size:.93rem; }
+    .lobby .deal:hover { background:#9affa9; }
+    .lobby .team { margin-top:8px; color:#bcd2c0; }
+    .lobby .go { color:#ffd36f; border-color:#886a2d; background:#25200f; }
+    .lobby .online-help { margin:16px 0; }
+    .overlay.online .avatar-row { display:grid; grid-template-columns:repeat(6,1fr); justify-items:center; gap:10px 4px; }
+    .overlay.online:not(.lobby) .avatar-row { max-width:330px; margin-inline:auto; }
+    .overlay.online:not(.lobby) .btn { min-height:38px; }
+    .overlay.online:not(.lobby) .mode-row { width:min(100%,400px); flex-wrap:nowrap; }
+    .overlay.online:not(.lobby) .mode-row .btn { min-width:0; flex:1; }
+    .roster-seat small { color:#839289; }
+    .lobby .online-status:empty { display:none; }
+    .lobby .invite-row { margin-top:8px; }
+    .lobby .invite-row .btn { flex:1; }
+    .divider { margin:25px 0 12px; text-align:center; border-top:1px solid #35372a; padding-top:15px; }
+    .roster-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,246px),1fr)); column-gap:16px; }
+    .roster-seat small,.trust-note,.seat-chip .meta,.team-members,.seat-name,.seat-name .team-tag,.pg-sub,.trick-caption,.tp-owner,.power-label,.dealer-pill,.rstrip,.log { color:#909d94; }
+    .trust-note { font-size:.68rem; }
+    /* All seats share a single row above the trick, wrapping on narrow phones.
+       The local hand and controls have their own space below the pile. */
+    .live-table { display:flex; flex-direction:column; gap:10px; min-height:464px; height:auto; padding:10px 8px; }
+    .live-table .table-status { position:static; align-items:flex-start; }
+    .live-table .status-left { flex-direction:row; flex-wrap:wrap; align-items:center; }
+    .live-table #seatsLayer { display:contents; }
+    .live-table .seat-zone { position:relative; }
+    .opponents { display:flex; justify-content:space-evenly; flex-wrap:wrap; row-gap:10px; }
+    .opponent { flex:1 0 84px; min-width:0; }
+    .opponent .seat-name { letter-spacing:0; }
+    .opponent .seat-line { min-height:20px; }
+    .opponent .deal-row { max-width:100%; overflow:hidden; }
+    .opponent .deal-row .card:not(:first-child) { margin-left:-54px; }
+    .live-table .centre, .live-table .ctl { position:relative; top:auto; bottom:auto; left:auto; transform:none; width:100%; }
+    .live-table .centre { flex:1; display:flex; flex-direction:column; justify-content:center; padding-block:8px; min-height:118px; }
+    .live-table .trick-pile { gap:10px; }
+    .live-table .trick-caption { margin-bottom:10px; }
+    .live-table .tp-owner { letter-spacing:0; }
+    .live-table .ctl { min-height:62px; display:flex; flex-direction:column; justify-content:center; }
+    .live-table .pos-s { order:1; }
+    .live-table .pass-prompt { display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:center; padding:10px; border:1px solid #584921; color:#ffd36f; background:#18160c; }
+    .pass-prompt .btn, .ctl .btn { min-height:38px; }
+    .card.blocked { opacity:.4; filter:grayscale(1); }
+    .leader-crown { position:absolute; top:-8px; right:calc(50% - 28px); z-index:4; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; font-size:14px; background:#291d09; border:1px solid #ffd36f; }
+    .leader-crown + .card { border-color:#ffd36f; box-shadow:0 0 12px #e8b04a66; }
+    .aid-mark { position:absolute; bottom:6px; left:2px; display:grid; place-items:center; height:16px; width:16px; color:#e5e9e6; background:#404b44; border-radius:50%; font:bold 14px/1 system-ui; }
+    .card[data-aid="wins"] .aid-mark { color:#032610; background:#61ed91; }
+    .card[data-aid="tie"] .aid-mark { color:#372705; background:#ffd36f; }
+    .card[data-aid="illegal"] .aid-mark { font-size:11px; background:#161916; border:1px solid #b8c4b9; }
+    .card[data-aid="illegal"] { opacity:1; }
+    .card[data-aid="illegal"] > :not(.aid-mark) { opacity:.5; }
+    .card[data-aid="loses"]:not(:hover,:focus-visible,.selected) { border-color:#58635a; box-shadow:none; }
+    .card[data-aid="tie"]:not(:hover,:focus-visible,.selected) { border-color:#ffd36f; }
+    .hand-rows:has(.aid-mark) .card-row.human-hand + .card-row.human-hand { margin-top:-22px; }
+    .hand-rows .aid-mark { top:32px; bottom:auto; }
+    .aid-note { color:#93e5ae; font-size:.72rem; line-height:1.5; }
+    .live-table #overlayLayer:has(.trick-banner) { z-index:6; }
+    .live-table .banner.trick-banner { position:relative; inset:auto; transform:none; margin:auto; }
+    .live-table .ctl:empty, .live-table .trick-pile:empty, .live-table .trick-caption:empty { display:none; }
+    .live-table .centre:has(.trick-pile:empty):has(.trick-caption:empty) { min-height:12px; padding:0; }
+    body:has(.live-table) .pg-sub, .panel:has(#scoreboard:not(:empty)) .panel-title { display:none; }
+    body:has(.live-table) .pg-header-row > div:first-child { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+    body:has(.live-table) .pg-back { margin-top:0; }
+    .panel:has(#scoreboard:not(:empty)) { padding:6px; }
+    .sb .seat-chip:not(.team-chip) { display:grid; grid-template-columns:1fr auto; align-items:center; }
+    .sb .seat-chip .meta { grid-column:span 2; }
+    .table-wrap + .panel { margin-top:10px; }
+    .opponent .card-row.empty { min-height:0; }
+    .opponent:has(.empty) { opacity:.6; }
+    .live-table .card-row.human-hand { padding-top:22px; }
+    .live-table .pos-s .seat-name { letter-spacing:0; }
+    .sb:has(.seat-chip:nth-child(5)) { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:5px; }
+    .sb:has(.seat-chip:nth-child(5)) .seat-chip { display:grid; grid-template-columns:1fr auto; min-width:0; padding:5px; align-items:center; }
+    .sb:has(.seat-chip:nth-child(5)) .meta { grid-column:span 2; }
+    @media (max-width:680px) {
+      .overlay.lobby { grid-template-columns:1fr; gap:12px; }
+      .pg-header-row .btn-row { gap:4px; margin-left:auto; }
+      .pg-header-row .lang-btn { padding:5px 7px; }
+      .pg-header-row { flex-wrap:wrap; align-items:center; gap:6px; }
+      body:has(.live-table) { padding-top:7px; }
+      body:has(.live-table) .pg-header { margin-bottom:6px; }
+      body:has(.live-table) .pg-title { font-size:1.03rem; }
+      body:has(.live-table) .pg-back, .power-label { display:none; }
+      .power-panel { padding:2px 6px; }
+      .panel:has(#scoreboard:not(:empty)), .power-panel { margin-bottom:5px; }
+      .sb { gap:4px; }
+      .sb .seat-chip:not(.team-chip) { min-width:0; padding:4px; font-size:.64rem; }
+      .sb .team-chip { min-width:43%; padding:4px; }
+      .sb .team-chip .team-members { font-size:.56rem; }
+      .sb .team-chip .team-name { letter-spacing:0; font-size:.66rem; }
+      .sb .seat-chip .meta { font-size:.56rem; }
+      .live-table { gap:6px; min-height:430px; padding:7px; }
+      .live-table .opponents { row-gap:4px; }
+      .live-table .centre { padding-block:4px; }
+      .live-table .ctl { min-height:40px; }
+      .live-table .opponent .card-stack { height:30px; width:48px; }
+      .live-table .opponent .card-stack .card, .live-table .opponent .card-stack::before, .live-table .opponent .card-stack::after { height:28px; width:27px; }
+      .live-table .opponent .card-stack .card::before { inset:3px; }
+      .live-table .opponent .card-row:has(.card-stack),
+      .live-table .opponent .card-row:not(.deal-row):has(> .card.back:only-child) { min-height:32px; }
+      .live-table .opponent .card-row:not(.deal-row) > .card.back:only-child { width:27px; height:28px; }
+      .live-table .opponent .card-row:not(.deal-row) > .card.back:only-child::before { inset:3px; }
+      .live-table .opponent .card-count { padding:2px 3px; right:-5px; }
+      .live-table .pos-s .seat-line { flex-wrap:wrap; row-gap:2px; }
+      .lobby.invited .online-menu { order:-1; }
+      .opponent { flex-basis:22%; max-width:45%; }
+      .opponent .seat-name { font-size:.56rem; }
+      .opponent .seat-line { min-height:24px; }
+      .opponent .card-row { min-height:58px; }
+      .opponent .card, .opponent .card-stack::before, .opponent .card-stack::after { width:42px; height:58px; }
+      .opponent .card-stack { width:56px; height:58px; }
+      .opponent .card-corner { left:4px; top:4px; }
+      .opponent .card-corner.br { left:auto; top:auto; bottom:4px; right:4px; }
+      .opponent .card-corner b { font-size:.7rem; }
+      .opponent .card-suit { font-size:1.16rem; }
+      .opponent .card.back::before { content:'♣'; }
+      .opponent .deal-row .card:not(:first-child) { margin-left:-40px; }
+      .live-table .stage-pill { font-size:.54rem; letter-spacing:0; }
+      .live-table .trick-pile { gap:10px 6px; }
+      .live-table .tp-slot { width:22%; max-width:65px; }
+      .live-table .tp-slot::before { display:none; }
+      .live-table .tp-owner { font-size:.51rem; white-space:nowrap; }
+      .sb:has(.seat-chip:nth-child(5)) .seat-chip { font-size:.59rem; padding:3px; }
+      .sb:has(.seat-chip:nth-child(5)) .seat-chip .sc { font-size:.65rem; }
+      .sb:has(.seat-chip:nth-child(5)) .seat-chip .meta { font-size:.55rem; line-height:1.25; }
+      .power-strip { gap:2px; flex-wrap:wrap; }
+      .power-token { font-size:.6rem; min-width:18px; padding:4px 3px; }
+      .live-table .ctl .btn { padding:6px 10px; }
+      .room-roster { max-width:440px; }
+      .lobby .online-input { font-size:1rem; }
+    }
   </style>
 </head>
 <body>
@@ -290,10 +443,12 @@
     <div class="pg-header-row">
       <div>
         <div class="pg-title" data-en="manilha.exe" data-zh="manilha.exe">manilha.exe</div>
-        <div class="pg-sub" data-en="&gt;_ brazilian guess-your-tricks · manilha beats everything · sink to −5 and you're out" data-zh="&gt;_ 巴西猜墩赢墩 · 王权牌压过一切 · 跌到 −5 分即出局">&gt;_ brazilian guess-your-tricks · manilha beats everything · sink to −5 and you're out</div>
-        <a class="pg-back" href="/" data-en="← back to arcade" data-zh="← 返回街机厅">← back to arcade</a>
+        <div class="pg-sub" data-en="Guess your tricks · Classic &amp; Clubs · 2–8 seats" data-zh="猜墩赢墩 · 经典或梅花 · 2–8 座">Guess your tricks · Classic &amp; Clubs · 2–8 seats</div>
+        <a class="pg-back" href="../arcade.html" data-en="← back to arcade" data-zh="← 返回街机厅">← back to arcade</a>
       </div>
-      <button class="lang-btn" id="langBtn" onclick="toggleLang()">中文</button>
+      <div class="btn-row"><button class="lang-btn" id="aidBtn" type="button" aria-pressed="false" onclick="toggleAid()" data-en="Aid Mode" data-zh="出牌辅助">Aid Mode</button>
+      <button class="lang-btn" id="menuBtn" hidden onclick="leaveLocal()" data-en="Leave table" data-zh="离开牌桌">Leave table</button>
+      <button class="lang-btn" id="langBtn" onclick="toggleLang()">中文</button></div>
     </div>
   </div>
 
@@ -346,8 +501,8 @@
     </div>
   </div>
 
-<script src="/game/truco-engine.js?v=3"></script>
-<script src="/game/truco-online.js?v=5"></script>
+<script src="./truco-engine.js?v=5"></script>
+<script src="./truco-online.js?v=6"></script>
 <script>
 'use strict';
 /* ── i18n ─────────────────────────────────────────────────────────────── */
@@ -360,6 +515,7 @@ function applyLang() {
   renderOnlineBar();
   if (screenState === 'lobby') showLobby();
   else if (screenState === 'online-lobby') renderOnlineLobby();
+  else if (screenState === 'end') showEnd();
 }
 function toggleLang() {
   lang = lang === 'zh' ? 'en' : 'zh';
@@ -372,12 +528,15 @@ try { if (localStorage.getItem('arcade_lang') === 'zh') lang = 'zh'; } catch (e)
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SUIT = TrucoEngine.SUIT_CHARS;
-const SOLO_SEAT_NAMES = [
-  { en: 'You',   zh: '你' },
-  { en: 'AI-A', zh: '电脑A' },
-  { en: 'AI-B', zh: '电脑B' },
-  { en: 'AI-C', zh: '电脑C' },
-];
+const setup = { people: 1, ai: 3, rules: 'classic' };
+let sharedSeat = null;
+function localNames(n, people) {
+  return Array.from({length: n}, (_, i) => {
+    if (i < people) return people === 1 ? {en: 'You', zh: '你'} : {en: `Player ${i + 1}`, zh: `玩家${i + 1}`};
+    const id = String.fromCharCode(65 + i - people);
+    return {en: `AI-${id}`, zh: `电脑${id}`};
+  });
+}
 const TEAM_SEAT_NAMES = [
   { en: 'Player 1', zh: '玩家1' },
   { en: 'AI-A', zh: '电脑A' },
@@ -393,7 +552,7 @@ let flowGeneration = 0;    // invalidates sleeping AI/deal work when a table is 
 let gameMode = 'solo';
 let humanSeats = new Set([0]);
 let localSeats = new Set([0]);
-let seatNames = SOLO_SEAT_NAMES;
+let seatNames = [];
 let dealState = null;      // presentation lock while cards/indicator animate
 let showingTrickResult = false;
 let bannerState = null;
@@ -403,6 +562,16 @@ let selectedCardId = null;  // your card lifted out of the hand, waiting for PLA
 let guessChoice = null;     // { key, count, locked }: your guess for this round, picked on or before your turn
 let guessSending = false;
 const HAND_SORTS = ['strong', 'weak', 'suit', 'dealt'];   // strongest first, weakest first, by suit, as dealt
+let aidMode = false;
+try { aidMode = localStorage.getItem('truco_aid') === '1'; } catch (e) {}
+$('aidBtn').setAttribute('aria-pressed', String(aidMode));
+function toggleAid() {
+  aidMode = !aidMode;
+  try { localStorage.setItem('truco_aid', aidMode ? '1' : '0'); } catch (e) {}
+  $('aidBtn').setAttribute('aria-pressed', String(aidMode));
+  if (g) { renderSeats(); renderCentre(); renderCtl(); }
+}
+
 let handSort = 'strong';
 try { const saved = localStorage.getItem('truco_sort'); if (HAND_SORTS.includes(saved)) handSort = saved; } catch (e) {}
 
@@ -413,7 +582,27 @@ function teamName(id) {
 }
 function isHumanSeat(s) { return humanSeats.has(s); }
 function isLocalSeat(s) { return localSeats.has(s); }
-function cardLabel(c) { return c.rank + SUIT[c.suit]; }
+function cardLabel(c) {
+  if (c.rank === 'X') return c.suit === 'H' ? t('Red Joker', '红王') : t('Black Joker', '黑王');
+  return c.rank + SUIT[c.suit];
+}
+function passing() { return !online.active && localSeats.size > 1; }
+function handoffNeeded() {
+  return passing() && !dealState && !showingTrickResult && !bannerState &&
+    (g.phase === 'bidding' || g.phase === 'playing') && isLocalSeat(g.turn) && sharedSeat !== g.turn;
+}
+function revealSeat(seat) {
+  if (!g || !handoffNeeded() || seat !== g.turn) return;
+  sharedSeat = seat;
+  renderAll();
+}
+function leaveLocal() {
+  if (online.active || !g || !confirm(t('Leave this game and return to setup?', '结束本局并返回设置？'))) return;
+  if (skipResolver) skipResolver();
+  resetToMenu();
+  showLobby();
+  renderAll();
+}
 function logLine(en, zh, cls) { uiLog.push({ en, zh, cls: cls || '' }); if (uiLog.length > 120) uiLog.shift(); }
 function escapeHtml(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]); }
 function logHtml() { return uiLog.slice().reverse().map(l => `<div class="${escapeHtml(l.cls)}">&gt; ${escapeHtml(lang === 'zh' ? l.zh : l.en)}</div>`).join(''); }
@@ -497,7 +686,7 @@ function problemMessage(problem) {
     case 'notFound': return t('No room with that code. Check the code or ask for the link again.', '没有这个房间码对应的房间。请检查房间码，或重新索取链接。');
     case 'expired': return t('That room has expired. Ask your friend to create a new one.', '该房间已过期。请让朋友创建一个新房间。');
     case 'started': return t('That game has already started. Only the people who were at the table can come back — but you can WATCH it.', '该对局已经开始，只有原来在牌桌上的人可以回来——但你可以观战。');
-    case 'full': return t('That room already has four people — but you can WATCH the game.', '该房间已满四人——但你可以观战。');
+    case 'full': return t('That room is full. You can still watch the game.', '该房间已满，你仍可以观战。');
     case 'closed': return t('The room was closed: everyone left.', '房间已关闭：所有人都离开了。');
     case 'unreachable': return t('Can\'t reach the game server. Check your connection and try again — local play still works.', '无法连接游戏服务器。请检查网络后重试——本地模式仍可游玩。');
     case 'removed': return t('You\'re no longer in that room.', '你已不在该房间中。');
@@ -623,7 +812,11 @@ function resetToMenu() {
   online.active = false;
   online.stage = 'idle';
   flowGeneration++; running = false;
-  g = null; gameMode = 'solo'; humanSeats = new Set([0]); localSeats = new Set([0]); seatNames = SOLO_SEAT_NAMES;
+  g = null; gameMode = 'solo'; humanSeats = new Set([0]); localSeats = new Set([0]); seatNames = [];
+  sharedSeat = selectedCardId = guessChoice = dealState = null;
+  showingTrickResult = false;
+  online.watching = false;
+  uiLog = [];
   if (location.search) history.replaceState(null, '', location.pathname);
 }
 
@@ -688,6 +881,10 @@ function roomOpened(map, who) {
     renderOnlineBar();
     return;
   }
+  const previous = O.joinsOf(map)[online.pid];
+  if (previous && previous.v < O.LEVEL && O.seatOf(room, online.pid) >= 0) {
+    writeKey(O.KEYS.join(online.pid), O.joinRecord(previous.avatar, previous.want, previous.at));
+  }
   if (O.seatOf(room, online.pid) < 0) {
     if (!firstTime && !online.waitingForSeat) { onlineFail('removed'); return; }
     if (room.status !== 'waiting') { onlineFail('started'); return; }
@@ -700,7 +897,8 @@ function roomOpened(map, who) {
   }
   history.replaceState(null, '', location.pathname + roomQuery(online.code));
   const mine = isHost() && online.role === 'host' ? online.record : null;
-  online.record = null;
+  const saved = map[O.KEYS.game];
+  online.record = O.hostPid(room) === online.pid && O.gameFitsRoom(room, saved) ? saved : null;
   roomChanged(true);
   gameChanged(false);
   avoidSameAnimal();
@@ -789,7 +987,7 @@ function reconcileRoom() {
 /* ── the game record ── */
 function gameChanged(animate) {
   const rec = online.map[O.KEYS.game];
-  if (!rec || !O.newerGame(rec, online.record)) return;
+  if (!O.gameFitsRoom(online.room, rec) || !O.newerGame(rec, online.record)) return;
   online.record = rec;
   const seat = mySeat();
   if (online.pendingIntent && seat >= 0 && rec.acks[seat] >= online.pendingIntent.n) online.pendingIntent = null;
@@ -817,7 +1015,9 @@ function startOnlineMatch() {
   online.lastPublished = '';
   online.guestState = null;
   gameMode = 'online';
-  g = TrucoEngine.newGame(online.room.seats.length, undefined, O.hasPartners(online.room) ? { teams: O.TEAM_BY_SEAT } : undefined);
+  g = TrucoEngine.newGame(online.room.seats.length, undefined, {
+    teams: O.hasPartners(online.room) ? O.TEAM_BY_SEAT : null, rules: online.room.rules,
+  });
   uiLog = []; lastSeenTrick = null; dealState = null; showingTrickResult = false; running = false; bannerState = null; screenState = 'game';
   logOnlineStart();
   $('overlayLayer').innerHTML = '';
@@ -842,6 +1042,7 @@ function becomeHost() {
     clearGuestTimers();
     online.role = 'host';
     if (online.match !== rec.match || !g) { uiLog = []; online.match = rec.match; }
+    gameMode = 'online';
     g = TrucoEngine.restoreGame(rec.state);
     online.lastPublished = JSON.stringify(rec.state);
     lastSeenTrick = g.lastTrick;
@@ -1015,8 +1216,8 @@ function applyGuest(rec, animate) {
 }
 
 function logIndicator() {
-  if (!g.indicator) return;
-  logLine(`indicator ${cardLabel(g.indicator)} → ${g.manilha} is manilha`, `指示牌 ${cardLabel(g.indicator)} → ${g.manilha} 为王权牌`, 'gold');
+  if (g.rules === 'clubs') logLine('Clubs · first ace or joker wins, then ♣, then the suit led', '梅花 · 首张 A 或王最大，其次为梅花，再按首出花色', 'gold');
+  else if (g.indicator) logLine(`indicator ${cardLabel(g.indicator)} → ${g.manilha} is manilha`, `指示牌 ${cardLabel(g.indicator)} → ${g.manilha} 为王权牌`, 'gold');
   if (g.isBlind()) logLine('blind hand: nobody sees their own card — others\' cards are face up', '暗牌局：没人能看到自己的牌——其他人的牌明置', 'warn');
 }
 
@@ -1112,7 +1313,11 @@ function chooseAvatar(i) {
   online.avatar = O.cleanAvatar(i);
   try { localStorage.setItem('truco_avatar', String(online.avatar)); } catch (e) {}
   if (online.active && online.connected && mySeat() >= 0) writeKey(O.KEYS.join(online.pid), O.joinRecord(online.avatar, mySeat(), Date.now()));
-  if (screenState === 'lobby') showLobby(); else renderOnlineLobby();
+  if (screenState === 'lobby') {
+    // Keep the invite field, seats, and expanded rules untouched.
+    const row = document.querySelector('.lobby .avatar-row');
+    if (row) row.outerHTML = avatarPickerHtml();
+  } else renderOnlineLobby();
 }
 
 function sitAt(seat) {
@@ -1135,6 +1340,15 @@ function setOnlinePartners(on) {
   const next = O.setPartners(online.room, on);
   if (next !== online.room) writeRoom(next);
 }
+
+function changeTable(option, value) {
+  const room = online.room;
+  if (!isHost() || !room || room.status !== 'waiting' || !O.supportsTableOptions(room, O.joinsOf(online.map))) return;
+  const next = option(room, value);
+  if (next !== room) writeRoom(next);
+}
+function setOnlineSize(size) { changeTable(O.setTableSize, size); }
+function setOnlineClubs(on) { changeTable(O.setClubs, on); }
 
 function startOnlineRoom() {
   if (!isHost() || !online.room || online.room.status !== 'waiting') return;
@@ -1160,11 +1374,15 @@ function renderOnlineLobby() {
   const seat = mySeat();
   const people = connectedHumans();
   const partners = O.hasPartners(room);
+  const capacity = room ? room.seats.length : 4;
+  const taken = room ? O.humanSeats(room).length : 0;
+  const clubs = room?.rules === 'clubs';
   // People only (no computer players) when the host chose it and everyone here can play that way.
   const joins = O.joinsOf(online.map);
   const wantsPeopleOnly = !!room && !O.fillsWithComputer(room);
   const peopleOnly = wantsPeopleOnly && O.allCurrent(room, joins);
-  const behind = wantsPeopleOnly ? (room.seats || []).map((r, s) => r && r.kind === 'human' && !(joins[r.pid] && joins[r.pid].v >= O.LEVEL) ? seatName(s) : null).filter(Boolean) : [];
+  const compatible = room && O.supportsTableOptions(room, joins);
+  const behind = wantsPeopleOnly ? (room.seats || []).map((r, s) => r && r.kind === 'human' && !(joins[r.pid] && joins[r.pid].v >= O.PEOPLE_ONLY_LEVEL) ? seatName(s) : null).filter(Boolean) : [];
   const seatHtml = s => {
     const r = room && room.seats[s];
     const mine = s === seat;
@@ -1185,10 +1403,10 @@ function renderOnlineLobby() {
   else if (isHost() && people < 2) action = `<button class="btn" type="button" disabled>${t('WAITING FOR A FRIEND TO JOIN…', '等待朋友加入…')}</button>
       <div class="online-status ${online.needTwo ? 'err' : ''}">${peopleOnly ? t('One friend is enough for a table of two.', '一位朋友就能开两人桌。') : t('One friend is enough: the computer plays any empty seat.', '一位朋友就够了：空位由电脑来玩。')}</div>`;
   else if (isHost()) {
-    const label = people === 4 ? t('DEAL · 4 PEOPLE', '发牌 · 4 人')
+    const label = people === capacity ? t(`DEAL · ${people} PEOPLE`, `发牌 · ${people} 人`)
       : peopleOnly ? t(`DEAL · ${people} PEOPLE, NO AI`, `发牌 · ${people} 人，无电脑`)
-      : t(`DEAL · ${people} PEOPLE + ${4 - people} AI`, `发牌 · ${people} 人 + ${4 - people} 电脑`);
-    const note = people === 4 ? t('Every seat has a player.', '每个座位都有人了。')
+      : t(`DEAL · ${people} PEOPLE + ${capacity - people} AI`, `发牌 · ${people} 人 + ${capacity - people} 电脑`);
+    const note = people === capacity ? t('Every seat has a player.', '每个座位都有人了。')
       : peopleOnly ? t(`A table for ${people}: no computer players.`, `${people} 人桌：没有电脑玩家。`)
       : behind.length ? t(`${behind.join(', ')} ${behind.length > 1 ? 'have' : 'has'} an older Manilha app, so the computer plays the empty seats.`, `${behind.join('、')} 的 Manilha 应用版本较旧，空位仍由电脑来玩。`)
       : t('Empty seats are played by the computer.', '空位由电脑来玩。');
@@ -1203,20 +1421,24 @@ function renderOnlineLobby() {
     <div class="invite-row"><button class="btn primary" type="button" onclick="shareOnlineInvite()">${t('SHARE INVITE', '分享邀请')}</button><button class="btn" type="button" onclick="copyOnlineInvite()">${t('COPY LINK', '复制链接')}</button></div>
     <div class="trust-note">${t('Friends with the Manilha app on iPhone or iPad can join with the code or the link; anyone else plays right here in a browser.', '安装了 Manilha 应用的 iPhone/iPad 朋友可用房间码或链接加入；其他人直接在浏览器中玩。')}</div>
     ${room && isHost() && room.status === 'waiting' ? `<div class="mode-row" role="group" aria-label="${t('game', '玩法')}">
-      <button class="btn ${partners ? 'primary' : ''}" type="button" aria-pressed="${partners}" onclick="setOnlinePartners(true)">${t('TEAMS 2V2', '2V2 组队')}</button>
+      <button class="btn ${partners ? 'primary' : ''}" type="button" aria-pressed="${partners}" onclick="setOnlinePartners(true)" ${taken > 4 ? 'disabled' : ''}>${t('TEAMS 2V2', '2V2 组队')}</button>
       <button class="btn ${partners ? '' : 'primary'}" type="button" aria-pressed="${!partners}" onclick="setOnlinePartners(false)">${t('FREE-FOR-ALL', '各自为战')}</button>
     </div>
-    ${partners ? '' : `<div class="mode-row" role="group" aria-label="${t('empty seats', '空位')}">
+    ${rulePicker(clubs, 'setOnlineClubs', !compatible)}
+    ${!compatible ? `<div class="trust-note">${t('Everyone needs the latest version for Clubs or a different table size.', '更改桌子大小或使用梅花玩法需要所有人更新到最新版。')}</div>` : ''}
+    ${partners ? '' : `${compatible ? counter(t('Seats','座位'), capacity, Math.max(2, taken), O.MAX_SEATS, 'setOnlineSize') : ''}
+    <div class="mode-row" role="group" aria-label="${t('empty seats', '空位')}">
       <button class="btn ${wantsPeopleOnly ? '' : 'primary'}" type="button" aria-pressed="${!wantsPeopleOnly}" onclick="setOnlineComputer(true)">${t('AI IN EMPTY SEATS', '空位由电脑补')}</button>
       <button class="btn ${wantsPeopleOnly ? 'primary' : ''}" type="button" aria-pressed="${wantsPeopleOnly}" onclick="setOnlineComputer(false)">${t('PEOPLE ONLY', '只有真人')}</button>
     </div>`}` : ''}
+    ${room ? `<div class="room-rules"><strong>${clubs ? t('♣ Clubs', '♣ 梅花') : t('★ Classic', '★ 经典')} · ${capacity} ${t('seats', '座')}</strong>${ruleHelp(clubs)}</div>` : ''}
     ${room && partners ? `<div class="room-roster">
       <div class="roster-team"><div class="roster-team-head">${t('TEAM GREEN', '绿队')}</div>${seatHtml(0)}${seatHtml(2)}</div>
       <div class="roster-team gold"><div class="roster-team-head">${t('TEAM GOLD', '金队')}</div>${seatHtml(1)}${seatHtml(3)}</div>
     </div>
     <div class="trust-note">${t('Partners sit opposite and share one score.', '对坐的两人是队友，共用一个分数。')}</div>` : ''}
     ${room && !partners ? `<div class="room-roster">
-      <div class="roster-team solo"><div class="roster-team-head">${t('EVERY PLAYER FOR THEMSELVES', '各自为战')}${wantsPeopleOnly ? t(' · PEOPLE ONLY', ' · 只有真人') : ''}</div>${seatHtml(0)}${seatHtml(1)}${seatHtml(2)}${seatHtml(3)}</div>
+      <div class="roster-team solo"><div class="roster-team-head">${t('EVERY PLAYER FOR THEMSELVES', '各自为战')}${wantsPeopleOnly ? t(' · PEOPLE ONLY', ' · 只有真人') : ''}</div><div class="roster-grid">${room.seats.map((_, s) => seatHtml(s)).join('')}</div></div>
     </div>` : ''}
     ${seat >= 0 && room && room.status === 'waiting' ? `<div class="online-menu"><div class="online-title">${t('your avatar', '你的头像')}</div>${avatarPickerHtml()}</div>` : ''}
     ${action}
@@ -1277,58 +1499,123 @@ function isAppleMobile() {
 }
 
 /* ── lobby ────────────────────────────────────────────────────────────── */
+function counter(label, value, min, max, change) {
+  return `<div class="counter"><span>${label}</span>
+    <button type="button" class="btn" aria-label="${t('Remove','减少')} ${label}" onclick="${change}(${value - 1})" ${value <= min ? 'disabled' : ''}>−</button>
+    <strong>${value}</strong>
+    <button type="button" class="btn" aria-label="${t('Add','增加')} ${label}" onclick="${change}(${value + 1})" ${value >= max ? 'disabled' : ''}>+</button>
+  </div>`;
+}
+
+function rulePicker(clubs, change, locked = false) {
+  return `<div class="rule-picker" role="group" aria-label="${t('Rules','规则')}">
+    <button type="button" class="btn" aria-pressed="${!clubs}" onclick="${change}(false)" ${locked ? 'disabled' : ''}>★ ${t('Classic', '经典')}</button>
+    <button type="button" class="btn" aria-pressed="${clubs}" onclick="${change}(true)" ${locked ? 'disabled' : ''}>♣ ${t('Clubs', '梅花')}</button>
+  </div>`;
+}
+
+function ruleSummary(clubs) {
+  return clubs ? t('First ace or joker wins. Otherwise, highest ♣ wins, then highest card of the lead suit. Twos always lose.',
+                   '最先出的 A 或王获胜。否则梅花最大，其次为首出花色。2 必输。')
+               : t('The rank after the flipped card is manilha. It beats every other rank. Ties at the top cancel the trick.',
+                   '指示牌的下一个点数是王权牌，压过其他点数。最大的普通牌平手则无人赢墩。');
+}
+
+function ruleHelp(clubs) {
+  const more = clubs ? t('Use all 52 cards and both jokers. The first non-club from 3 through K sets the suit. Follow it if you can. You may always play ♣, A, joker or 2. All twos means no winner.',
+                         '用 52 张牌和两张王。首张非梅花的 3 至 K 决定跟牌花色，有就要跟。梅花、A、王和 2 可随时出。全是 2 则无人赢墩。')
+                     : t('Use 40 cards, without 8, 9, 10 or jokers. Play any suit. Among manilhas, ♣ beats ♥, then ♠, then ♦.',
+                         '40 张牌，去掉 8、9、10 和王，不必跟花色。王权牌同点数按 ♣、♥、♠、♦ 排序。');
+  return `<div class="rule-note">${ruleSummary(clubs)}</div>
+    <details class="rules"><summary>${t('How to play', '玩法说明')}</summary>
+    <p>${more}</p>
+    <p>${t('Aid Mode crowns the card winning this trick so far. On your turn, ↑ takes the lead, = ties for first, − stays behind, and 🔒 means you must follow suit. Later plays can still change the winner.',
+           '出牌辅助用皇冠标出本墩暂时领先的牌。轮到你时，↑ 表示可以反超，= 表示并列第一，− 表示落后，🔒 表示必须跟花色。之后出的牌仍可能改变结果。')}</p>
+    <p>${t('Guess how many tricks you’ll win. In one-card rounds you see everyone’s card except your own. Lose one point for each trick above or below your guess. At −5 you’re out. Last one standing wins.',
+           '先猜本轮能赢几墩。每人一张牌时，只能看别人的牌。猜错按差值扣分，跌到 −5 出局。坚持到最后者获胜。')}</p></details>`;
+}
+
+function setPeople(n) {
+  if (n < 1 || n > O.MAX_SEATS) return;
+  setup.people = n;
+  setup.ai = Math.max(2 - n, Math.min(setup.ai, O.MAX_SEATS - n));
+  renderSetup();
+}
+
+function setAI(n) {
+  if (n < 0 || setup.people + n < 2 || setup.people + n > O.MAX_SEATS) return;
+  setup.ai = n;
+  renderSetup();
+}
+
+function setLocalClubs(on) { setup.rules = on ? 'clubs' : 'classic'; renderSetup(); }
+
+function renderSetup() {
+  const { people, ai, rules } = setup, total = people + ai;
+  const clubs = rules === 'clubs';
+  const expanded = $('setup').querySelector('details')?.open;
+  const help = people > 1 ? t('Pass the device between turns. Each hand stays private.', '轮流传递设备。只有当前玩家能看到自己的手牌。')
+                           : t('Play solo against the computer or add friends here.', '单人挑战电脑，或添加同屏好友。');
+  $('setup').innerHTML = `
+    <h2>${t('On this device','本机游戏')}<span>${total} / ${O.MAX_SEATS} ${t('seats','座')}</span></h2>
+    <div class="seat-preview" aria-hidden="true">${Array.from({length: O.MAX_SEATS}, (_, i) =>
+      `<span class="${i < people ? 'person' : i < total ? 'bot' : ''}">${i < people ? t('P','人') + (i + 1) : i < total ? 'AI' : '·'}</span>`).join('')}</div>
+    ${counter(t('People','玩家'), people, 1, O.MAX_SEATS, 'setPeople')}
+    ${counter(t('AI','电脑'), ai, Math.max(2 - people, 0), O.MAX_SEATS - people, 'setAI')}
+    <p class="setup-help">${help}</p>
+    ${rulePicker(clubs, 'setLocalClubs')}
+    ${ruleHelp(clubs)}
+    <button class="btn deal" onclick="startGame(${total},'solo',${people})">${t(`Deal · ${total} players`, `发牌 · ${total} 人`)} ›</button>
+    <button class="btn team" onclick="startGame(4,'teams')">${t('2 PLAYERS vs 2 AI · TEAM UP', '双人 vs 双电脑 · 组队')}</button>`;
+  if (expanded) $('setup').querySelector('details').open = true;
+}
+
 function showLobby() {
+  if (g && !online.active) { resetToMenu(); renderAll(); }
   screenState = 'lobby';
   bannerState = null;
+  const code = $('onlineCode')?.value || invitedCode;
   $('overlayLayer').innerHTML = `
-    <div class="overlay online">
-      <div class="big">manilha.exe</div>
-      <div class="sub">${t(
-        'Guess how many tricks you will win — miss and the difference comes off your score. Manilha cards (the rank after the indicator) beat everything. Hit −5 and you are eliminated. Last player standing wins.',
-        '猜出你要赢的墩数——猜错就按差值扣分。王权牌（指示牌点数的下一张）压过一切牌。跌到 −5 分即出局，坚持到最后者胜。')}</div>
-      <div class="online-menu">
-        <div class="online-title">${t('PLAY ONLINE · 2–4 PEOPLE', '联机对战 · 2–4 人')}</div>
+    <div class="overlay online lobby ${invitedCode ? 'invited' : ''}">
+      <section id="setup" class="setup" aria-live="polite"></section>
+      <section class="online-menu">
+        <h2>${t('Play online','联机对战')}<span>${t('2–8 people','2–8 人')}</span></h2>
+        <div class="online-help">${t('Choose your animal. Invite friends on the web, iPhone or iPad.', '选择你的动物，邀请使用浏览器、iPhone 或 iPad 的好友。')}</div>
         ${avatarPickerHtml()}
-        <div class="online-fields">
-          <button class="btn primary" type="button" onclick="createOnlineRoom()">${t('CREATE ROOM', '创建房间')}</button>
-        </div>
-        <div class="online-fields">
-          <input class="online-input" id="onlineCode" maxlength="80" autocomplete="off" autocapitalize="characters" placeholder="${t('room code or invite link', '房间码或邀请链接')}" value="${escapeHtml(invitedCode)}">
+        <button class="btn go" type="button" onclick="createOnlineRoom()">${t('CREATE ROOM', '创建房间')}</button>
+        <div class="divider">${t('or join a room', '或加入房间')}</div>
+        <input class="online-input" id="onlineCode" maxlength="80" autocomplete="off" autocapitalize="characters" aria-label="${t('Room code or invite link', '房间码或邀请链接')}" placeholder="${t('Room code or invite link', '房间码或邀请链接')}" value="${escapeHtml(code)}">
+        <div class="invite-row">
           <button class="btn" type="button" onclick="joinOnlineRoom()">${t('JOIN ROOM', '加入房间')}</button>
-          <button class="btn" type="button" onclick="watchOnlineRoom()" title="${t('watch the game without playing', '只观看，不参与')}">${t('WATCH', '观战')}</button>
+          <button class="btn" type="button" onclick="watchOnlineRoom()">${t('WATCH', '观战')}</button>
         </div>
         <div class="online-status ${online.statusKind === 'err' ? 'err' : ''}" id="onlineMenuStatus" aria-live="polite">${escapeHtml(online.statusMessage)}</div>
-        ${invitedCode && isAppleMobile() ? `<div class="online-help"><a class="btn" href="manilha://room/${encodeURIComponent(invitedCode)}">${t('OPEN IN THE MANILHA APP', '在 MANILHA 应用中打开')}</a><br>${t('if it is installed on this iPhone or iPad — or play right here', '如果这台 iPhone/iPad 装了应用；也可以直接在这里玩')}</div>` : ''}
-        <div class="online-help">${t('Pick an animal, then create a room and send the link — or join with a code. Friends can play here in a browser or in the Manilha app on iPhone and iPad. The host deals with 2–4 people, in teams of two or every player for themselves; the computer plays empty seats.', '选一只小动物，然后创建房间并发送链接，或用房间码加入。朋友可以在浏览器里玩，也可以用 iPhone/iPad 上的 Manilha 应用。房主在 2–4 人时发牌，可选 2v2 组队或各自为战；空位由电脑来玩。')}</div>
-      </div>
-      <button class="btn primary" onclick="startGame(4,'teams')">${t('2 PLAYERS vs 2 AI · TEAM UP', '双人 vs 双电脑 · 组队')}</button>
-      <div class="sub" style="color:#66756a">${t('Shared-screen co-op · Player 1 + Player 2 share one score', '同屏合作 · 玩家1 与玩家2 共用队伍分数')}</div>
-      <div class="sub" style="color:#3d3d3d">── ${t('or play solo', '或单人对战')} ──</div>
-      <div class="btn-row">
-        ${[1,2,3].map(n => `<button class="btn" onclick="startGame(${n + 1},'solo')">${t(`${n} AI opponent${n>1?'s':''}`, `${n} 个电脑对手`)}</button>`).join('')}
-      </div>
-      <div class="sub" style="color:#555">${t('2–4 seats · online, solo, or local co-op', '2–4 座 · 联机、单人或本地合作')}</div>
+        ${invitedCode && isAppleMobile() ? `<a class="btn" href="manilha://room/${encodeURIComponent(invitedCode)}">${t('OPEN IN THE MANILHA APP', '在 MANILHA 应用中打开')}</a>` : ''}
+        <div class="online-help">${t('The host chooses Classic or Clubs, teams or free-for-all, and whether AI fills open seats.', '房主选择经典或梅花，组队或各自为战，并决定是否用电脑补位。')}</div>
+      </section>
     </div>`;
+  renderSetup();
   renderOnlineBar();
 }
 
-async function startGame(numPlayers, mode) {
+async function startGame(numPlayers, mode, people = 1) {
   if (online.active) leaveOnlineRoom(false);
   else if (location.search) history.replaceState(null, '', location.pathname);
   gameMode = mode === 'teams' ? 'teams' : 'solo';
   flowGeneration++;
-  humanSeats = gameMode === 'teams' ? new Set([0, 2]) : new Set([0]);
+  sharedSeat = guessChoice = selectedCardId = null;
+  humanSeats = gameMode === 'teams' ? new Set([0, 2]) : new Set(Array.from({length: people}, (_, i) => i));
   localSeats = new Set(humanSeats);
-  seatNames = gameMode === 'teams' ? TEAM_SEAT_NAMES : SOLO_SEAT_NAMES;
-  g = TrucoEngine.newGame(numPlayers, undefined, gameMode === 'teams' ? { teams: [0, 1, 0, 1] } : undefined);
+  seatNames = gameMode === 'teams' ? TEAM_SEAT_NAMES : localNames(numPlayers, people);
+  const options = gameMode === 'teams' ? { teams: [0, 1, 0, 1] } : {};
+  g = TrucoEngine.newGame(numPlayers, undefined, { ...options, rules: setup.rules });
   uiLog = []; lastSeenTrick = null; dealState = null; showingTrickResult = false; running = false; bannerState = null; screenState = 'game';
   logLine(
     gameMode === 'teams' ? 'new team game — Player 1 + Player 2 vs AI-A + AI-B' : 'new game — ' + numPlayers + ' players, first dealer drawn at random',
     gameMode === 'teams' ? '新组队局——玩家1 + 玩家2 对战电脑A + 电脑B' : '新局——' + numPlayers + ' 名玩家，庄家随机指定',
     'imp');
   $('overlayLayer').innerHTML = '';
-  await beginRound();
-  chain();
+  if (await beginRound()) chain();
 }
 
 /* Deal order and pacing: cards fly out one by one, clockwise from the leader. */
@@ -1349,6 +1636,7 @@ function dealPlan(game) {
 async function beginRound() {
   const generation = flowGeneration;
   const roundGame = g;
+  sharedSeat = null;
   g.startRound();
   const plan = dealPlan(g);
   const { step, total, reduced } = plan;
@@ -1359,12 +1647,7 @@ async function beginRound() {
   await sleep((total - 1) * step + (reduced ? 80 : 520));
   if (generation !== flowGeneration || g !== roundGame) return false;
   dealState.indicatorRevealed = true;
-  const ind = cardLabel(g.indicator);
-  logLine(`indicator ${ind} → ${g.manilha} is manilha`, `指示牌 ${ind} → ${g.manilha} 为王权牌`, 'gold');
-  if (g.isBlind()) {
-    logLine('blind hand: nobody sees their own card — others\' cards are face up',
-            '暗牌局：没人能看到自己的牌——其他人的牌明置', 'warn');
-  }
+  logIndicator();
   renderAll();
   await sleep(reduced ? 120 : 900);
   if (generation !== flowGeneration || g !== roundGame) return false;
@@ -1432,6 +1715,7 @@ async function drive(generation) {
       const res = g.finishRound();
       renderAll();
       await roundBanner(res);
+      if (generation !== flowGeneration || !g) return;
       if (g.phase === 'lobby') { if (!await beginRound()) return; continue; }
       continue;                                        // 'over'
     }
@@ -1549,7 +1833,7 @@ function showEnd() {
   const title = g.teamMode
     ? (draw ? t('DRAW — both teams busted', '平局——两队同时出局') : t(`${teamName(g.winnerTeam)} wins`, `${teamName(g.winnerTeam)} 胜出`))
     : (draw ? t('DRAW — everyone busted together', '平局——所有人一起爆掉')
-      : isLocalSeat(g.winner) ? t('You win the table!', '你拿下整桌！') : t(`${seatName(g.winner)} wins the table`, `${seatName(g.winner)} 拿下整桌`));
+      : !passing() && isLocalSeat(g.winner) ? t('You win the table!', '你拿下整桌！') : t(`${seatName(g.winner)} wins the table`, `${seatName(g.winner)} 拿下整桌`));
   const scores = g.teamMode
     ? g.teams.map(team => `${teamName(team.id)}: ${team.score}${team.eliminated ? ' · ' + t('eliminated', '已出局') : ''}`).join('<br>')
     : g.players.map((p, s) => `${seatName(s)}: ${p.score}${p.eliminated ? ' · ' + t('eliminated', '已出局') : ''}`).join('<br>');
@@ -1580,6 +1864,7 @@ function renderTitle() {
 }
 
 function renderAll() {
+  $('menuBtn').hidden = !g || online.active || screenState !== 'game';
   renderTitle();
   renderPowerGuide(); renderTableStatus(); renderScoreboard(); renderSeats(); renderCentre(); renderCtl(); renderRstrip(); renderLog();
   maybePublish();
@@ -1590,6 +1875,12 @@ function renderAll() {
 function renderPowerGuide() {
   const el = $('powerStrip');
   if (!el) return;
+  if (g?.rules === 'clubs') {
+    const tiers = [t('First A / Joker', '首张 A / 王'), '♣ K–3', t('Lead suit K–3', '首出花色 K–3'), t('2 loses', '2 必输')];
+    el.innerHTML = tiers.map((text, i) => `<span class="power-token ${!i ? 'manilha' : ''}">${text}</span>`).join('<span class="power-arrow">›</span>');
+    el.setAttribute('aria-label', tiers.join(', '));
+    return;
+  }
   const current = g && (!dealState || dealState.indicatorRevealed) ? g.manilha : null;
   const tokens = [];
   if (current) {
@@ -1619,10 +1910,10 @@ function completedTricks() {
 function renderTableStatus() {
   const stage = $('stagePill'), dealer = $('dealerPill');
   if (!stage || !dealer) return;
-  if (!g) { stage.textContent = t('waiting for game', '等待开局'); dealer.textContent = ''; return; }
+  if (!g) { $('indChip').innerHTML = ''; stage.textContent = t('waiting for game', '等待开局'); dealer.textContent = ''; return; }
   stage.classList.toggle('dealing', !!dealState);
   if (dealState) {
-    stage.textContent = dealState.indicatorRevealed
+    stage.textContent = dealState.indicatorRevealed && g.indicator
       ? t(`ROUND ${g.round} · INDICATOR REVEAL`, `第 ${g.round} 轮 · 翻指示牌`)
       : t(`ROUND ${g.round} · DEALING ${g.handSize} EACH`, `第 ${g.round} 轮 · 每人发 ${g.handSize} 张`);
   } else if (g.phase === 'bidding') {
@@ -1650,6 +1941,13 @@ let indicatorShownFor = '';
 function renderIndicatorChip() {
   const el = $('indChip');
   if (!el) return;
+  if (g?.rules === 'clubs') {
+    const lead = TrucoEngine.leadSuit(showingTrickResult ? g.lastTrick?.plays || [] : g.trick);
+    const msg = t('♣ trump', '♣ 王牌') + (lead ? t(` · Lead ${SUIT[lead]}`, ` · 首出 ${SUIT[lead]}`) : '');
+    el.textContent = msg;
+    el.setAttribute('aria-label', msg);
+    return;
+  }
   if (!g || !g.indicator || g.phase === 'over' || g.round < 1) { el.innerHTML = ''; return; }
   const visible = !dealState || dealState.indicatorRevealed;
   const c = g.indicator, red = c.suit === 'H' || c.suit === 'D';
@@ -1689,34 +1987,45 @@ function renderScoreboard() {
   }).join('');
 }
 
-function posClass(s, n) {
-  let display = s;
-  if (gameMode === 'online' && localSeats.size === 1) {
-    const mine = Array.from(localSeats)[0];
-    display = (s - mine + n) % n;
-  }
-  if (n === 2) return ['pos-s', 'pos-n'][display];
-  if (n === 3) return ['pos-s', 'pos-n', 'pos-w'][display];
-  return ['pos-s', 'pos-w', 'pos-n', 'pos-e'][display];
+function bottomSeat() {
+  if (online.active) return Math.max(0, mySeat());
+  if (!passing()) return 0;
+  if (isLocalSeat(g.turn)) return g.turn;
+  return sharedSeat ?? 0;
+}
+
+const aidMarks = { wins: '↑', loses: '−', tie: '=', illegal: '🔒' };
+function aidLabel(aid) {
+  if (aid === 'wins') return t('would take the lead', '可以反超');
+  if (aid === 'loses') return t('would fall short', '无法领先');
+  if (aid === 'tie') return t('would tie for first', '并列第一');
+  return '';
 }
 
 function cardHtml(c, opts) {
   opts = opts || {};
+  const joker = c?.rank === 'X';
+  const symbol = joker ? '✦' : c && SUIT[c.suit];
+  const rank = joker ? 'JK' : c?.rank;
+  const special = c && g && (g.rules === 'clubs' ? joker || c.rank === 'A' : c.rank === g.manilha);
   const red = c && (c.suit === 'H' || c.suit === 'D');
   const cls = ['card', opts.tiny ? 'tiny' : '', opts.back ? 'back' : (red ? 'red' : 'blk'),
-               c && g && !opts.back && c.rank === g.manilha ? 'mnh' : '',
+               special && !opts.back ? 'mnh' : '', opts.blocked ? 'blocked' : '',
                opts.clickable ? 'clickable' : '', opts.played ? 'played' : '', opts.selected ? 'selected' : '', opts.fan ? 'fan' : '',
                opts.dealOrder !== undefined ? 'deal-in' : '', opts.flip ? 'indicator-flip' : ''].filter(Boolean).join(' ');
   const style = [opts.dealOrder !== undefined && dealState ? `--deal-delay:${opts.dealOrder * dealState.step}ms` : '', opts.tilt !== undefined ? `--play-tilt:${opts.tilt}deg` : ''].filter(Boolean).join(';');
   const attrs = `${opts.idx !== undefined ? ` data-idx="${opts.idx}"` : ''}${opts.seat !== undefined ? ` data-seat="${opts.seat}"` : ''}${style ? ` style="${style}"` : ''}`;
   if (opts.back || !c) return `<div class="${cls}" role="img" aria-label="${t('face-down card', '背面向上的牌')}"${attrs}></div>`;
-  const label = `${cardLabel(c)}${g && c.rank === g.manilha ? ' · ' + t('manilha', '王权牌') : ''}`;
+  const hint = opts.blocked ? t('must follow suit', '需跟花色') : aidLabel(opts.aid);
+  const label = [cardLabel(c), special && g.rules === 'classic' && t('manilha', '王权牌'), hint,
+    opts.leader && t('currently winning this trick', '本墩暂时领先')].filter(Boolean).join(' · ');
   const tag = opts.clickable ? 'button' : 'div';
-  return `<${tag}${opts.clickable ? ' type="button"' : ' role="img"'} class="${cls}" aria-label="${label}"${attrs}>
-    <span class="card-corner"><b>${c.rank}</b><i>${SUIT[c.suit]}</i></span>
-    <span class="card-suit">${SUIT[c.suit]}</span>
-    <span class="card-corner br"><b>${c.rank}</b><i>${SUIT[c.suit]}</i></span>
+  return `<${tag}${opts.clickable ? ' type="button"' : ' role="img"'} class="${cls}" aria-label="${label}"${attrs}${opts.aid ? ` data-aid="${opts.aid}"` : ''}>
+    <span class="card-corner"><b>${rank}</b><i>${symbol}</i></span>
+    <span class="card-suit">${symbol}</span>
+    <span class="card-corner br"><b>${rank}</b><i>${symbol}</i></span>
     <span class="manilha-mark" aria-hidden="true">★</span>
+    ${opts.aid ? `<span class="aid-mark" aria-hidden="true">${aidMarks[opts.aid]}</span>` : ''}
   </${tag}>`;
 }
 
@@ -1729,7 +2038,7 @@ function hiddenStack(count) {
 function handOrder(hand) {
   const shown = hand.map((c, i) => i).filter(i => hand[i]);
   const hidden = hand.map((c, i) => i).filter(i => !hand[i]);
-  const stronger = (a, b) => TrucoEngine.compareCards(hand[b], hand[a], g.manilha)
+  const stronger = (a, b) => (g.rules === 'clubs' ? TrucoEngine.clubsPower(hand[b]) - TrucoEngine.clubsPower(hand[a]) : TrucoEngine.compareCards(hand[b], hand[a], g.manilha))
     || (TrucoEngine.SUIT_POWER[hand[b].suit] - TrucoEngine.SUIT_POWER[hand[a].suit]);
   const suitPlace = { C: 0, H: 1, S: 2, D: 3 };
   if (handSort === 'suit') shown.sort((a, b) => (suitPlace[hand[a].suit] - suitPlace[hand[b].suit]) || stronger(a, b));
@@ -1780,22 +2089,29 @@ function fitHand() {
 }
 
 function renderSeats() {
+  $('tableWrap').classList.toggle('live-table', !!g);
   if (!g) { $('seatsLayer').innerHTML = ''; return; }
-  const n = g.numPlayers;
+  const n = g.numPlayers, bottom = bottomSeat();
+  const hideHands = passing() && (sharedSeat !== g.turn || !['playing', 'bidding'].includes(g.phase));
   const blind = g.isBlind() && (g.phase === 'bidding' || g.phase === 'reveal');
   if (selectedCardId && !(g.phase === 'playing' && isLocalSeat(g.turn) && g.players[g.turn].hand.some(c => c && TrucoEngine.cardId(c) === selectedCardId))) selectedCardId = null;
   let tallHand = false;
-  $('seatsLayer').innerHTML = g.players.map((p, s) => {
-    const isHuman = isHumanSeat(s), isLocal = isLocalSeat(s);
+  const zones = Array.from({ length: n }, (_, i) => {
+    const s = (bottom + i) % n, p = g.players[s];
+    const isLocal = isLocalSeat(s) && s === bottom;
     let cards;
     if (g.phase === 'bidding' || g.phase === 'reveal' || g.phase === 'playing') {
       if (dealState) {
         cards = p.hand.map((c, i) => cardHtml(null, { back: true, dealOrder: dealState.order[s + ':' + i] })).join('');
+      } else if (hideHands) {
+        cards = hiddenStack(p.hand.length);
       } else if (isLocal && !blind && g.phase !== 'reveal') {
-        const canPlay = g.phase === 'playing' && g.turn === s && !online.pendingIntent;
+        const canPlay = g.phase === 'playing' && g.turn === s && !online.pendingIntent && !showingTrickResult;
         const html = handOrder(p.hand).map(i => {
           const c = p.hand[i];
-          return c ? cardHtml(c, { idx: i, seat: s, clickable: canPlay, fan: true, selected: canPlay && TrucoEngine.cardId(c) === selectedCardId }) : cardHtml(null, { back: true });
+          const aid = canPlay && aidMode ? g.aidFor(s, c) : null;
+          const blocked = aid ? aid === 'illegal' : canPlay && !g.canPlay(s, c);
+          return c ? cardHtml(c, { idx: i, seat: s, aid, clickable: canPlay && !blocked, blocked, fan: true, selected: canPlay && TrucoEngine.cardId(c) === selectedCardId }) : cardHtml(null, { back: true });
         });
         if (handRows(html.length) === 2) {
           tallHand = true;
@@ -1818,18 +2134,19 @@ function renderSeats() {
     const nm = isLocal ? `<span class="you">${escapeHtml(seatName(s))}</span>` : escapeHtml(seatName(s));
     const teamTag = g.teamMode ? ` <span class="team-tag">${teamName(g.teamBySeat[s])}</span>` : '';
     const tag = p.eliminated ? ' ✕' : '';
-    const sortable = isLocal && !dealState && !blind && p.hand.length > 1 && (g.phase === 'bidding' || g.phase === 'playing');
+    const sortable = isLocal && !hideHands && !dealState && !blind && p.hand.length > 1 && (g.phase === 'bidding' || g.phase === 'playing');
     const sortNow = t(`hand order: ${sortLabel().toLowerCase()} — tap for the next order`, `手牌顺序：${sortLabel()}——点按切换`);
     const sortBtn = sortable ? `<button class="sort-btn" type="button" onclick="toggleSort()" title="${sortNow}" aria-label="${sortNow}">⇅ ${sortLabel()}</button>` : '';
     const rowsHtml = cards && cards.rows
       ? `<div class="hand-rows">${cards.rows.map(r => `<div class="card-row human-hand">${r}</div>`).join('')}</div>`
-      : `<div class="card-row ${isLocal ? 'human-hand' : ''} ${dealState && !isLocal ? 'deal-row' : ''}">${cards || '&nbsp;'}</div>`;
-    const badge = turn && isLocal ? `<span class="turn-badge">${localSeats.size === 1 ? t('YOUR TURN', '轮到你') : t('TURN', '轮到')}</span>` : '';
-    return `<div class="seat-zone ${posClass(s, n)} ${turn ? 'turn' : ''}">
+      : `<div class="card-row ${isLocal ? 'human-hand' : ''} ${dealState && !isLocal ? 'deal-row' : ''} ${!cards ? 'empty' : ''}">${cards || ''}</div>`;
+    const badge = turn && isLocal && !hideHands ? `<span class="turn-badge">${localSeats.size === 1 ? t('YOUR TURN', '轮到你') : t('TURN', '轮到')}</span>` : '';
+    return `<div class="seat-zone ${s === bottom ? 'pos-s' : 'opponent'} ${turn ? 'turn' : ''}">
       <div class="seat-line"><div class="seat-name">${nm}${teamTag}${tag}${badge}</div>${sortBtn}</div>
       ${rowsHtml}
     </div>`;
-  }).join('');
+  });
+  $('seatsLayer').innerHTML = `<div class="opponents">${zones.slice(1).join('')}</div>${zones[0]}`;
   $('tableWrap').classList.toggle('tall-hand', tallHand);
 
   if (!dealState && g.phase === 'playing' && isLocalSeat(g.turn)) {
@@ -1845,15 +2162,17 @@ function renderCentre() {
   // A finished trick stays only while its result is announced; then the middle is clear for the next one.
   const lastShown = showingTrickResult && (!g.trick || !g.trick.length) && g.lastTrick;
   const trickShown = (g.trick && g.trick.length) ? g.trick : (lastShown ? g.lastTrick.plays : []);
-  const winSeat = lastShown ? g.lastTrick.winner : null;
+  const winSeat = lastShown ? g.lastTrick.winner : (aidMode && trickShown.length ? g.aidLeader() : null);
   const trickNo = g.trick.length ? completedTricks() + 1 : completedTricks();
   $('trickCaption').textContent = trickShown.length
     ? t(`TRICK ${Math.max(1, trickNo)} · PLAY ORDER 1 → ${trickShown.length}`, `第 ${Math.max(1, trickNo)} 墩 · 出牌顺序 1 → ${trickShown.length}`)
     : (dealState ? t('cards travel clockwise from the leader', '从首出者开始顺时针发牌') : '');
   $('trickPile').innerHTML = trickShown.map((pl, i) => {
-    const own = winSeat === null ? '' : (winSeat === -1 ? 'dead' : (pl.player === winSeat ? 'win' : ''));
+    const own = lastShown && winSeat === -1 ? 'dead' : (pl.player === winSeat ? 'win' : '');
+    const leader = aidMode && pl.player === winSeat;
+    const crown = leader ? '<span class="leader-crown" aria-hidden="true">👑</span>' : '';
     const tilts = [-4, 3, -2, 5, -5, 2, -3, 4];
-    return `<div class="tp-slot"><span class="play-order">${i + 1}</span>${cardHtml(pl.card, { tiny: true, played: true, tilt: tilts[i % tilts.length] })}<div class="tp-owner ${own}">${seatName(pl.player)}</div></div>`;
+    return `<div class="tp-slot"><span class="play-order">${i + 1}</span>${crown}${cardHtml(pl.card, { tiny: true, played: true, leader, tilt: tilts[i % tilts.length] })}<div class="tp-owner ${own}">${seatName(pl.player)}</div></div>`;
   }).join('') || (g.phase === 'playing' && !dealState ? `<div style="color:#333;font-size:0.66rem;letter-spacing:2px">${t('— table empty —', '— 桌面无牌 —')}</div>` : '');
 }
 
@@ -1913,28 +2232,20 @@ function waitingHtml(what) {
   return `<div class="ctl-msg">${msg}</div>${extra}`;
 }
 
-/* The controls sit just above your hand, however many rows of buttons or cards there are,
-   so they never cover the YOU label or the cards. */
-function placeCtl() {
-  const wrap = $('tableWrap'), ctl = $('ctl');
-  if (!wrap || !ctl) return;
-  const zone = wrap.querySelector('.seat-zone.pos-s');
-  if (!zone) { ctl.style.bottom = ''; return; }
-  const gap = wrap.getBoundingClientRect().bottom - zone.getBoundingClientRect().top;
-  ctl.style.bottom = `${Math.max(0, Math.round(gap + 6))}px`;
-}
-
-function renderCtl() {
-  renderCtlContent();
-  placeCtl();
-}
+function renderCtl() { renderCtlContent(); }
 
 function renderCtlContent() {
   const el = $('ctl');
   if (!g) { el.innerHTML = ''; return; }
   const me = online.active ? mySeat() : -1;
+  if (showingTrickResult || bannerState) { el.innerHTML = ''; return; }
+  if (handoffNeeded()) {
+    el.innerHTML = `<div class="pass-prompt"><b>${t('Pass to', '请交给')} ${seatName(g.turn)}</b>
+      <button class="btn go" type="button" onclick="revealSeat(${g.turn})">${t('I’M READY', '我准备好了')}</button></div>`;
+    return;
+  }
   if (dealState) {
-    el.innerHTML = `<div class="ctl-msg"><b>${dealState.indicatorRevealed ? t('INDICATOR REVEAL', '翻开指示牌') : t('DEALING', '正在发牌')}</b> · ${t('round', '第')} ${g.round} · ${g.handSize} ${t('card(s) each', '张 / 人')}</div>`;
+    el.innerHTML = `<div class="ctl-msg"><b>${dealState.indicatorRevealed && g.indicator ? t('INDICATOR REVEAL', '翻开指示牌') : t('DEALING', '正在发牌')}</b> · ${t('round', '第')} ${g.round} · ${g.handSize} ${t('card(s) each', '张 / 人')}</div>`;
   } else if (g.phase === 'bidding' && isLocalSeat(g.turn)) {
     el.innerHTML = guessHtml(g.turn, true);
   } else if (g.phase === 'bidding' && me >= 0 && !g.players[me].eliminated && g.players[me].bid === null) {
@@ -1944,7 +2255,16 @@ function renderCtlContent() {
     if (online.pendingIntent) el.innerHTML = `<div class="ctl-msg">${t('sending your play…', '正在发送你的出牌…')}</div>`;
     else if (card) el.innerHTML = `<div class="ctl-msg">${t('Tap PLAY, or tap the card again.', '点“出牌”，或再点一次这张牌。')}</div>
       <div class="btn-row"><button class="btn go" type="button" onclick="playSelected()">${t(`PLAY ${cardLabel(card)}`, `出牌 ${cardLabel(card)}`)}</button></div>`;
+    else if (g.rules === 'clubs' && g.players[g.turn].hand.some(c => !g.canPlay(g.turn, c))) {
+      const suit = SUIT[TrucoEngine.leadSuit(g.trick)];
+      el.innerHTML = `<div class="ctl-msg">${t(`Follow <b>${suit}</b> or play ♣, A, joker or 2.`, `请跟 <b>${suit}</b>，或出梅花、A、王或 2。`)}</div>`;
+    }
     else el.innerHTML = `<div class="ctl-msg">${t(`${promptOwner(g.turn)} play — pick a card, then PLAY.`, `${promptOwner(g.turn)}出牌——选一张牌，再点“出牌”。`)}</div>`;
+    if (aidMode && g.trick.length && !online.pendingIntent && !card) {
+      const canWin = g.players[g.turn].hand.some(c => g.aidFor(g.turn, c) === 'wins');
+      const hint = canWin ? t('↑ takes the lead', '↑ 可以反超') : t('No card in your hand can take the lead', '手中没有可反超的牌');
+      el.innerHTML += `<div class="aid-note">${hint}</div>`;
+    }
   } else if (g.phase === 'reveal') {
     el.innerHTML = `<div class="ctl-msg">${t('blind reveal — cards play themselves, one at a time…', '暗牌揭示——牌自动逐张翻开…')}</div>`;
   } else if (g.phase === 'bidding') {
@@ -1961,8 +2281,8 @@ function renderRstrip() {
   $('rstrip').innerHTML = g.history.slice(-6).reverse().map(h => {
     const scores = g.teamMode && h.teamScores
       ? h.teamScores.map((v, id) => `${teamName(id)} ${v}`).join(' · ')
-      : h.scores.map((v, s) => `${seatName(s).slice(0, 2)}${v}`).join(' ');
-    return `<div class="rseg"><b>R${h.round}</b> · ${h.handSize}🂠 · ${cardLabel(h.indicator)}→${h.manilha} · ${scores}</div>`;
+      : h.scores.map((v, s) => `${seatName(s)} ${v}`).join(' ');
+    return `<div class="rseg"><b>R${h.round}</b> · ${h.handSize}🂠 · ${h.indicator ? cardLabel(h.indicator) + '→' + h.manilha : '♣'} · ${scores}</div>`;
   }).join('') || `<div style="color:#444">${t('no completed rounds yet', '还没有完成的回合')}</div>`;
 }
 
@@ -1970,7 +2290,7 @@ function renderLog() { $('log').innerHTML = logHtml(); }
 
 /* ── human input ──────────────────────────────────────────────────────── */
 function pickGuess(seat, count) {
-  if (!g || dealState || g.phase !== 'bidding' || g.players[seat].bid !== null) return;
+  if (!g || handoffNeeded() || (passing() && seat !== g.turn) || !isLocalSeat(seat) || dealState || g.phase !== 'bidding' || g.players[seat].bid !== null) return;
   guessChoice = { key: guessKeyFor(seat), count, locked: false };
   renderCtl();
 }
@@ -2006,7 +2326,7 @@ function sendLockedGuess() {
 function tapCard(seat, idx) {
   if (!g || dealState || g.phase !== 'playing' || g.turn !== seat || !isLocalSeat(seat) || online.pendingIntent) return;
   const card = g.players[seat].hand[idx];
-  if (!card) return;
+  if (handoffNeeded() || showingTrickResult || !g.canPlay(seat, card)) return;
   const id = TrucoEngine.cardId(card);
   if (selectedCardId === id) { playSelected(); return; }
   selectedCardId = id;
@@ -2023,7 +2343,7 @@ function playSelected() {
 }
 
 function humanBid(seat, b) {
-  if (!g || dealState || g.phase !== 'bidding' || g.turn !== seat || !isLocalSeat(seat)) return;
+  if (!g || handoffNeeded() || dealState || g.phase !== 'bidding' || g.turn !== seat || !isLocalSeat(seat)) return;
   if (online.active && online.role === 'guest') { sendOnlineIntent({ type: 'guess', count: b }); return; }
   g.setBid(seat, b);
   logLine(`${says(seat, 'guesses', 'guess')} ${b}`, `${seatName(seat)} 猜 ${b}`, 'gold');
@@ -2034,7 +2354,7 @@ function humanBid(seat, b) {
 async function humanPlay(seat, idx) {
   if (!g || dealState || g.phase !== 'playing' || g.turn !== seat || !isLocalSeat(seat)) return;
   const card = g.players[seat].hand[idx];
-  if (!card) return;
+  if (handoffNeeded() || showingTrickResult || !g.canPlay(seat, card)) return;
   if (online.active && online.role === 'guest') { sendOnlineIntent({ type: 'play', card: TrucoEngine.cardId(card) }); return; }
   logLine(`${says(seat, 'plays', 'play')} ${cardLabel(card)}`, `${seatName(seat)} 打出 ${cardLabel(card)}`, 'gold');
   g.playCard(seat, card);
@@ -2058,7 +2378,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setOnlineStatus(t(`Invite to room ${invited}: pick your animal, then JOIN ROOM.`, `收到房间 ${invited} 的邀请：选好小动物，然后点“加入房间”。`));
     }
   }
-  window.addEventListener('resize', () => { fitHand(); placeCtl(); });
+  window.addEventListener('resize', () => { if (g) renderSeats(); });
   $('overlayLayer').addEventListener('keydown', event => {
     if (event.key === 'Enter' && event.target && event.target.id === 'onlineCode') joinOnlineRoom();
   });

@@ -28,12 +28,17 @@
   const SUIT_CHARS = { C: '♣', H: '♥', S: '♠', D: '♦' };
   const SUIT_POWER = { C: 3, H: 2, S: 1, D: 0 };   // manilha tiebreak: ♣ > ♥ > ♠ > ♦
   const DECK_SIZE = 40;
+  const CLUBS_ORDER = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const CLUBS_RANKS = [...RANK_CYCLE, '8', '9', '10'];
   const ELIMINATION_SCORE = -5;
   const STATE_VERSION = 1;
 
-  function newDeck() {
+  function newDeck(rules = 'classic') {
     const deck = [];
-    for (const rank of RANK_CYCLE) for (const suit of SUIT_KEYS) deck.push({ rank, suit });
+    const ranks = rules === 'clubs' ? CLUBS_RANKS : RANK_CYCLE;
+    for (const rank of ranks) for (const suit of SUIT_KEYS) deck.push({ rank, suit });
+    // C and H distinguish black and red jokers on the wire. Neither has a suit.
+    if (rules === 'clubs') deck.push({rank: 'X', suit: 'C'}, {rank: 'X', suit: 'H'});
     return deck;
   }
 
@@ -81,8 +86,37 @@
     return { winner: tie ? -1 : plays[best].player, tie };
   }
 
-  /* Biggest hand size that leaves at least one card for the indicator. */
-  function maxHandSize(activeCount) { return Math.max(1, Math.floor((DECK_SIZE - 1) / activeCount)); }
+  // Clubs house rules. Special cards and trump never set the suit to follow.
+  function highCard(c) { return c.rank === 'A' || c.rank === 'X'; }
+  function ordinarySuit(c) { return c.rank === '2' || highCard(c) || c.suit === 'C' ? null : c.suit; }
+  function leadSuit(plays) {
+    for (const {card} of plays) {
+      const suit = ordinarySuit(card);
+      if (suit) return suit;
+    }
+    return null;
+  }
+  function clubsPower(c) {
+    if (highCard(c)) return 30;
+    if (c.rank === '2') return 0;
+    return (c.suit === 'C' ? 12 : 1) + CLUBS_ORDER.indexOf(c.rank);
+  }
+  function clubsWinner(plays) {
+    const lead = leadSuit(plays);
+    let winner = -1, best = 0;
+    for (const {card, player} of plays) {
+      const suit = ordinarySuit(card);
+      if (suit && suit !== lead) continue;
+      const value = clubsPower(card);
+      // Strict comparison leaves the first high card in front. All twos score nothing.
+      if (value > best) { best = value; winner = player; }
+    }
+    return { winner, tie: winner === -1 };
+  }
+
+  function maxHandSize(activeCount, rules = 'classic') {
+    return Math.max(1, Math.floor((rules === 'clubs' ? 54 : DECK_SIZE - 1) / activeCount));
+  }
 
   function cardId(card) { return card.rank + card.suit; }
 
@@ -114,10 +148,14 @@
     }
     const rand = rng || Math.random;
     const opts = options || {};
+    const rules = opts.rules ?? 'classic';
+    if (!['classic', 'clubs'].includes(rules)) throw new Error('truco: unknown rules');
+    const clubs = rules === 'clubs';
     const teamBySeat = normalizeTeams(numPlayers, opts.teams);
     const teamMode = !!teamBySeat;
 
     const game = {
+      rules,
       numPlayers,
       teamMode,
       teamBySeat,
@@ -174,7 +212,7 @@
       return game.teamMode && a >= 0 && b >= 0 && game.teamBySeat[a] === game.teamBySeat[b];
     };
 
-    game.maxHand = function () { return maxHandSize(game.activeSeats().length); };
+    game.maxHand = function () { return maxHandSize(game.activeSeats().length, rules); };
     game.isBlind = function () { return game.handSize === 1; };
     game.allHandsEmpty = function () {
       return game.activeSeats().every(s => game.players[s].hand.length === 0);
@@ -203,15 +241,15 @@
       game.trickLeader = game.nextActive(game.dealer);   // leader bids first + leads trick 1
       game.turn = game.trickLeader;
 
-      const deck = shuffle(newDeck(), rand);
+      const deck = shuffle(newDeck(rules), rand);
       const act = game.activeSeats();
       let idx = 0;
       for (const s of act) {
         game.players[s].hand = deck.slice(idx, idx + game.handSize);
         idx += game.handSize;
       }
-      game.indicator = deck[idx];                        // next card stays in the centre
-      game.manilha = manilhaAfter(game.indicator.rank);
+      game.indicator = clubs ? null : deck[idx];
+      game.manilha = clubs ? null : manilhaAfter(game.indicator.rank);
 
       game.bids = new Array(numPlayers).fill(null);
       for (const s of act) { game.players[s].bid = null; game.players[s].tricks = 0; }
@@ -254,6 +292,33 @@
       return game.players[seat].hand.find(card => card && cardId(card) === id) || null;
     };
 
+    game.canPlay = function (seat, card) {
+      if (!game.players[seat] || !card || game.handIndexOf(seat, card) < 0) return false;
+      if (!clubs || !ordinarySuit(card)) return true;
+      const lead = leadSuit(game.trick);
+      return !lead || card.suit === lead || !game.players[seat].hand.some(c => ordinarySuit(c) === lead);
+    };
+
+    function resultFor(plays) {
+      return clubs ? clubsWinner(plays) : trickWinner(plays, game.manilha);
+    }
+
+    // Only the cards on the table and the acting player's own hand inform Aid.
+    game.aidLeader = function () {
+      return resultFor(game.trick).winner;
+    };
+
+    game.aidFor = function (seat, card) {
+      if (game.phase !== 'playing' || seat !== game.turn || !game.trick.length ||
+          !card || !game.cardById(seat, cardId(card))) return null;
+      if (!game.canPlay(seat, card)) return 'illegal';
+      const result = resultFor([...game.trick, { player: seat, card }]);
+      if (result.winner === seat) return 'wins';
+      // A low card under an existing tie doesn't itself tie for first.
+      if (!clubs && result.tie && game.trick.every(p => compareCards(card, p.card, game.manilha) >= 0)) return 'tie';
+      return 'loses';
+    };
+
     /* Play a card into the current trick; auto-resolves when all seats played. */
     game.playCard = function (seat, card) {
       if (game.phase !== 'playing' && game.phase !== 'reveal') {
@@ -262,6 +327,7 @@
       if (seat !== game.turn) throw new Error('truco: not your turn to play');
       const hi = game.handIndexOf(seat, card);
       if (hi === -1) throw new Error('truco: card not in hand');
+      if (!game.canPlay(seat, card)) throw new Error('truco: follow suit');
       game.players[seat].hand.splice(hi, 1);
       game.trick.push({ player: seat, card });
 
@@ -273,7 +339,7 @@
     };
 
     game.resolveTrick = function () {
-      const res = trickWinner(game.trick, game.manilha);
+      const res = resultFor(game.trick);
       if (res.winner >= 0) {
         game.players[res.winner].tricks++;
         game.trickLeader = res.winner;      // winner leads the next trick
@@ -375,7 +441,48 @@
 
     /* ── CPU heuristics (legal always, decent usually) ──────────────────── */
 
+    function clubsBid(seat) {
+      const active = game.activeSeats();
+      if (game.isBlind()) {
+        // Try every unseen card in our seat, in actual play order. Don't read our own.
+        const visible = new Set(active.filter(s => s !== seat).map(s => cardId(game.players[s].hand[0])));
+        const possible = newDeck(rules).filter(c => !visible.has(cardId(c)));
+        const wins = possible.filter(candidate => {
+          const plays = [];
+          let s = game.trickLeader;
+          for (let i = 0; i < active.length; i++, s = game.nextActive(s)) {
+            plays.push({player: s, card: s === seat ? candidate : game.players[s].hand[0]});
+          }
+          return clubsWinner(plays).winner === seat;
+        });
+        return wins.length > 0.45 * possible.length ? 1 : 0;
+      }
+      let expected = 0;
+      for (const c of game.players[seat].hand) {
+        const v = CLUBS_ORDER.indexOf(c.rank) / 10;
+        if (highCard(c)) expected += 0.9;
+        else if (c.rank !== '2') expected += c.suit === 'C' ? 0.35 + 0.4 * v : (0.05 + 0.4 * v * v) * 2 / active.length;
+      }
+      return Math.round(expected);
+    }
+
+    function clubsChoice(seat, hand) {
+      const legal = hand.filter(c => game.canPlay(seat, c)).sort((a, b) => clubsPower(a) - clubsPower(b));
+      const ours = s => s === seat || game.sameTeam(seat, s);
+      const need = game.players.reduce((sum, p, s) => ours(s) ? sum + p.bid - p.tricks : sum, 0) > 0;
+      if (!game.trick.length) return need ? legal[legal.length - 1] : legal[0];
+      const current = clubsWinner(game.trick).winner;
+      const result = card => clubsWinner([...game.trick, { player: seat, card }]).winner;
+      if (!need) return legal.slice().reverse().find(c => !ours(result(c))) || legal[0];
+      if (ours(current)) {
+        const keep = legal.find(c => result(c) === current);
+        if (keep) return keep;
+      }
+      return legal.find(c => ours(result(c))) || legal[0];
+    }
+
     game.cpuBid = function (seat) {
+      if (clubs) return clubsBid(seat);
       const n = game.handSize;
       if (game.isBlind()) {
         /* Own card is hidden. Estimate from the others' visible single cards. */
@@ -402,6 +509,7 @@
     game.cpuChooseCard = function (seat) {
       const hand = game.players[seat].hand;
       if (!hand.length) throw new Error('truco: empty hand');
+      if (clubs) return clubsChoice(seat, hand);
       if (game.trick.length === 0) {
         /* Lead the strongest card. */
         let bi = 0;
@@ -456,14 +564,17 @@
   ];
 
   function jsonClone(value) { return value == null ? value : JSON.parse(JSON.stringify(value)); }
-  function validCardShape(card) {
-    return !!card && RANK_CYCLE.includes(card.rank) && SUIT_KEYS.includes(card.suit);
+  function validCardShape(card, clubs = false) {
+    if (!card || !SUIT_KEYS.includes(card.suit)) return false;
+    if (clubs && card.rank === 'X') return card.suit === 'C' || card.suit === 'H';
+    return (clubs ? CLUBS_RANKS : RANK_CYCLE).includes(card.rank);
   }
 
   /* Plain-data boundary used by online rooms and host-session recovery. */
   function exportState(game) {
     if (!game || !Number.isInteger(game.numPlayers)) throw new Error('truco: invalid game state');
     const state = { version: STATE_VERSION };
+    if (game.rules === 'clubs') state.rules = game.rules;
     for (const key of STATE_KEYS) state[key] = jsonClone(game[key]);
     return state;
   }
@@ -481,13 +592,18 @@
     if (!Number.isInteger(snapshot.round) || snapshot.round < 0 || !Number.isInteger(snapshot.handSize) || snapshot.handSize < 1) {
       throw new Error('truco: invalid state round');
     }
+    const clubs = snapshot.rules === 'clubs';
     for (const player of snapshot.players) {
-      if (!player || !Array.isArray(player.hand) || player.hand.some(card => !validCardShape(card))) {
+      if (!player || !Array.isArray(player.hand) || player.hand.some(card => !validCardShape(card, clubs))) {
         throw new Error('truco: invalid state hand');
       }
     }
     if (snapshot.indicator != null && !validCardShape(snapshot.indicator)) throw new Error('truco: invalid state indicator');
-    const options = snapshot.teamMode ? { teams: snapshot.teamBySeat } : undefined;
+    if (clubs && (snapshot.indicator != null || snapshot.manilha != null)) throw new Error('truco: unexpected indicator');
+    for (const plays of [snapshot.trick, snapshot.lastTrick?.plays ?? []]) {
+      if (!Array.isArray(plays) || plays.some(play => !validCardShape(play?.card, clubs))) throw new Error('truco: invalid trick');
+    }
+    const options = { rules: snapshot.rules, teams: snapshot.teamMode ? snapshot.teamBySeat : null };
     const game = newGame(numPlayers, rng, options);
     for (const key of STATE_KEYS) game[key] = jsonClone(snapshot[key]);
     return game;
@@ -497,6 +613,6 @@
     RANK_CYCLE, STRENGTH, SUIT_KEYS, SUIT_CHARS, SUIT_POWER,
     DECK_SIZE, ELIMINATION_SCORE, STATE_VERSION,
     newDeck, shuffle, manilhaAfter, isManilha, cardKey, compareCards,
-    trickWinner, maxHandSize, cardId, newGame, exportState, restoreGame,
+    trickWinner, leadSuit, clubsWinner, clubsPower, maxHandSize, cardId, newGame, exportState, restoreGame,
   };
 });

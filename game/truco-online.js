@@ -27,10 +27,8 @@
 
    Every player for themselves can also be dealt without computer players
    (`ai` false, setComputer): the people who are there move to seats 0..n-1
-   and the room becomes an n-seat table (2 or 3; still 4 with four people).
-   Older clients only know four-seat rooms, so this happens only when every
-   seated player's join record says it understands it (`v` >= LEVEL);
-   otherwise the computer fills the empty seats as before. */
+   and the room becomes an n-seat table. This requires level 3 or later.
+   The Clubs rules and adjustable table size require level 4 clients. */
 (function (root, factory) {
   'use strict';
   const engine = typeof module === 'object' && module.exports ? require('./truco-engine.js') : root.TrucoEngine;
@@ -40,16 +38,16 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (TrucoEngine) {
   'use strict';
 
-  const SCHEMA = 2;
+  const SCHEMA = 2, EXTENDED_SCHEMA = 3;
   /* What this contract understands, written as `v` in join records (absent = 2):
-     3 = rooms may be dealt as 2- or 3-seat tables. */
-  const LEVEL = 3;
+     3 = people-only tables; 4 = configurable 2–8 seats and Clubs. */
+  const PEOPLE_ONLY_LEVEL = 3, LEVEL = 4, MAX_SEATS = 8;
   const ROOM_RE = /^[A-HJ-NP-Z2-9]{7}$/;
   const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const PID_RE = /^[A-Za-z0-9_-]{8,64}$/;
   const TEAM_BY_SEAT = [0, 1, 0, 1];
   /* The creator sits at 0; the first friend sits opposite (their partner in a team room). */
-  const CLAIM_ORDER = [0, 2, 1, 3];
+  const CLAIM_ORDER = [0, 2, 1, 3, 4, 5, 6, 7];
   const AVATARS = ['🦊', '🐼', '🐸', '🐯', '🐙', '🦉', '🐢', '🐝', '🦁', '🐨', '🐧', '🦜'];
   const DEFAULT_TTL = 12 * 60 * 60 * 1000;
   /* How long the host may be missing before the next player takes over, and
@@ -100,10 +98,15 @@
     return isInt(n) && n >= 0 && n < AVATARS.length ? n : 0;
   }
 
-  /* Four seats while waiting; a dealt table can have 2-4. */
+  /* An old client must never accept Clubs as classic, even at four seats.
+     Keep schema 2 for all configurations older clients can already play. */
+  function schemaFor(rules, size, status) {
+    return rules === 'clubs' || size > 4 || (status === 'waiting' && size !== 4) ? EXTENDED_SCHEMA : SCHEMA;
+  }
+
   function seatCount(room) {
     const n = room && Array.isArray(room.seats) ? room.seats.length : 4;
-    return n >= 2 && n <= 4 ? n : 4;
+    return n >= 2 && n <= MAX_SEATS ? n : 4;
   }
 
   function seatsOf(room) {
@@ -118,7 +121,7 @@
   }
 
   function validRoom(room, now) {
-    if (!room || room.kind !== 'truco' || room.schema !== SCHEMA) return false;
+    if (!room || room.kind !== 'truco' || (room.rules !== undefined && room.rules !== 'clubs')) return false;
     if (!['waiting', 'playing', 'closed'].includes(room.status)) return false;
     if (!isInt(room.createdAt) || !isInt(room.expiresAt) || !isInt(room.epoch) || room.epoch < 1) return false;
     if (!isInt(room.rev) || !isInt(room.match) || room.match < 0) return false;
@@ -127,13 +130,15 @@
     if (room.ai !== undefined && typeof room.ai !== 'boolean') return false;
     if (!Array.isArray(room.seats) || !room.seats.every(validSeat)) return false;
     const n = room.seats.length;
-    if (n !== 4 && (room.status === 'waiting' || n < 2 || n > 4 || room.teams !== null)) return false;
+    if (n < 2 || n > MAX_SEATS || (room.teams !== null && n !== 4)) return false;
+    if (room.schema !== schemaFor(room.rules, n, room.status)) return false;
     const pids = room.seats.filter(r => r && r.kind === 'human').map(r => r.pid);
     if (new Set(pids).size !== pids.length) return false;
     if (room.status === 'closed') return true;
     if (!isInt(room.host) || room.host < 0 || room.host >= n) return false;
     const host = room.seats[room.host];
     if (!host || host.kind !== 'human') return false;
+    if (room.status === 'waiting' && room.seats.some(r => r && r.kind === 'ai')) return false;
     if (room.status === 'playing' && room.seats.some(r => !r)) return false;
     return true;
   }
@@ -160,9 +165,39 @@
      for themselves. Returns the same object when nothing changes. */
   function setPartners(room, partners) {
     if (!validRoom(room) || room.status !== 'waiting' || hasPartners(room) === !!partners) return room;
-    const next = clone(room);
+    if (partners && humanSeats(room).length > 4) return room;
+    const next = partners && room.seats.length !== 4 ? setTableSize(room, 4) : clone(room);
     next.teams = partners ? TEAM_BY_SEAT.slice() : null;
     next.rev = room.rev + 1;
+    return next;
+  }
+
+  /* Never unseat people when shrinking a lobby. Move only displaced people,
+     in seat order, carrying the host role with its owner. */
+  function setTableSize(room, size) {
+    if (!validRoom(room) || room.status !== 'waiting' || hasPartners(room) ||
+        !isInt(size) || size < 2 || size > MAX_SEATS || size === room.seats.length ||
+        size < humanSeats(room).length) return room;
+    const next = clone(room);
+    const displaced = next.seats.splice(size);
+    while (next.seats.length < size) next.seats.push(null);
+    for (const r of displaced) {
+      if (!r || r.kind !== 'human') continue;
+      const seat = CLAIM_ORDER.find(s => s < size && !next.seats[s]);
+      next.seats[seat] = r;
+      if (r.pid === hostPid(room)) next.host = seat;
+    }
+    next.schema = schemaFor(next.rules, size, next.status);
+    next.rev++;
+    return next;
+  }
+
+  function setClubs(room, on) {
+    if (!validRoom(room) || room.status !== 'waiting' || (room.rules === 'clubs') === !!on) return room;
+    const next = clone(room);
+    if (on) next.rules = 'clubs'; else delete next.rules;
+    next.schema = schemaFor(next.rules, next.seats.length, next.status);
+    next.rev++;
     return next;
   }
 
@@ -182,8 +217,12 @@
   }
 
   /* Does every seated person's client understand a table without computer players? */
-  function allCurrent(room, joins) {
-    return seatsOf(room).every(r => !r || r.kind !== 'human' || (joins && joins[r.pid] && joins[r.pid].v >= LEVEL));
+  function allCurrent(room, joins, level = PEOPLE_ONLY_LEVEL) {
+    return seatsOf(room).every(r => !r || r.kind !== 'human' || (joins && joins[r.pid] && joins[r.pid].v >= level));
+  }
+
+  function supportsTableOptions(room, joins) {
+    return allCurrent(room, joins, LEVEL);
   }
 
   function seatOf(room, pid) {
@@ -208,11 +247,12 @@
       if (!key.startsWith('j/')) continue;
       const pid = key.slice(2), value = map[key];
       if (!PID_RE.test(pid) || !value || typeof value !== 'object') continue;
+      const v = isInt(value.v) && value.v > 2 ? value.v : 2;
       joins[pid] = {
         avatar: cleanAvatar(value.avatar),
-        want: isInt(value.want) && value.want >= 0 && value.want < 4 ? value.want : null,
+        want: isInt(value.want) && value.want >= 0 && value.want < (v >= LEVEL ? MAX_SEATS : 4) ? value.want : null,
         at: isInt(value.at) ? value.at : 0,
-        v: isInt(value.v) && value.v > 2 ? value.v : 2,
+        v,
       };
     }
     return joins;
@@ -285,11 +325,12 @@
       if (join.avatar !== record.avatar) { record.avatar = join.avatar; changed = true; }
     }
     if (next.status === 'waiting') {
-      for (let seat = 0; seat < 4; seat++) {
+      const open = seat => isInt(seat) && seat >= 0 && seat < next.seats.length && !next.seats[seat];
+      for (let seat = 0; seat < next.seats.length; seat++) {
         const record = next.seats[seat];
         if (!record || record.kind !== 'human') continue;
         const want = joins[record.pid] && joins[record.pid].want;
-        if (want != null && want !== seat && !next.seats[want]) {
+        if (open(want)) {
           next.seats[want] = record;
           next.seats[seat] = null;
           if (next.host === seat) next.host = want;
@@ -297,11 +338,11 @@
         }
       }
       const waiting = Object.keys(joins)
-        .filter(pid => seatOf(next, pid) < 0)
+        .filter(pid => seatOf(next, pid) < 0 && (next.schema === SCHEMA || joins[pid].v >= LEVEL))
         .sort((a, b) => (joins[a].at - joins[b].at) || (a < b ? -1 : a > b ? 1 : 0));
       for (const pid of waiting) {
         const want = joins[pid].want;
-        const seat = want != null && !next.seats[want] ? want : CLAIM_ORDER.find(s => !next.seats[s]);
+        const seat = open(want) ? want : CLAIM_ORDER.find(open);
         if (seat == null) break;
         next.seats[seat] = { kind: 'human', pid, avatar: joins[pid].avatar };
         changed = true;
@@ -327,6 +368,7 @@
     }
     const people = next.seats.filter(r => r && r.kind === 'human');
     if (people.length < 2) fail('need-two');
+    if (room.schema === EXTENDED_SCHEMA && !supportsTableOptions(next, joins)) fail('update-required');
     if (!fillsWithComputer(room) && allCurrent(next, joins)) {
       const hostKey = hostPid(room);
       next.seats = people;
@@ -334,6 +376,7 @@
     }
     for (let seat = 0; seat < next.seats.length; seat++) if (!next.seats[seat]) next.seats[seat] = { kind: 'ai' };
     next.status = 'playing';
+    next.schema = schemaFor(next.rules, next.seats.length, next.status);
     next.match = room.match + 1;
     next.rev = room.rev + 1;
     return next;
@@ -367,7 +410,10 @@
     next.seats = seatsOf(next);
     const heir = successor(room, live);
     next.seats[room.host] = room.status === 'playing' ? { kind: 'ai' } : null;
-    if (heir < 0) next.status = 'closed';
+    if (heir < 0) {
+      next.status = 'closed';
+      next.schema = schemaFor(next.rules, next.seats.length, next.status);
+    }
     else next.host = heir;
     next.epoch = room.epoch + 1;
     next.rev = room.rev + 1;
@@ -379,7 +425,7 @@
   function gameRecord(room, game, prev) {
     const sameMatch = prev && prev.match === room.match;
     return {
-      schema: SCHEMA,
+      schema: room.schema,
       epoch: room.epoch,
       match: room.match,
       rev: prev ? prev.rev + 1 : 1,
@@ -395,10 +441,19 @@
   }
 
   function validGameRecord(g) {
-    return !!g && g.schema === SCHEMA && isInt(g.epoch) && isInt(g.match) && isInt(g.rev) && isInt(g.seq)
-      && Array.isArray(g.acks) && g.acks.length >= 2 && g.acks.length <= 4 && g.acks.every(isInt)
+    return !!g && isInt(g.epoch) && isInt(g.match) && isInt(g.rev) && isInt(g.seq)
+      && Array.isArray(g.acks) && g.acks.length >= 2 && g.acks.length <= MAX_SEATS && g.acks.every(isInt)
       && !!g.state && g.state.version === TrucoEngine.STATE_VERSION
+      && (g.state.rules === undefined || g.state.rules === 'clubs')
+      && g.schema === schemaFor(g.state.rules, g.acks.length, 'playing')
       && Array.isArray(g.state.players) && g.state.players.length === g.acks.length;
+  }
+
+  /* A room update arrives before its new game, including on a rematch with
+     fewer people. Don't index the old acknowledgements using the new seats. */
+  function gameFitsRoom(room, g) {
+    return !!room && room.status === 'playing' && validGameRecord(g) && g.match === room.match &&
+      g.acks.length === room.seats.length && g.state.rules === room.rules && g.state.teamMode === hasPartners(room);
   }
 
   /* Is `g` newer than what we already have? Higher host epochs win, so a
@@ -426,7 +481,7 @@
      acknowledged, so the player's buttons come back. */
   function checkIntent(room, g, seat, intent, game) {
     const record = seatsOf(room)[seat];
-    if (!intent || !record || record.kind !== 'human' || record.pid !== intent.pid) return 'not-yours';
+    if (!intent || !record || record.kind !== 'human' || record.pid !== intent.pid || seat >= g.acks.length) return 'not-yours';
     if (!isInt(intent.n) || intent.n <= g.acks[seat]) return 'old';
     if (intent.match !== g.match || intent.seq !== g.seq) return 'stale';
     if (game.turn !== seat) return 'not-your-turn';
@@ -434,7 +489,8 @@
       return game.phase === 'bidding' && isInt(intent.count) && intent.count >= 0 && intent.count <= game.handSize ? 'ok' : 'illegal';
     }
     if (intent.type === 'play') {
-      return game.phase === 'playing' && typeof intent.card === 'string' && game.cardById(seat, intent.card) ? 'ok' : 'illegal';
+      const card = typeof intent.card === 'string' && game.cardById(seat, intent.card);
+      return game.phase === 'playing' && card && game.canPlay(seat, card) ? 'ok' : 'illegal';
     }
     return 'illegal';
   }
@@ -455,12 +511,13 @@
   }
 
   return {
-    SCHEMA, LEVEL, ROOM_RE, PID_RE, TEAM_BY_SEAT, CLAIM_ORDER, AVATARS, DEFAULT_TTL, HOST_GRACE, AWAY_GRACE, PACE, KEYS,
+    SCHEMA, LEVEL, PEOPLE_ONLY_LEVEL, MAX_SEATS, ROOM_RE, PID_RE, TEAM_BY_SEAT, CLAIM_ORDER, AVATARS, DEFAULT_TTL, HOST_GRACE, AWAY_GRACE, PACE, KEYS,
     makeRoomCode, makePid, normalizeRoomCode, roomLink, cleanAvatar,
     validRoom, newRoom, hasPartners, setPartners, fillsWithComputer, setComputer, allCurrent, seatCount,
+    setTableSize, setClubs, supportsTableOptions,
     seatOf, hostPid, humanSeats, joinsOf, joinRecord, takenAvatars, freeAvatar,
     reconcile, startMatch, successor, takeOver, handOver,
-    gameRecord, ackRecord, validGameRecord, newerGame,
+    gameRecord, ackRecord, validGameRecord, gameFitsRoom, newerGame,
     makeIntent, checkIntent, applyIntent, visibleHands,
   };
 });

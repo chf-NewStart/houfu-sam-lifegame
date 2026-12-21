@@ -383,3 +383,116 @@ test('multi-game soak: 20 seeded games complete with a winner or draw', () => {
     assert.ok(g.winner !== null);
   }
 });
+
+const clubsCard = id => ({rank: id.slice(0, -1), suit: id.at(-1)});
+const plays = (...ids) => ids.map((id, player) => ({player, card: clubsCard(id)}));
+
+test('Aid uses just the four plays and the fifth player’s legal cards without changing the game', () => {
+  const g = E.newGame(5, undefined, {rules:'clubs'});
+  g.phase = 'playing';
+  g.handSize = 5;
+  g.turn = 4;
+  g.trick = plays('7H', 'KH', '3C', '9D');
+  g.players[4].hand = ['5C', 'QS', 'AD', '2H', '8H'].map(clubsCard);
+  const before = E.exportState(g);
+  const hints = () => g.players[4].hand.map(c => g.aidFor(4, c));
+  assert.equal(g.aidLeader(), 2);
+  assert.deepEqual(hints(), ['wins', 'illegal', 'wins', 'loses', 'loses']);
+  assert.equal(g.aidFor(4, clubsCard('KC')), null);
+  assert.equal(g.aidFor(2, clubsCard('3C')), null);
+  assert.deepEqual(E.exportState(g), before);
+  for (let i = 0; i < 4; i++) {
+    Object.defineProperty(g.players[i], 'hand', { get() { throw new Error('looked at a hidden hand'); } });
+  }
+  g.players[4].hand.pop();
+  assert.deepEqual(hints(), ['wins', 'loses', 'wins', 'loses']);
+  g.trick = plays('2C', '2S');
+  assert.equal(g.aidLeader(), -1);
+  assert.equal(g.aidFor(4, clubsCard('2H')), 'loses');
+  g.trick = plays('2C', 'XH', 'AS');
+  assert.equal(g.aidLeader(), 1);
+  assert.ok(hints().every(hint => hint === 'loses'));
+});
+
+test('Classic Aid distinguishes taking the lead, tying and losing under a tied top', () => {
+  const g = E.newGame(3);
+  g.phase = 'playing';
+  g.turn = 2;
+  g.handSize = 3;
+  g.manilha = '4';
+  g.players[2].hand = ['3C', 'KD', '4S'].map(clubsCard);
+  const hints = () => g.players[2].hand.map(c => g.aidFor(2, c));
+  assert.equal(g.aidLeader(), -1);
+  assert.deepEqual(hints(), [null, null, null]);
+  g.trick = plays('3D', '3H');
+  assert.equal(g.aidLeader(), -1);
+  assert.deepEqual(hints(), ['tie', 'loses', 'wins']);
+  g.trick = plays('4D', '4H');
+  assert.equal(g.aidLeader(), 1);
+  assert.deepEqual(hints(), ['loses', 'loses', 'loses']);
+  for (const phase of ['reveal', 'bidding', 'over']) {
+    g.phase = phase;
+    assert.deepEqual(hints(), [null, null, null]);
+  }
+});
+
+test('Clubs uses all 54 cards, no indicator, and stable IDs for tens and both jokers', () => {
+  const g = E.newGame(2, makeSeeded(71), { rules: 'clubs' });
+  assert.equal(g.maxHand(), 27);
+  g.handSize = g.maxHand();
+  g.startRound();
+  assert.equal(g.indicator, null);
+  assert.equal(g.manilha, null);
+  const ids = new Set(g.players.flatMap(p => p.hand.map(E.cardId)));
+  assert.equal(ids.size, 54);
+  for (const id of ['10H', '8C', '9S', 'XC', 'XH']) assert.ok(ids.has(id));
+  const saved = E.exportState(g);
+  assert.deepEqual(E.exportState(E.restoreGame(saved)), saved);
+  assert.throws(() => E.restoreGame({...saved, rules: 'classic'}), /hand/);
+  assert.throws(() => E.newGame(2, undefined, {rules: 'unknown'}), /unknown rules/);
+  assert.ok(!('rules' in E.exportState(E.newGame(4))));
+});
+
+test('Clubs ranks the first ace or joker above trump and the first ordinary suit', () => {
+  for (const [ids, winner] of [
+    [['2C','2H','2D','2S'], -1], [['2C','3H'], 1],
+    [['2H','10D','KH','JD','QD'], 4], [['3C','KD','KC'], 2],
+    [['2S','KH','3C','KS'], 2], [['9S','KD','10S'], 2],
+    [['KC','AD','XC','AC'], 1], [['XH','AH','XC'], 0],
+  ]) {
+    assert.deepEqual(E.clubsWinner(plays(...ids)), {winner, tie: winner === -1}, ids.join(' '));
+  }
+  assert.equal(E.leadSuit(plays('XC','2H','3C','AH','8S','9D')), 'S');
+});
+
+test('Clubs requires following the lead except for specials, clubs and a void hand', () => {
+  const g = E.newGame(4, makeSeeded(6), {rules: 'clubs'});
+  g.phase = 'playing';
+  g.turn = 2;
+  g.trick = plays('7C', '6D');
+  g.players[2].hand = ['3S','8D','2C','AC','2S','AH','XH','10C'].map(clubsCard);
+  for (const c of g.players[2].hand) assert.equal(g.canPlay(2,c), E.cardId(c) !== '3S');
+  const state = E.exportState(g);
+  assert.throws(() => g.playCard(2, clubsCard('3S')), /follow suit/);
+  assert.deepEqual(E.exportState(g), state);
+  assert.equal(E.restoreGame(state).canPlay(2, clubsCard('3S')), false);
+  g.players[2].hand = ['3S','2D','AD'].map(clubsCard);
+  assert.equal(g.canPlay(2, clubsCard('3S')), true);
+});
+
+test('Clubs CPU guesses blind without seeing its card, and complete tables finish', () => {
+  for (let n = 2; n <= 8; n++) {
+    const g = E.newGame(n, makeSeeded(n), {rules: 'clubs'});
+    g.startRound();
+    const seat = g.turn, b = g.cpuBid(seat);
+    g.players[seat].hand[0] = null;
+    assert.equal(g.cpuBid(seat), b);
+    for (const rules of ['classic', 'clubs']) {
+      for (let seed = 0; seed < 8; seed++) {
+        const match = driveGame(seed, n, [0], {rules});
+        assert.equal(match.phase, 'over');
+        assert.ok(match.history.every(h => rules === 'clubs' ? h.indicator === null : h.indicator));
+      }
+    }
+  }
+});
