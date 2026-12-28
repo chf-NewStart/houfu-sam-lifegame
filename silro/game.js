@@ -608,10 +608,15 @@
     const showGoal=q.plan && (!q.comparePair || guessed);
     const title=showGoal?count(state.target-me().score,'point')+' to go':q.prompt;
     const ask=showGoal?`<p class="goalAsk">${q.prompt}</p>`:`<p>${q.clue}</p>`;
+    // The question covers the table, so show the same hand for both choices.
+    const choices=q.hand
+      ? line('You’d hold',price(q.hand))+smallTitle('Prices after discounts')+
+        `<div class="choices">${join(q.choices,(choice,i)=>button('answer '+i,'<b>'+choice+'</b>'+price(q.prices[i]),'quiet'))}</div>`
+      : `<div class="btns">${join(q.choices,(choice,i)=>button('answer '+i,choice,'quiet'))}</div>`;
     const content=guessed
       ? `<p class="quizResult" role="status"><b>${answer===q.correct?'Right.':q.choices[q.correct]+'.'}</b> ${q.why}</p>
         <div class="btns">${button('close','Back to board','mainBtn')}${button('hint','Show move','quiet')}</div>`
-      : `${missing}${ask}<div class="btns">${join(q.choices,(choice,i)=>button('answer '+i,choice,'quiet'))}</div>`;
+      : missing+ask+choices;
     modal(title,(showGoal?scoringGoal(q.plan):'')+content,'quiz');
     if(guessed) sheet.querySelector('.mainBtn').focus({preventScroll:true});
   }

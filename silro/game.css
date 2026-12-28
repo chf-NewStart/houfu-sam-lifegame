@@ -790,9 +790,13 @@ dialog:has(.patronFace) p{color:#f0dfd6}
 .coachCue{flex:1;color:#8ae2c0;font-size:clamp(12px,4cqw,15px);line-height:1.25}
 .cueText{min-width:0;font-weight:650;text-align:left;text-wrap:balance}
 .coachCue .ico:last-child{margin-left:auto}
-.quiz h2{font-size:22px;line-height:1.25;text-wrap:balance}
+.quiz h2{font-size:22px;line-height:1.25;text-wrap:balance;padding-right:48px}
 .quiz .quizResult{border-left:3px solid #80d8b8;background:#70c9ac0d;padding:10px 12px}
 .quizResult b{color:#8ae2c0}
+.quiz .choices button{justify-content:space-between}
+.quiz .line{flex-wrap:wrap;padding-bottom:0}
+.quiz .cost{gap:.35em;font-size:clamp(14px,4vw,16px)}
+.quiz .choices .cost .gem{font-size:1.13em}
 .goalPlan{padding:11px 13px;background:#0c19297a;border:1px solid var(--line);border-radius:11px}
 .goalHead{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px;padding-bottom:7px}
 .goalHead strong{font-size:17px;color:var(--gold)}

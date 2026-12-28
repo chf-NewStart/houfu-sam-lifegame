@@ -1544,8 +1544,10 @@
             (action.give?' Return '+goods(give)+'.':'');
           const why='The same take covers '+spot(spare)+' for '+pts(spare.gain)+'. '+
             spot(other.t)+' is still '+count(other.gap,'token')+' short.';
+          const price=t=>t.c.cost.map((v,i)=>Math.max(0,v-me.bonus[i]));
           return {...say('backup',spot(main)+' or '+spot(spare),clue+' '+why,action),
-            fallback:{target:spot(main),right:spot(spare),other:spot(other.t),clue,why}};
+            fallback:{target:spot(main),right:spot(spare),other:spot(other.t),clue,why,
+              hand:tokens,prices:[price(spare),price(other.t)]}};
         }
       }
     }
@@ -1665,8 +1667,9 @@
         [math,cue.comparison].filter(Boolean).join(' '));
     }
     if(cue?.fallback){
-      const {target,right,other,clue,why}=cue.fallback;
-      return ask('If '+target+' goes, what can you buy next turn?',right,other,why,clue);
+      const {target,right,other,clue,why,hand,prices}=cue.fallback;
+      const q=ask('If '+target+' goes, what can you buy next turn?',right,other,why,clue);
+      return {...q,hand,prices:q.correct?[prices[1],prices[0]]:prices};
     }
     const focus=cue?.focus;
     if(cue?.bridge){
