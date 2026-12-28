@@ -3,7 +3,7 @@
   'use strict';
 
   const TARGET = 15;
-  const RULES = 3;
+  const RULES = 4;
   const LIMIT = 10;
   const GOLD = 5;
   const zero = () => [0, 0, 0, 0, 0, 0];
@@ -35,6 +35,15 @@
       [4, 1, 4, 3, 2, 0],
       [5, 2, 0, 2, 6, 1]
     ]
+  ];
+
+  // New top-tier deals reward building discounts or securing a scarce good.
+  // Keep the same four families, art, rotations and shuffle for old records.
+  const tierThree = [
+    [3, 2, 4, 3, 0, 1],
+    [4, 0, 0, 6, 0, 2],
+    [4, 1, 4, 4, 1, 0],
+    [5, 1, 0, 3, 5, 2]
   ];
 
   // Deal one of each family. Keep the original family indexes and shuffle
@@ -73,7 +82,8 @@
 
     const decks = designs.map((patterns, level) => {
       const cards = [];
-      patterns.forEach(([points, ...price], pattern) => {
+      const prices = level === 2 && rules >= 4 ? tierThree : patterns;
+      prices.forEach(([points, ...price], pattern) => {
         for (let bonus = 0; bonus < 5; bonus++) {
           cards.push({
             id: 'p' + level + pattern + bonus, tier: level + 1,

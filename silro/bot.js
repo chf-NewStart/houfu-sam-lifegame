@@ -974,7 +974,7 @@
           'A blind draw uses a slot and avoids a refill but leaves the card exposed.';
         const action=direct?{type:'reserve',id:c.id}:{type:'blind',tier:s.decks.findIndex(d=>d.length)+1};
         if(give) action.give=me.tokens.map((_,i)=>Number(i===spare));
-        return {kind:'silk',action, short:choice+' for silk · '+(direct?'':ref(c)+' · ')+score(c),
+        return {kind:'silk',action, scarce:gap.findIndex(Boolean), goal:c.id, short:choice+' for silk · '+(direct?'':ref(c)+' · ')+score(c),
           why:'No '+colors[gap.findIndex(Boolean)]+' left. Silk lets you pay for '+(labels[c.art]||printed(c))+' next turn.'+give+' '+trade};
       }
     }
@@ -1003,7 +1003,7 @@
           if (!give) continue;
           const cost = sum(give) ? ' Return '+goods(give)+'.' : '';
           const block = n===1 ? 'A rival needs that last '+colors[i] : 'A rival can no longer take 2 '+colors[i];
-          return {kind:n===1?'last':'pair',short:'Take '+(n===1?'last ':'2 ')+colors[i]+' for '+ref(c)+' · '+score(c),
+          return {kind:n===1?'last':'pair',scarce:i,goal:c.id,contested:threat.id,short:'Take '+(n===1?'last ':'2 ')+colors[i]+' for '+ref(c)+' · '+score(c),
             action:sum(give)?{type:'take',take,give}:{type:'take',take},
             why:'Take '+goods(take)+'.'+cost+' You can pay for '+(labels[c.art]||printed(c))+' if it stays open. '+block+' for '+(labels[threat.art]||printed(threat))+'.'};
         }
@@ -1104,7 +1104,7 @@
     const targets=routes.filter(t=>t.gain).sort(byTempo);
     function tip(t,short,benefit,why,patron){
       const action=t.steps[0] || {type:'buy',id:t.c.id};
-      return {kind:'priority',focus:{id:t.c.id,spot:spot(t.c),patron:patron?.id},action,short,benefit,why};
+      return {kind:'priority',focus:{id:t.c.id,spot:spot(t.c),patron:patron?.id},action,short,benefit,why,steps:t.steps};
     }
     const setup=t=>t.paid?'You can buy it now.':count(t.steps.length,'take')+' and a buy.';
     const easy=routes.filter(t=>t.turns<=3 || t===goal);
@@ -1138,7 +1138,12 @@
           const timing=via===q.turns?' either way':' directly or '+via+' via '+spot(t.c);
           why=spot(q.c)+' takes '+count(q.turns,'turn')+timing+'. You keep the '+name+' discount.';
         }
-        return tip(t,spot(t.c)+' · '+name+' discount',effect,why);
+        const result=tip(t,spot(t.c)+' · '+name+' discount',effect,why);
+        if(follow.length){
+          const {q,via}=follow[0];
+          result.detour={target:spot(q.c),direct:q.turns,via};
+        }
+        return result;
       }
     }
     if(kind==='patron'){
@@ -1356,7 +1361,7 @@
     function suggest(benefit,why){
       const target=spot(lead);
       const items=goods(first.take).replace(/, ([^,]+)$/,' and $1');
-      return {...say('tempo','Take '+items+' for '+target+'.',why,first),benefit,target};
+      return {...say('tempo','Take '+items+' for '+target+'.',why,first),benefit,target,steps:lead.steps,goal:lead.c.id};
     }
     if(sameTime.length){
       const alt=sameTime.find(upgrade) || sameTime[0];
@@ -1382,7 +1387,114 @@
   }
 
 
+  // Ask about the visible position. Keep move instructions in the on-demand
+  // hint and keep answers out of the action log, bot search and saved game.
+  function question(s,cue) {
+    if(s.over || s.turn!==0) return null;
+    const {me,board,available,reply,leader}=context(s,'standard');
+    const spot=c=>me.reserved.includes(c)?'reserve #'+(me.reserved.indexOf(c)+1):
+      'ABCD'[s.rows[c.tier-1].indexOf(c)]+'‑'+'I'.repeat(c.tier);
+    function ask(prompt,right,other,why,clue=''){
+      // Stable across reloads. A guess must never advance the shuffle.
+      const correct=(Math.imul(s.seed ^ (s.round*97 + prompt.length),0x9e3779b1)>>>31);
+      const choices=correct?[other,right]:[right,other];
+      return {prompt,choices,correct,why,clue};
+    }
+    const focus=cue?.focus;
+    const patron=s.charters.find(p=>p.id===focus?.patron);
+    const card=available.find(c=>c.id===(focus?.id || cue?.goal || cue?.action?.id));
+    if(patron && card){
+      const other=board.find(c=>patron.cost[c.bonus]<=me.bonus[c.bonus]);
+      const i=card.bonus;
+      if(other && patron.cost[i]>me.bonus[i]){
+        return ask('Which helps '+patron.name+'?',spot(card),spot(other),
+          patron.name+' needs '+count(patron.cost[i]-me.bonus[i],'more '+colors[i]+' card')+
+          '. '+spot(card)+' adds one.','Count permanent discounts only.');
+      }
+    }
+    if(cue?.detour){
+      const {target,direct,via}=cue.detour;
+      const result=via===direct?'Same time':via>direct?'Slower':'Faster';
+      return ask('Is '+target+' faster via '+focus.spot+'?',result,via===direct?'Slower':'Same time',
+        target+' takes '+count(direct,'turn')+' directly and '+via+' via '+focus.spot+
+        '. You keep the '+colors[card.bonus]+' discount.','Count both purchases on the detour.');
+    }
+    if(cue?.kind==='silk'){
+      return ask('What covers the gap on '+spot(card)+'?','Silk','A double',
+        'The bank has no '+colors[cue.scarce]+'. One Silk covers the missing token.',
+        'Check the bank and your hand.');
+    }
+    if(cue?.contested){
+      const rivalCard=board.find(c=>c.id===cue.contested);
+      const i=cue.scarce;
+      const other=colors.find((_,k)=>k!==i && s.bank[k] && !rivalCard.cost[k]);
+      if(other) return ask('Which good do you both need?',colors[i],other,
+        colors[i]+' helps you pay for '+spot(card)+' and a rival pay for '+spot(rivalCard)+'.',
+        'Compare your '+spot(card)+' with a rival’s '+spot(rivalCard)+'.');
+    }
+    if(['threat','block','race'].includes(cue?.kind) || cue?.action?.type==='reserve'){
+      const threat=reply.filter(r=>r.gain && board.includes(r.card)).sort((a,b)=>b.score-a.score)[0];
+      if(threat){
+        const rival=s.players[threat.seat];
+        return ask('What score can '+(s.players.length===2?'your rival':'P'+(threat.seat+1))+' reach?',
+          String(threat.score),String(threat.score-1),
+          spot(threat.card)+(threat.charter?' and '+threat.charter.name:'')+' add'+(threat.charter?'':'s')+
+          ' '+count(threat.gain,'point')+'. '+rival.score+' + '+threat.gain+' = '+threat.score+'.',
+          'Their best market buy right now, including patrons.');
+      }
+    }
+    const late=Math.max(me.score,leader.score)>=10;
+    if(late || cue?.action?.type==='buy'){
+      const ready=available.filter(c=>game.payment(me,c));
+      const top=replies({player:me,ready},s.charters).sort((a,b)=>b.gain-a.gain)[0];
+      if(top.gain){
+        const parts=[top.card && spot(top.card),top.charter?.name].filter(Boolean);
+        return ask('Most points you can add now?',count(top.gain,'point'),count(top.gain+(s.round%2?1:-1),'point'),
+          parts.join(' + ')+' = '+count(top.gain,'point')+'. Your score would be '+top.score+'.',
+          'Include any patron you earn.');
+      }
+    }
+    if(cue?.steps?.length && (focus || late || s.round%3!==2)){
+      const n=cue.steps.length;
+      const q=ask('How many turns to buy '+spot(card)+'?',count(n+1,'turn'),count(n===1?3:n,'turn'),
+        count(n,'take')+' + 1 buy = '+count(n+1,'turn')+'.',
+        'Assume the bank and card stay available.');
+      q.missing=card.cost.map((v,i)=>Math.max(0,v-me.bonus[i]-me.tokens[i]));
+      return q;
+    }
+    if(late){
+      const needed=s.target-me.score;
+      if(needed>0 && leader.score<s.target){
+        const close=available.find(c=>c.points>=needed);
+        return ask('Can one card get you to '+s.target+'?',close?'Yes':'No',close?'No':'Yes',
+          'You need '+count(needed,'point')+'. '+(close?spot(close)+' is worth '+close.points+'.':'No single card is worth that much.'),
+          'Check printed points only, including your reserves.');
+      }
+      return null;
+    }
+    // Compare all four top-tier slots after existing permanent discounts.
+    // Never make a claim about the value of a discount based on a tie.
+    const top=s.rows[2].filter(Boolean);
+    const uses=colors.map((name,i)=>({name,cards:top.filter(c=>c.cost[i]>me.bonus[i])}))
+      .sort((a,b)=>b.cards.length-a.cards.length);
+    const best=uses[0], other=uses.find(u=>u.cards.length<best.cards.length);
+    if(other && top.length>=2 && (s.round%3===2 || cue?.kind==='midgame' || s.round===1)){
+      const describe=u=>u.name+' helps '+u.cards.length+(u.cards.length?' ('+u.cards.map(spot).join(', ')+')':'')+'.';
+      return ask('Which discount helps more Tier III cards?',best.name,other.name,
+        describe(best)+' '+describe(other),'Count prices it still reduces.');
+    }
+    const heavy=top.find(c=>shortfall(me.bonus,c)>10);
+    if(heavy){
+      const due=shortfall(me.bonus,heavy), n=due-10;
+      return ask('How many more discounts for '+spot(heavy)+'?',String(n),String(n+1),
+        'It costs '+due+' after discounts. Your hand holds 10, so you need at least '+n+' more.',
+        'Count only the 10-token limit.');
+    }
+    return null;
+  }
+
   const bot = {
+    question,
     lastChance,
     priority,
     lesson,

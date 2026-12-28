@@ -111,7 +111,6 @@
       [`Someone reaches ${state.target}`,'Count patron points and check who can still reply. Fewer purchases break a tie.']
     ];
     modal('Game phases',`<div class="subtitle">Round ${state.round} · Leading score ${Math.max(...state.players.map(p=>p.score))} · Goal ${state.target}</div>
-      ${lessonText(state)}
       <ol class="phaseList">${join(steps,([when,tip],i)=>`
         <li class="phaseStep${i===stage?' current':''}"${i===stage?' aria-current="step"':''}>
           <strong>${phaseNames[i]}</strong>${i===stage?'<b>'+(state.over?'Finished':'Now')+'</b>':''}
@@ -191,7 +190,7 @@
   }
   function coachSwitch(on, action){
     const label=on?'Turn off coach':'Turn on coach';
-    return button(action,`<span><b>Coach mode</b><small>Pick a goal or skip. Tap a tip for a move.</small></span>
+    return button(action,`<span><b>Coach mode</b><small>Try a question or just play. Hint shows a move.</small></span>
       <span class="switch">${on?'On':'Off'}</span>`,'coachSwitch'+(on?' on':''),false,label);
   }
 
@@ -202,7 +201,7 @@
       localStorage.setItem(store, JSON.stringify(game));
     } catch { saveWarning=true; }
   }
-  function loadMoves(game, actions, rules=game.rules===2 ? 2 : A.RULES){
+  function loadMoves(game, actions, rules=(game.rules??1)===1 ? 3 : game.rules){
     state=A.create(game.seed, game.first, rules, game.count);
     mode=game.mode;
     history=[];
@@ -228,9 +227,9 @@
           return true;
         }
       }
-      // An untouched opening deal can use today's goal. A game in progress
-      // can already have rounds beyond 15, so keep its earlier finish line.
-      loadMoves(game,game.actions,game.actions.length ? undefined : A.RULES);
+      // The original patron migration used v3 prices. Never reprice a
+      // replay, a game in progress or an opening restored after an undo.
+      loadMoves(game,game.actions);
       if(game.rules!==state.rules) save();
       return true;
     }catch{ return false; }
@@ -541,7 +540,7 @@
   // Bots reply in under a second. Keep one exchange readable until the next
   // decision instead of flashing each line or making the player wait.
   function tableComment(){
-    if(online || local() || !active()) return '';
+    if(online || local() || coaching || !active()) return '';
     if(!talkOn) return '';
     const recent=history.slice(-state.players.length);
     let best=danger();
@@ -558,18 +557,30 @@
     }
     return best?quote(best,best.seat===history.at(-1)?.before.turn):'';
   }
-  function coachingBar(cue,last){
-    // Keep the last move and the suggested move independently tappable.
-    const instruction=cue.target
-      ? `<span class="takeWords">${cue.short}</span><span class="takeIcons">Take ${price(cue.action.take,true)} for ${cue.target}</span>`
-      : cue.short;
-    const advice=`<span class="cueText"><strong>${instruction}</strong>${cue.benefit?`<span>${cue.benefit}</span>`:''}</span>`;
-    const label='Coach. '+cue.short+(cue.benefit?' '+cue.benefit:'');
+  function practiceQuestion(focus=practiceFocus()){
+    if(online || local() || !coaching || !active() || focus?.ask) return null;
+    return bot.question(state,currentLesson(state,focus));
+  }
+  function coachingBar(question,last){
+    const advice=`<strong class="cueText">${question.prompt}</strong>`;
     const recent=last?`<span class="entry">${moveText(last,true)}</span>`:'';
     return `<div class="panel coachingBar${last?' hasMove':''}">
       ${button('history',icon('time')+'<span>History</span>'+recent,'coachHistory',false,'Move history')}
-      ${button('lesson',icon('hint')+advice,'remark coachCue',false,label)}
+      ${button('lesson',icon('hint')+advice+icon('next'),'remark coachCue',false,'Coach. '+question.prompt)}
     </div>`;
+  }
+  function quiz(answer){
+    const q=practiceQuestion();
+    if(!q) return;
+    const guessed=answer===0 || answer===1;
+    const silk=me().tokens[5];
+    const missing=q.missing?line('Missing',price(q.missing))+(silk?line('Wild',price([0,0,0,0,0,silk])):''):'';
+    const content=guessed
+      ? `<p class="quizResult" role="status"><b>${answer===q.correct?'Right.':q.choices[q.correct]+'.'}</b> ${q.why}</p>
+        <div class="btns">${button('close','Back to board','mainBtn')}${button('hint','Show move','quiet')}</div>`
+      : `${missing}<p>${q.clue}</p><div class="btns">${join(q.choices,(choice,i)=>button('answer '+i,choice,'quiet'))}</div>`;
+    modal(q.prompt,content,'quiz');
+    if(guessed) sheet.querySelector('.mainBtn').focus({preventScroll:true});
   }
   function priorityBar(focus){
     const names=['Points','Discount','Patron','Skip'];
@@ -586,9 +597,9 @@
       $('#log').innerHTML=priorityBar(focus);
       return;
     }
-    const cue=!saveWarning && coaching && active() && currentLesson(state,focus);
-    if(cue){
-      $('#log').innerHTML=coachingBar(cue,entries[0]);
+    const question=!saveWarning && practiceQuestion(focus);
+    if(question){
+      $('#log').innerHTML=coachingBar(question,entries[0]);
       return;
     }
     const empty=`<span class="entry"><strong>${local()&&!online?names(view())+' starts':turnLabel()}</strong>${active()?' · Take goods or reserve a card.':''}</span>`;
@@ -714,10 +725,9 @@
       <p class="note">Paste into chat for coaching. Includes the table and moves.</p>`;
     const talk=local()?'':button('talk',`<span><b>Bot comments</b><small>Show reactions to both sides’ moves</small></span>
       <span class="switch">${talkOn?'On':'Off'}</span>`,'coachSwitch'+(talkOn?' on':''),false,talkOn?'Turn off bot comments':'Turn on bot comments');
-    const lesson=coaching?lessonText(state):'';
-    const warning=lesson?null:danger();
+    const warning=coaching?null:danger();
     const recent=join([...history].reverse(),e=>`<div class="logRow"><small>${e.before.round}</small><div>${moveText(e)}${quote(e.comment,e.before.turn===e.comment?.seat,true)}</div></div>`);
-    modal('Game history',`${lesson}${now}${talk}
+    modal('Game history',`${now}${talk}
       ${warning?smallTitle('On the table now')+quote(warning,false,true):''}
       ${past?smallTitle('Saved on this device')+'<div class="savedList">'+past+'</div>':''}
       ${recent?smallTitle('Current moves')+recent:!past?'<p>Your previous games will appear here.</p>':''}`);
@@ -878,9 +888,12 @@
     suggestion=action;
     const c=find(state,action.id);
     const labels={buy:'Buy '+refs[c?.art],reserve:'Reserve '+refs[c?.art],take:'Take goods',blind:'Reserve tier '+roman[action.tier]+' blind',pass:'Pass this turn'};
+    const route=cue?.steps?.length>1 && !cue.detour
+      ? join(cue.steps,(a,i)=>line('Turn '+(i+1),price(a.take))+(a.give?line('Return',price(a.give)):''))+
+        line('Turn '+(cue.steps.length+1),'Buy '+(cue.focus?.spot || cue.target))
+      : (action.take?line('Take',price(action.take)):'')+(action.give?line('Return',price(action.give)):'');
     modal('Move hint',`${phaseFocus(state,cue)}<div class="tip"><h3>${labels[action.type]}</h3>${c?card(c,false):''}
-      ${action.take?line('Take',price(action.take)):''}
-      ${action.give?line('Return',price(action.give)):''}
+      ${route}
       ${action.type==='buy'?line('You pay',sum(A.payment(me(),c))?price(A.payment(me(),c)):'Nothing'):''}
       ${cue?.action?'':explainMove(plan)}</div>
       <div class="btns">${button('preview','Show on board','quiet')}${button('playhint','Play move','mainBtn')}</div>
@@ -1013,14 +1026,16 @@
       case 'branch': branch();break;
       case 'export': exportGame();break;
       case 'undo': undo();break;
-      case 'lesson': case 'hint': hint();break;
+      case 'lesson': quiz();break;
+      case 'answer': quiz(i);break;
+      case 'hint': hint();break;
       case 'priority':
         if(!prioritiesList.includes(id) || !practiceFocus()?.ask) break;
         priorities.push({ply:state.ply,kind:id});
         save(); renderLog(); announce(); break;
       case 'togglecoach':
         setCoach(!coaching); suggestion=null; close(); render();
-        $('#announce').textContent=coaching?'Coach on. Tap a table tip for details.':'Coach off.';
+        $('#announce').textContent=coaching?'Coach on. Tap a question to try it.':'Coach off.';
         break;
       case 'usemine': if(caution?.state===state) play(caution.action); break;
       case 'usecoach': if(caution?.state===state) submit(caution.fix); break;
