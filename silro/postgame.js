@@ -131,7 +131,7 @@
       else if(bought && extra.length)extra.push('Both cards give the same discount.');
       else if(!bought && extra.length)extra.push('The original move adds no permanent discount.');
       if(alt.type==='reserve' && !ready && bought)extra.unshift('Reserving earns no discount until you buy the card.');
-      return {...base,rank,alt,card:c,title,gain,cost,watch,extra};
+      return {...base,rank,alt,card:c,title,gain,cost,watch,extra,ready:!!ready};
     }
     // If there is no clear tactical improvement, explain a successful purchase.
     if(!bought)return null;
@@ -143,7 +143,62 @@
       watch:result.over?'That was the last turn of the game.':other?names[other.seat]+' could buy '+name(other.card)+' for '+pts(other.gain)+'.':
       'No opposing scoring purchase was visible.',extra:[benefits(s,bought,null,locations)]};
   }
-  function report(match,seat,names,locations,viewer=match.game.mode==='local'?-1:0){
+  // The score breakdown can use the finished game. Keep the teaching example
+  // anchored to the earlier position where the decision actually happened.
+  function summarize(match,seat,names,stats,h){
+    const final=match.frames.at(-1),mine=stats[seat];
+    const other=stats.map((p,i)=>({...p,i})).filter(p=>p.i!==seat)
+      .sort((a,b)=>b.score-a.score||a.cards-b.cards)[0];
+    const a=names[seat],b=names[other.i];
+    const large=i=>sum(final.players[i].bought.map(c=>c.points>=3?c.points:0));
+    const big=large(seat),rivalBig=large(other.i);
+    const amounts=[
+      ['cards worth 3+ points',big,rivalBig],
+      ['patrons',mine.patronPoints,other.patronPoints],
+      ['1- and 2-point cards',mine.score-mine.patronPoints-big,other.score-other.patronPoints-rivalBig]
+    ].sort((x,y)=>Math.abs(y[1]-y[2])-Math.abs(x[1]-x[2]));
+    const [source,ours,theirs]=amounts[0];
+    let edge;
+    if(mine.score===other.score){
+      edge=mine.cards===other.cards?
+        a+' and '+b+' tied on points and purchases. They share the win.':
+        (mine.cards<other.cards?a:b)+' won the tie with '+Math.min(mine.cards,other.cards)+' purchases to '+Math.max(mine.cards,other.cards)+'.';
+    }else{
+      const equal=mine.cards===other.cards&&stats.length===2?'Both bought '+mine.cards+' cards. ':'';
+      edge=equal+(ours>theirs?a:b)+' scored '+Math.max(ours,theirs)+' from '+source+'. '+(ours>theirs?b:a)+' got '+(Math.min(ours,theirs)||'none')+' from them.';
+    }
+    let moment='',next='Compare two scoring routes before committing to a discount.';
+    if(h){
+      const s=match.entries[h.move-1].before,p=s.players[seat],c=h.card;
+      const row=s.rows[c.tier-1],slot=row.findIndex(x=>x?.id===c.id);
+      const ref=(slot<0?'reserved ':'ABCD'[slot]+'‑'+['I','II','III'][c.tier-1]+' ')+colors[c.bonus];
+      const prize=patron(p,s.charters,c),score=worth(p,s.charters,c);
+      const actual=h.action.type==='buy'?p.reserved.concat(s.rows.flat()).find(x=>x?.id===h.action.id):null;
+      if(h.alt?.type==='reserve'){
+        const gap=c.cost.map((n,i)=>Math.max(0,n-p.bonus[i]-p.tokens[i]));
+        const missing=sum(gap)===1?'the missing '+colors[gap.findIndex(Boolean)]:'the gap';
+        moment=h.ready?'Reserve '+ref+'. Silk covers '+missing+' for '+pts(c.points)+' next turn.':
+          'Reserving '+ref+' would have blocked one way to finish.';
+        next=h.ready?'Before drawing, check if a rival can already buy your target.':
+          'Before drawing, check whether a rival can finish on a card you can reserve.';
+      }else if(h.alt){
+        const top=Math.max(...s.players.filter((_,i)=>i!==seat).map(x=>x.score));
+        const move=actual?'buying a '+colors[actual.bonus]+' discount':h.action.type==='take'?'taking '+takeText(h.action.take):'reserving';
+        moment='Buying '+ref+' instead of '+move+' would have '+
+          (p.score<=top && p.score+score>top?'put '+(a==='You'?'you':a)+' ahead '+(p.score+score)+'–'+top:
+          'scored '+pts(score)+(prize?' with '+prize.name:'')+' instead of '+worth(p,s.charters,actual))+'.';
+        next=prize?'Count the patron before comparing printed points.':
+          p.score+score>=s.target?'Check for a finish before taking more goods.':
+          actual?'Before buying a discount, check which scoring turn it saves.':'Check what you can score before spending another turn collecting.';
+      }else{
+        moment=ref+' scored '+pts(score)+(prize?' with '+prize.name:'')+'.';
+        next=prize?'Count the patron when comparing two buys.':'Keep a backup scoring card in case your first choice disappears.';
+      }
+    }
+    if(mine.score===other.score)next='In a close finish, an extra zero-point purchase can lose the tiebreak.';
+    return {edge,move:h?.move,moment,next};
+  }
+  function report(match,seat,names,locations,viewer=match.game.mode==='local'?-1:0,labels){
     const {entries,frames}=match,final=frames.at(-1);
     if(!final.over)return null;
     const scores=[frames[0].players.map(p=>p.score)],lessons=[];
@@ -151,7 +206,7 @@
       const after=frames[i+1];
       if(after.turn===after.first)scores.push(after.players.map(p=>p.score));
       if(entry.before.turn!==seat)return;
-      const lesson=decision(entry,i+1,names,locations,viewer);
+      const lesson=decision(entry,i+1,names,labels?labels(entry.before):locations,viewer);
       if(lesson)lessons.push(lesson);
     });
     const stats=final.players.map(p=>({score:p.score,cards:p.bought.length,
@@ -160,7 +215,7 @@
     lessons.sort((a,b)=>b.rank-a.rank||a.move-b.move);
     const highlights=lessons.filter(d=>d.alt).slice(0,3);
     if(!highlights.length && lessons.length)highlights.push(lessons[0]);
-    return {stats,scores,highlights};
+    return {stats,scores,highlights,summary:summarize(match,seat,names,stats,highlights[0])};
   }
   root.SilRoReport=report;
   if(typeof module!=='undefined'&&module.exports)module.exports=report;

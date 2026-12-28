@@ -585,9 +585,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 .coach .watch{border-left:2px solid var(--gold);margin-top:12px;padding-left:10px}
 .coach .foot{margin-top:4px}
 .coach .foot button{color:var(--muted);font-size:13px}
-.tip .gain,.tip .trade,.tip .watch{font-size:14px;margin-top:8px;line-height:1.45}
-.gain b,.trade b,.watch b{font-weight:750;margin-right:4px}
-.gain b{color:#8de2c1}.trade b{color:#ffba9c}.watch b{color:var(--gold)}
+.tip .reason,.tip .watch{font-size:14px;margin-top:8px;line-height:1.45}
 .coach .watch{border:0;margin-top:6px;padding:0}
 .coach .difference{border-left:2px solid var(--gold);padding:1px 0 1px 10px;color:var(--cream);margin-top:12px}
 @media(max-width:570px){
@@ -747,6 +745,13 @@ dialog:has(.patronFace) p{color:#f0dfd6}
 .phaseButton:hover b{color:var(--cream)}
 .phaseFocus{color:var(--paper);font-size:14px;line-height:1.4;margin:0 0 12px}
 .phaseFocus b{color:var(--gold)}
+.coachCue,.coachCue b{color:#8ae2c0}
+.coachCue b{margin-right:.3em}
+.coachLesson{padding:9px 12px;margin:10px 0 14px;border-left:3px solid #80d8b8;background:#70c9ac0d;
+  font-size:14px;line-height:1.4;color:#cedde7;overflow-wrap:anywhere}
+.coachLesson small,.coachLesson strong{display:block}
+.coachLesson small{font-size:12px;font-weight:700;color:#89dfc1}
+.coachLesson strong{font-size:15px;margin:2px 0;color:var(--cream)}
 .phaseList{list-style:none;padding:0;margin:0}
 .phaseStep{position:relative;padding:11px 10px 12px 34px;border-radius:12px}
 .phaseStep:before{content:'';position:absolute;top:17px;left:12px;border:1.5px solid var(--muted);border-radius:50%;width:9px;height:9px}
@@ -803,7 +808,11 @@ dialog.postGame{width:min(530px,96vw);padding:clamp(15px,4vw,24px);overflow-wrap
 .scoreChart{display:block;width:100%;margin:9px auto 0;max-height:150px}
 .scoreChart text{fill:#c2d0dd;font:500 12px DM,system-ui,sans-serif}
 .postGame p{font-size:14px;line-height:1.43;margin-top:8px}
-.postGame .postSummary{margin-top:10px;color:#dfe8ee}
+.quickRead{margin:13px 0 15px;padding:10px 13px;border-left:3px solid #80d8b8;background:#70c9ac0d;text-align:left}
+dialog .quickRead p{color:#dfebf2;font-size:14px;line-height:1.38;margin:0}
+dialog .quickRead p+p{margin-top:7px}
+.quickRead b{color:#8ae2c0;margin-right:4px}
+.quickRead p:first-child{color:var(--cream);font-weight:650}
 .postPicks,.postBottom,.lessonHead{display:flex;align-items:center}
 .postPicks{margin:14px 0 10px;gap:6px;padding-top:11px;border-top:1px solid var(--line)}
 .postPicks h3{font-size:12px;margin:0 auto 0 0}

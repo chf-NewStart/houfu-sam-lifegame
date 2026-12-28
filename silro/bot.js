@@ -609,13 +609,19 @@
     return { reason, cost: tradeoff(), watch: watch(), focusId };
   }
 
-  function plan(state, locations) {
-    const best = decide(state, 'expert');
+  // A lesson that names a concrete move should offer that same move on tap.
+  function teachingMove(state,action) {
+    if(!action) return decide(state,'expert');
+    const ctx=context(state,'expert');
+    return {...evaluate(ctx,action),ctx};
+  }
+  function plan(state, locations, suggestion) {
+    const best = teachingMove(state, suggestion);
     return best ? { action: best.action, ...review(best.ctx, best, locations) } : null;
   }
 
-  function coach(state, action, locations) {
-    const best = decide(state, 'expert');
+  function coach(state, action, locations, suggestion) {
+    const best = teachingMove(state, suggestion);
     if (!best) return null;
     const { ctx } = best;
     const chosen = evaluate(ctx, action);
@@ -654,9 +660,22 @@
     const finish=options[0].filter(t=>t.total>=s.target).sort((a,b)=>b.total-a.total)[0];
     const danger=ref+' gives me '+count(gain,'point')+(patron?' with '+patron.name:'')+', taking me to '+total+'.';
     let tip=ref+' puts me at '+total+'!', why=danger;
-    if(finish && finish.c!==c && (!mine || mine.total<s.target)){
-      tip=labels[finish.c.art]+' puts you at '+finish.total+'!';
-      why+=' You can trigger the final round yourself. Check who still gets a turn.';
+    const backup=options[seat].find(t=>t.c!==c && t.total>=s.target);
+    const spot=t=>labels[t.c.art].split(' ')[0];
+    if(finish && s.first===1){
+      tip='Last seat! '+labels[finish.c.art]+' wins at '+finish.total+'.';
+      why+=' Finish now and I get no reply.';
+    }else if(backup && (!mine || mine.total<s.target)){
+      tip='Block '+spot(threat)+'? '+spot(backup)+' still gets me '+backup.total+'.';
+      why+=' Even if you reserve it, '+labels[backup.c.art]+' scores '+count(backup.gain,'point')+
+        (backup.patron?' with '+backup.patron.name:'')+'. Compare your own finish before spending a turn.';
+    }else if(finish && finish.c!==c && (!mine || mine.total<s.target)){
+      const replies=(s.first-1+s.players.length)%s.players.length;
+      const reply=seat<=replies && (!patron || patron!==finish.patron);
+      tip=reply?spot(finish)+' gets you '+finish.total+'. '+spot(threat)+' gets me '+total+'.':
+        spot(finish)+' gets you '+finish.total+'. '+replies+(replies===1?' reply':' replies')+' left.';
+      why+=reply && finish.total===total?' A tie favors fewer purchases. You’d have '+(human.bought.length+1)+' to my '+
+        (s.players[seat].bought.length+1)+'.':' Count the players still to act before ending the round.';
     }else if(mine){
       tip='Buy '+ref+' or I can hit '+total+'!';
       why+=' Buy it for '+count(sum(game.payment(human,c)),'token')+' to deny that route and score '+mine.gain+'.';
@@ -685,14 +704,27 @@
       return c.points + (prize?.points || 0);
     };
     const fee = tokens => count(sum(tokens),'token') + (tokens[5] ? ' including ' + tokens[5] + ' silk' : '');
-    if (patron) {
-      return speak(6, you ? patron.name + ' chose you. Ouch!' : patron.name + ' joined my caravan!',
-        patron.name + ' added ' + patron.points + ' points. ' + points + ' in all!',
-        'Count the patron before comparing buys. The card itself scored ' + (points-patron.points) + '.');
+    // A short label fits the table. The explanation retains the full position.
+    const spot = c => name(c).split(' ')[0];
+    const remaining = market.filter(c=>c!==card);
+    const goals = before.charters.filter(g=>g!==patron);
+    const readyScores = player => remaining.filter(c=>game.payment(player,c))
+      .map(c=>({c,gain:publicScore(player,c,goals)})).filter(t=>t.gain)
+      .sort((a,b)=>b.gain-a.gain || sum(game.payment(player,a.c))-sum(game.payment(player,b.c)));
+    if (before.players.some(r=>r.score>=before.target) || p.score>=before.target) {
+      const left=(after.first-after.turn+after.players.length)%after.players.length;
+      const high=Math.max(...after.players.map(r=>r.score));
+      const tip=after.over?'That was the last turn of the round.':count(left,'turn')+' left. '+high+' to tie.';
+      return speak(after.over?1:6,tip,tip,who+' reached '+p.score+' with '+count(p.bought.length,'purchase')+
+        (patron?' and '+patron.name:'')+'. Fewer purchases win a tied score.');
     }
-    if (prev.score < before.target && p.score >= before.target) {
-      return speak(6, who + ' hit ' + p.score + '! What a finish.',
-        after.over ? 'That was the last turn of the round.' : 'Only the rest of this round counts!');
+    if (patron) {
+      const passed=before.players.findIndex((r,i)=>i!==actor && (you || !i) && prev.score<=r.score &&
+        p.score>r.score && p.score-patron.points<=r.score);
+      const tip=passed>=0?patron.name+' just put '+(you?'you':'me')+' ahead by '+(p.score-before.players[passed].score)+'.':
+        patron.name+' added '+patron.points+' points. '+points+' in all!';
+      return speak(passed>=0?5:3,tip,tip,'The move alone scored '+(points-patron.points)+
+        '. Count the patron before comparing prices.',actor || Math.max(1,passed));
     }
     // A real block requires a rival who could pay, including silk, before
     // the card left the public market. Never infer a rival's intended move.
@@ -703,10 +735,18 @@
         const loss = denied ? count(denied,'point') : 'a ' + colors[card.bonus] + ' discount';
         const cost = action.type === 'buy' ? who + ' paid ' + fee(game.payment(prev,card)) + '.' :
           who + ' used a reserve slot and still need a turn to buy it.';
-        return speak(5, you ? pick('Hey, I could afford that!', 'One turn too late for me!', 'You beat me to it!') :
-          pick('Just in time!', 'Too slow, my friend.', 'I got there first!'),
-          who + ' blocked ' + (denied ? count(denied,'point') : 'a discount') + ' on ' + name(card) + '!',
-          (you?'I':'You') + ' had the goods for ' + loss + ' there. ' + cost, actor || blocked);
+        const alt=readyScores(victim)[0];
+        const seat=actor || blocked;
+        if(alt && denied && alt.gain>=2){
+          const delta=denied-alt.gain;
+          const lead=delta>0?'Only '+delta+' lost. ':you?'Plan B! ':'Nice fallback. ';
+          const tip=lead+spot(alt.c)+(you?' still gets me ':' still gets you ')+alt.gain+'.';
+          return speak(5,tip,tip,name(card)+' was worth '+loss+'. '+name(alt.c)+' pays '+count(alt.gain,'point')+
+            ' for '+fee(game.payment(victim,alt.c))+'. '+cost,seat);
+        }
+        // Keep minor collisions in move history without interrupting play.
+        return speak(3,name(card)+' was contested.',name(card)+' was worth '+loss+' to '+(you?'me':'you')+'.',
+          cost+' Compare that cost with the actual points at stake.',seat);
       }
     }
     // Compare the marginal benefit of a discount, not the total number of
@@ -725,11 +765,31 @@
     }
     if (action.type === 'buy') {
       const bought = p.bought.at(-1), i = bought.bonus;
+      // Separate the permanent saving from the goods spent to get it.
+      const ready=readyScores(p);
+      const unlocked=ready.find(t=>!game.payment({...p,bonus:prev.bonus},t.c));
+      if(unlocked){
+        const {c,gain}=unlocked;
+        const tip=colors[i]+' pays off now. '+spot(c)+' for '+gain+' pts!';
+        return speak(5,tip,tip,'Without that discount, the remaining goods fall one '+colors[i]+
+          ' short. '+name(c)+' now costs '+fee(game.payment(p,c))+'.');
+      }
+      if(!points && !ready.length){
+        const missed=readyScores(prev).find(t=>t.gain>=2 && t.c.cost[i]>prev.bonus[i]);
+        if(missed){
+          const gap=route(missed.c,p.bonus,p.tokens,after.bank).gap;
+          const tip=spot(missed.c)+' got cheaper, but now '+(you?'you’re':'I’m')+' '+gap+' short.';
+          return speak(5,tip,tip,name(missed.c)+' was ready for '+count(missed.gain,'point')+
+            '. Paying for the discount cost more than the one '+colors[i]+' it saves. That gives rivals time to take it.');
+        }
+      }
       const near = before.charters.find(c => shortfall(prev.bonus,c) === 2 && shortfall(p.bonus,c) === 1);
       if (near) {
         const color = colors[near.cost.findIndex((v,k) => v > p.bonus[k])];
-        return speak(5, you ? 'Getting friendly with ' + near.name + '?' : 'Almost there, ' + near.name + '!',
-          who + ' need one more ' + color + ' card for ' + near.name + '.');
+        const hit=ready.find(t=>award(addBonus(p.bonus,t.c),goals)===near);
+        const tip=hit?near.name+' makes '+spot(hit.c)+' worth '+hit.gain+'!':who+' need one more '+color+' card for '+near.name+'.';
+        return speak(hit?5:3,tip,tip,hit?name(hit.c)+' costs '+fee(game.payment(p,hit.c))+'. Count both the card and patron.':
+          'Only purchased cards help. Collecting '+color+' tokens alone won’t earn this patron.');
       }
       const impact=benefit(bought,prev.bonus);
       const paid=game.payment(prev,bought),free = !sum(paid);
@@ -741,10 +801,30 @@
         impact.goal ? colors[i]+' helps with '+impact.goal.name+', no scoring cards.' :
         'No extra savings on scoring cards.';
       const cost=free?'No tokens spent. ':who+' paid '+fee(paid)+'. ';
-      return speak(points >= 3 || free ? 4 : 2, line, tip, cost+impact.detail);
+      return speak(2, line, tip, cost+impact.detail);
+    }
+    // Forks survive a single block. A silk token can also bypass an empty
+    // supply. Only mention public targets newly opened by this move.
+    const scoring=readyScores(p);
+    const fresh=scoring.filter(t=>!game.payment(prev,t.c));
+    if(fresh.length && scoring.length>1 && scoring[1].gain>=2 && fresh.some(t=>t.gain>=2)) {
+      const [a,b]=scoring;
+      const saved=sum(game.payment(p,b.c))-sum(game.payment(p,a.c));
+      const tip=a.gain===b.gain && saved ? spot(a.c)+' or '+spot(b.c)+'? Same points, '+saved+' less on '+spot(a.c)+'.':
+        a.gain>b.gain?'Block '+spot(a.c)+'? '+spot(b.c)+' still pays '+b.gain+'.':
+        (you?'I can’t block both ':'Try blocking both ')+spot(a.c)+' and '+spot(b.c)+'!';
+      return speak(5,tip,tip,name(a.c)+' scores '+a.gain+' for '+fee(game.payment(p,a.c))+
+        '. '+name(b.c)+' scores '+b.gain+' for '+fee(game.payment(p,b.c))+'. These are alternatives.');
     }
     if (action.type === 'reserve' || action.type === 'blind') {
       const blind = action.type === 'blind', kept = p.tokens[5] > prev.tokens[5];
+      const bridge=kept && fresh.find(t=>t.gain>=2 && game.payment(p,t.c)[5]);
+      if(bridge){
+        const {c,gain}=bridge;
+        const tip='That silk works on '+spot(c)+' too. '+gain+' points!';
+        return speak(4,tip,tip,name(c)+' just came within reach for '+fee(game.payment(p,c))+
+          '. Silk works on any purchase, even if the reserved card stays in hand.');
+      }
       const line = blind ? (you ? 'Going in blind? Bold.' : 'No peeking!') :
         (you ? 'Saving that for later?' : 'Hands off. This one’s mine.');
       const tip = !kept ? (!before.bank[5] ? 'No silk left for that reserve.' : 'That silk went straight back.') :
@@ -754,14 +834,24 @@
       const why=blind?'A blind reserve keeps the same cards on the table. '+whose+' reserve has '+(3-p.reserved.length)+' slots left.' :
         'The card is safe, but buying it takes another turn. '+(needed ?
           who+' still need '+count(needed,'more token')+'.' : who+' already have the payment.');
-      return speak(3,line,tip,why);
+      return speak(2,line,tip,why);
     }
     if (action.type === 'take') {
       const last = after.bank.findIndex((v,i) => !v && action.take[i]);
       if (last >= 0) {
         const good = colors[last];
-        return speak(4, you ? 'The last ' + good + '? Really?' : 'I took the last ' + good + '!',
-          good + ' sold out. Silk can cover it.');
+        for(const [seat,r] of before.players.entries()){
+          if(seat===actor || (!you && seat!==0)) continue;
+          const target=market.find(c=>c.points>=2 && c.cost[last]-r.bonus[last]-r.tokens[last]===r.tokens[5]+1 &&
+            route(c,r.bonus,r.tokens,after.bank).gap===1 && shortfall(r.bonus,c)<=10);
+          if(!target) continue;
+          const silk=after.bank[5] && r.reserved.length<3 && sum(r.tokens)<10 && after.decks.some(d=>d.length);
+          const tip=silk?good+' gone? Silk still unlocks '+spot(target)+'.':spot(target)+' is stuck one '+good+' short.';
+          return speak(5,tip,tip,name(target)+' is worth '+count(target.points,'point')+'. '+
+            (silk?'A blind reserve buys the missing silk without a refill, but leaves the card exposed.':
+              'A discount or a payment back to the bank can reopen that route.'),actor || seat);
+        }
+        return speak(1,good+' sold out.',good+' sold out. Silk can cover it.');
       }
       const ready = market.filter(c => game.payment(p,c) && !game.payment(prev,c))
         .sort((a,b) => publicScore(p,b)-publicScore(p,a) ||
@@ -774,12 +864,13 @@
         const cost='Buying '+ref+' costs '+fee(game.payment(p,c))+'. ';
         if(race){
           const first=you?'I':'You';
-          return speak(4,'Race you to '+ref+'!',first+' can grab '+ref+' first.',
+          const rivalGain=publicScore(before.players[shared],c);
+          return speak(gain>=2 && rivalGain?4:2,'Race you to '+ref+'!',first+' can grab '+spot(c)+' first for '+count(rivalGain,'point')+'.',
             'We both have the price. '+first+' move first between us, so waiting could cost '+(gain?count(gain,'point'):'the discount')+'. '+cost,seat);
         }
         if(gain){
           const total=p.score+gain;
-          return speak(total>=before.target?6:3,ref+' is worth '+count(gain,'point')+'. Tempting!',
+          return speak(2,ref+' is worth '+count(gain,'point')+'. Tempting!',
             ref+' puts '+(you?'you':'me')+' at '+total+'!',
             cost+(gain>c.points?'That includes a patron. ':'')+
             (you?(before.players[1].reserved.length<3?'I could still reserve it before you buy.':'My reserve is full, so I can’t reserve it.'):'Taking it off the table would deny me that score.'));
@@ -808,7 +899,239 @@
     return speak(1,'A quiet market today.',who + ' had no legal move.');
   }
 
+  const goods = t => t.map((v,k) => v && (v>1?v+' ':'')+(colors[k]||'Silk')).filter(Boolean).join(', ');
+
+  // Only printed scores and face-up prices. Do not inspect reserves or simulate a refill.
+  function scarcity(s, labels) {
+    if (s.over || s.players.some(p => p.score >= s.target)) return null;
+    const me = s.players[s.turn], rivals = s.players.filter(p => p !== me);
+    const cards = s.rows.flat().filter(c => c?.points).sort((a,b) => b.points-a.points);
+    const need = (p,c) => c.cost.map((n,i) => Math.max(0, n-p.bonus[i]-p.tokens[i]));
+    const ref = c => (labels[c.art] || colors[c.bonus]).split(' ')[0];
+    const score = c => c.points+' pt'+(c.points===1?'':'s');
+    const canBuy = c => rivals.some(p => game.payment(p,c));
+    if (cards.some(c => game.payment(me,c) && me.score+c.points >= s.target)) return null;
+
+    // One extra silk closes the whole gap, even after returning a spare at ten.
+    if (s.bank[5] && me.reserved.length < 3) {
+      for (const c of cards) {
+        const gap = need(me,c);
+        if (sum(gap) !== me.tokens[5]+1 || gap.some((n,i) => n && s.bank[i])) continue;
+        const spare = me.tokens.findIndex((n,i) => i<5 && n>Math.max(0,c.cost[i]-me.bonus[i]));
+        if (sum(me.tokens) === 10 && spare < 0) continue;
+        const contested = canBuy(c), direct = contested || !s.decks.some(d => d.length);
+        const give = sum(me.tokens) === 10 ? ' Return 1 '+colors[spare]+'.' : '';
+        const choice = direct ? 'Reserve '+ref(c) : 'Reserve blind';
+        const trade = contested ? 'A rival can pay, so spend a slot to protect it.' :
+          direct ? 'No blind draws left. Securing this card costs a slot.' :
+          'A blind draw uses a slot and avoids a refill but leaves the card exposed.';
+        const action=direct?{type:'reserve',id:c.id}:{type:'blind',tier:s.decks.findIndex(d=>d.length)+1};
+        if(give) action.give=me.tokens.map((_,i)=>Number(i===spare));
+        return {kind:'silk',action, short:choice+' for silk · '+(direct?'':ref(c)+' · ')+score(c),
+          why:'No '+colors[gap.findIndex(Boolean)]+' left. Silk lets you pay for '+(labels[c.art]||printed(c))+' next turn.'+give+' '+trade};
+      }
+    }
+
+    // A real bottleneck: one take would fund a specific opposing purchase, and
+    // the same take, including required returns, funds one of ours too.
+    for (const n of [1,2]) {
+      for (let i=0; i<5; i++) {
+        if (n===1 ? s.bank[i]!==1 : s.bank[i]<4 || s.bank[i]>=6) continue;
+        const threat = cards.find(c => rivals.some(p => {
+          const gap = need(p,c);
+          return shortfall(p.bonus,c)<=10 && gap[i]===n+p.tokens[5] && sum(gap)===gap[i];
+        }));
+        if (!threat) continue;
+        for (const c of cards) {
+          const gap = need(me,c);
+          if (canBuy(c) || gap[i]<n || sum(gap)-me.tokens[5]<n || shortfall(me.bonus,c)>10) continue;
+          const take = [0,0,0,0,0,0];
+          take[i] = n;
+          if (n===1) {
+            const others = [0,1,2,3,4].filter(k => k!==i && s.bank[k]).sort((a,b) => gap[b]-gap[a]);
+            for (const k of others.slice(0,2)) take[k] = 1;
+          }
+          const give = game.discards(s,{type:'take',take}).find(g => !g[i] && game.payment({
+            bonus:me.bonus,tokens:me.tokens.map((v,k) => v+take[k]-g[k])},c));
+          if (!give) continue;
+          const cost = sum(give) ? ' Return '+goods(give)+'.' : '';
+          const block = n===1 ? 'A rival needs that last '+colors[i] : 'A rival can no longer take 2 '+colors[i];
+          return {kind:n===1?'last':'pair',short:'Take '+(n===1?'last ':'2 ')+colors[i]+' for '+ref(c)+' · '+score(c),
+            action:sum(give)?{type:'take',take,give}:{type:'take',take},
+            why:'Take '+goods(take)+'.'+cost+' You can pay for '+(labels[c.art]||printed(c))+' if it stays open. '+block+' for '+(labels[threat.art]||printed(threat))+'.'};
+        }
+      }
+    }
+    return null;
+  }
+
+  // A single teaching point before a decision. All projections use the open
+  // table, this player's hand and publicly known opposing reservations.
+  function lesson(s,labels=[],changed=false) {
+    if (s.over || s.turn!==0) return null;
+    const ctx=context(s,'standard');
+    const {me,board,available,rivals,reply,pending,leader}=ctx;
+    const say=(kind,short,why,action)=>({kind,short,why,action});
+    const buyCard=c=>({type:'buy',id:c.id});
+    const collect=t=>sum(t.give)?{type:'take',take:t.take,give:t.give}:{type:'take',take:t.take};
+    const name=c=>labels[c.art] || printed(c);
+    const pts=n=>count(n,'point');
+    const price=t=>count(sum(t),'token')+(t[5]?' including '+t[5]+' silk':'');
+    const high=Math.max(me.score,leader.score), late=high>=10;
+    const middle=!late && s.players.every(p=>p.bought.length>=3);
+    const takes=game.moves(s).filter(a=>a.type==='take');
+    const linedUp=available.map(c=>{
+      const prize=award(addBonus(me.bonus,c),s.charters);
+      const gain=c.points+(prize?.points || 0);
+      const paid=game.payment(me,c);
+      const path=route(c,me.bonus,me.tokens,s.bank);
+      // Keep the actual take and returns so the lesson can name a legal route.
+      const take=!paid && path.price<=10 && path.gap<=3 && takes.find(a=>
+        game.payment({...me,tokens:me.tokens.map((n,i)=>n+a.take[i])},c));
+      const give=take && game.discards(s,take).find(g=>
+        game.payment({...me,tokens:me.tokens.map((n,i)=>n+take.take[i]-g[i])},c));
+      return {c,paid,oneTake:!!give,take:take?.take,give,prize,gain,gap:path.gap,held:me.reserved.includes(c)};
+    }).sort((a,b)=>Number(!!b.paid)-Number(!!a.paid) || Number(b.oneTake)-Number(a.oneTake) ||
+      (a.paid?b.gain-a.gain || Number(b.held)-Number(a.held) || sum(a.paid)-sum(b.paid):
+        a.gap-b.gap || b.gain-a.gain));
+    const scoring=linedUp.filter(t=>t.gain);
+    const best=scoring.find(t=>t.paid);
+    const rivalsLeft=pending?finalTurns(pending):'Nobody gets another turn.';
+    const replyName=r=>board.includes(r.card)?name(r.card):r.card?'a reserved '+colors[r.card.bonus]+' card':r.charter?.name;
+    const afterBuy=(c,prize)=>responses(ctx,prize?s.charters.filter(g=>g!==prize):s.charters)
+      .filter(r=>r.later && (!c || r.card!==c)).sort((a,b)=>margin(b,a))[0];
+    const banked=award(me.bonus,s.charters);
+    const gain=Math.max(best?.gain || 0,banked?.points || 0);
+    if (high>=s.target || me.score+gain>=s.target) {
+      // Use the engine's existing final-round decision to account for ties,
+      // non-purchase patron claims and replies from the remaining seats.
+      const pick=decide(s,'standard');
+      const final=high>=s.target;
+      const buy=pick.action.type==='buy', earned=pick.score-me.score;
+      const card=buy?name(pick.card):'';
+      const detail=buy?'That adds '+pts(earned)+
+        (pick.charter?' including '+pick.charter.name:'')+'. ':
+        pick.charter?pick.charter.name+' scores without adding a purchase. ':'';
+      if (!final && pick.score<s.target) {
+        const closing=best?.gain===gain?best:null;
+        const answer=afterBuy(closing?.c,closing?.prize || banked);
+        const move=closing?name(closing.c):banked.name;
+        return say('finish','Check the reply before hitting '+s.target,
+          move+' gets you to '+(me.score+gain)+'. '+rivalsLeft+' '+(answer?.gain?
+            opponent(s,answer.seat)+' can reach '+answer.score+' with '+replyName(answer)+'. '+(answer.score===me.score+gain?'Fewer purchases win a tie.':'Check if you can block that route first.'):
+            'Compare the scores before starting the final round.'),pick.action);
+      }
+      const counter=afterBuy(pick.card,pick.charter);
+      const rival=counter && margin(counter,leader)>0?counter:leader;
+      const risk=rival===counter && counter.score>=pick.score && counter.gain ?
+        ' '+opponent(s,counter.seat)+' could reach '+counter.score+' with '+replyName(counter)+'.' : '';
+      const result=pick.score===rival.score?' Fewer purchases win a tie. You’d have '+(me.bought.length+Number(buy))+' to their '+rival.bought+'.':
+        pick.score<leader.score?' That still leaves you '+pts(leader.score-pick.score)+' behind.':
+        final?' A discount has no future turn to pay off.':'';
+      return say('finish',buy?card+' takes you to '+pick.score:final?'Last turn. Count points now.':'A patron can get you to '+pick.score,
+        detail+rivalsLeft+risk+result,pick.action);
+    }
+    const threat=reply.filter(r=>r.score>=s.target).sort((a,b)=>margin(b,a))[0];
+    if (threat) {
+      const c=threat.card, who=opponent(s,threat.seat);
+      const block=board.includes(c);
+      const ref=replyName(threat);
+      const buy=block && game.payment(me,c);
+      const why=who+' could reach '+threat.score+' with '+ref+(c && threat.charter?' and '+threat.charter.name:'')+'. ';
+      if (buy) return say('threat','Buy '+ref+' to deny '+pts(threat.gain),why+'Buying it takes that finish off the table.',buyCard(c));
+      if (block && me.reserved.length<3) {
+        const other=reply.find(r=>r.score>=s.target && r.card!==c);
+        if (other) return say('threat','Two routes to '+s.target,why+'Reserving it costs a turn and still leaves '+replyName(other)+' open. Prioritize scoring.');
+        const reserve={type:'reserve',id:c.id};
+        const give=game.discards(s,reserve)[0];
+        if(sum(give)) reserve.give=give;
+        return say('threat','Reserve '+ref+' to block '+threat.score,why+'They would have to find a different finish.',reserve);
+      }
+      return say('threat','A rival can reach '+threat.score,why+(block?'Your reserve is full. ':'That route can’t be reserved away. ')+
+        (best?name(best.c)+' scores '+pts(best.gain)+' now.':'Check your fastest scoring reply.'));
+    }
+
+    const path=t=>name(t.c)+' ('+pts(t.gain)+(t.prize?' with '+t.prize.name:'')+')';
+    const timing=t=>t.paid?'ready now':t.oneTake?'one take away':count(t.gap,'token')+' short';
+    const setup=t=>'Take '+goods(t.take)+'. '+(sum(t.give)?'Return '+goods(t.give)+'. ':'');
+    const race=best && !best.held && buyer(ctx,best.c);
+    if (best && (race || best.prize || best.held && late)) {
+      const why=race?opponent(s,race.seat)+' could buy it for '+(race.gain?pts(race.gain):'the discount')+' before your next turn.':
+        best.held?'Buying from your reserve leaves the market unchanged. Rivals get no new card to buy.':
+        best.prize.name+' adds '+pts(best.prize.points)+' to the printed score. Compare that total with other buys.';
+      return say('score',name(best.c)+' scores '+pts(best.gain)+' now',why,buyCard(best.c));
+    }
+    const inReach=scoring.filter(t=>t.paid || t.oneTake);
+    const big=scoring.filter(t=>t.c.tier===3 && t.c.points>=3);
+    const lock=scoring.find(t=>!t.paid && !t.held && t.gap===1 && t.c.points>=2 && buyer(ctx,t.c));
+    if (lock && s.bank[5] && me.reserved.length<3 && sum(me.tokens)<10 && (!best || best.gain<lock.gain)) {
+      return say('race','Secure '+name(lock.c)+' with silk',
+        opponent(s,buyer(ctx,lock.c).seat)+' can buy it. Silk covers the last token so you can score '+pts(lock.c.points)+' next turn.',{type:'reserve',id:lock.c.id});
+    }
+    if (changed && middle && big.length) {
+      const t=big[0];
+      return say('midgame','Midgame. Check '+name(t.c),
+        'Everyone owns at least three cards. '+path(t)+' is '+timing(t)+'. '+(t.paid?'Another setup turn risks losing time.':
+        t.oneTake?setup(t)+'Buying takes a second turn.':'Count the buy turn too. A discount needs to save a turn to pay off.'),
+        t.paid?buyCard(t.c):t.oneTake?collect(t):undefined);
+    }
+    const pair=[...inReach.filter(t=>t.gain>=3 || me.score+t.gain>=s.target),
+      ...inReach.filter(t=>t.gain<3 && me.score+t.gain<s.target),...scoring.filter(t=>!t.paid && !t.oneTake)].slice(0,2);
+    function backup(){
+      return say('backup','Endgame. Keep two scoring routes.',
+        'At '+high+' points the leader is close. '+pair.map(t=>path(t)+' is '+timing(t)+'.').join(' ')+
+        ' If one disappears, check the other before spending.');
+    }
+    if (late && changed && pair.length===2) return backup();
+    const pressure=scarcity(s,labels);
+    if (pressure && (!best || best.gain<3)) return pressure;
+    const loaded=rivals.find(r=>sum(r.player.tokens)>=8);
+    if (loaded && best && !best.held) {
+      const held=sum(loaded.player.tokens);
+      return say('supply',name(best.c)+' scores '+pts(best.gain)+' now',
+        opponent(s,loaded.seat)+' holds '+held+' tokens. Taking three would put them over ten, so they may buy and return goods. Check the bank again after their turn.',buyCard(best.c));
+    }
+    const rivalScore=reply.filter(r=>r.gain>=3 && board.includes(r.card)).sort((a,b)=>b.gain-a.gain)[0];
+    if (rivalScore && (!best || rivalScore.gain>best.gain) && me.reserved.length<3) {
+      return say('block',name(rivalScore.card)+' is at risk',
+        opponent(s,rivalScore.seat)+' could score '+pts(rivalScore.gain)+' there. A reserve blocks it, but costs a turn'+
+        (best?' you could use to score '+pts(best.gain)+' on '+name(best.c):' and one of your three slots')+'.');
+    }
+    const keep=inReach.find(t=>t.paid && !t.paid[5] && (!best || t.gain>=best.gain));
+    const spend=inReach.find(t=>t.paid?.[5]);
+    if (keep && spend) return say('saveSilk','Keep silk with '+name(keep.c),
+      path(keep)+' leaves your silk intact. '+path(spend)+' uses '+spend.paid[5]+' silk. Save it for a scarce good.',buyCard(keep.c));
+    if (s.round%3===0 && s.round<=21 && me.score<s.round/3*2) {
+      const pace=s.round/3*2;
+      return say('pace','Round '+s.round+' pace check. Aim for '+pace+'.',
+        'Try two points per three turns as a practice pace toward '+s.target+' in about 22 turns. You have '+me.score+'. '+
+        (best?path(best)+' scores now.':scoring.length?path(scoring[0])+' is '+timing(scoring[0])+'.':'Skip discounts that do not speed up a scoring buy.'));
+    }
+    if (late && pair.length===2 && (!best || s.round%2)) return backup();
+    if (best) {
+      const free=linedUp.find(t=>t.paid && !t.gain);
+      return say('points',name(best.c)+' scores '+pts(best.gain)+' now',
+        free?name(free.c)+' scores nothing this turn. Its discount needs to save a future move to justify the delay.':
+          best.held?'Buying from reserve leaves no new card for your rivals.':'Waiting gives a rival time to reserve it.',buyCard(best.c));
+    }
+    const aim=middle && big.length?big[0]:scoring[0];
+    if (!aim) return say('opening','Look for a useful discount','Choose a discount that helps a patron or cuts a price you still need to pay.');
+    const need=aim.c.cost.findIndex((v,i)=>v>me.bonus[i]+me.tokens[i]+s.bank[i]+me.tokens[5]);
+    if (need!==-1) return say('supply',name(aim.c)+' needs more '+colors[need],
+      'Even the whole bank falls short for this card. '+(s.players.length===2?'With two players there are only four of each good. ':'')+
+      'Look for a '+colors[need]+' discount or switch targets until tokens return.');
+    if (aim.oneTake) return say('setup',name(aim.c)+' in two turns',
+      setup(aim)+'Then buy '+path(aim)+' next turn. '+(aim.held?'Your reserve protects this plan.':'A rival can still take it off the table.'),collect(aim));
+    const useful=linedUp.find(t=>t.paid && aim.c.cost[t.c.bonus]>me.bonus[t.c.bonus]);
+    const cut=useful?'Buying '+name(useful.c)+' cuts that price by one, but first costs '+price(useful.paid)+'.':
+      'Choose goods that also help another scoring card in case this one disappears.';
+    return say(middle?'midgame':'opening','Plan for '+name(aim.c)+' · '+pts(aim.gain),
+      path(aim)+' is '+timing(aim)+'. '+cut);
+  }
+
+
   const bot = {
+    lesson,
     warning,
     react,
     coach,

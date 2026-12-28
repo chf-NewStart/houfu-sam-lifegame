@@ -28,7 +28,7 @@
       : 'Suggest one legal next move and explain why. Mention one earlier decision worth revisiting if relevant.';
     const lines = [
       'SilRo | ' + names.join(' vs ') + ' | ' + level + (solo ? (count === 2 ? ' bot' : ' bots') : '') + ' | ' + names[start.first] + ' first',
-      coaching + ' in simple terms. ' + request + ' Explain the gain, the cost and what the move leaves open to ' + opponents +
+      coaching + ' in three short sentences. ' + request + ' Explain what changes for ' + opponents +
         '. For a discount, compare which visible cards and patrons it helps against the alternative. Use only information visible at each decision. Ignore future draws.',
       'Turn order ' + order.join(' → ') + '. Every player gets one turn per round. Scores follow the player order in the title.',
       'P porcelain, G glass, T tea, S spices, M gem, W silk (wild). 2P1T means two porcelain tokens and one tea token. +G means a permanent glass discount.',

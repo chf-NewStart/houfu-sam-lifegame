@@ -64,7 +64,20 @@
     return s.players.every(p=>p.bought.length>=3) ? 1 : 0;
   }
   const phaseNames=['Opening','Midgame','Endgame','Final round'];
-  function phaseFocus(s){
+  function currentLesson(s=state){
+    if(online || s.over || s.turn!==0 || (s===state && local())) return null;
+    const entries=s===state?history:reviewing.entries;
+    const prior=entries[s.ply-s.players.length]?.before;
+    return bot.lesson(s,boardLabels(s),!prior || phase(prior)!==phase(s));
+  }
+  function lessonText(s,lesson=currentLesson(s)){
+    if(!lesson) return '';
+    return `<div class="coachLesson" data-kind="${lesson.kind}"><small>Coach · ${phaseNames[phase(s)]}</small>
+      <strong>${lesson.short}</strong><span>${lesson.why}</span></div>`;
+  }
+  function phaseFocus(s,cue=currentLesson(s)){
+    const lesson=lessonText(s,cue);
+    if(lesson) return lesson;
     const stage=phase(s);
     const score=s.players[online?view():s.turn].score;
     const focus=[
@@ -84,6 +97,7 @@
       [`Someone reaches ${state.target}`,'Count patron points and check who can still reply. Fewer purchases break a tie.']
     ];
     modal('Game phases',`<div class="subtitle">Round ${state.round} · Leading score ${Math.max(...state.players.map(p=>p.score))} · Goal ${state.target}</div>
+      ${lessonText(state)}
       <ol class="phaseList">${join(steps,([when,tip],i)=>`
         <li class="phaseStep${i===stage?' current':''}"${i===stage?' aria-current="step"':''}>
           <strong>${phaseNames[i]}</strong>${i===stage?'<b>'+(state.over?'Finished':'Now')+'</b>':''}
@@ -163,7 +177,7 @@
   }
   function coachSwitch(on, action){
     const label=on?'Turn off coach':'Turn on coach';
-    return button(action,`<span><b>Coach mode</b><small>Check my moves before I play</small></span>
+    return button(action,`<span><b>Coach mode</b><small>Show timely tips and compare my moves</small></span>
       <span class="switch">${on?'On':'Off'}</span>`,'coachSwitch'+(on?' on':''),false,label);
   }
 
@@ -344,10 +358,9 @@
     if(!required) return confirmMove(action);
     pending=action; give=zero(); returns();
   }
-  function tradeoff({reason,cost,watch},includeWatch=true){
-    return `<p class="gain"><b>Gain</b> ${reason}</p>
-      <p class="trade"><b>Cost</b> ${cost}</p>
-      ${watch && watch!==cost && includeWatch?`<p class="watch"><b>Watch</b> ${watch}</p>`:''}`;
+  function explainMove({reason,watch},includeWatch=true){
+    return `<p class="reason">${reason}</p>
+      ${watch && watch!==reason && includeWatch?`<p class="watch">${watch}</p>`:''}`;
   }
   function coachOption(s,action,feedback,includeWatch){
     const c=find(s,action.id);
@@ -361,7 +374,7 @@
     return `<div class="option"><strong>${title}${c?gem(c.bonus):''}</strong>
       ${gain?price(gain):payment&&sum(payment)?price(payment):''}</div>
       ${action.give?.some(Boolean)?line('Return',price(action.give)):''}
-      ${tradeoff(feedback,includeWatch)}`;
+      ${explainMove(feedback,includeWatch)}`;
   }
   function confirmMove(action){
     if(!coaching || local() || action.type==='pass') return play(action);
@@ -369,7 +382,8 @@
   }
   function showCoach(s,action,level,review){
     const labels=boardLabels(s);
-    const feedback=bot.coach(s,action,labels);
+    const cue=currentLesson(s);
+    const feedback=bot.coach(s,action,labels,cue?.action);
     const {alternative}=feedback;
     const difference=alternative && window.AureliaCompare(s,action,alternative.action,labels,feedback.focusId,alternative.focusId);
     if(!review) comparison={action,alternative};
@@ -379,7 +393,7 @@
     const scoreline=s.players.length===2?`You ${s.players[0].score} – ${s.players[1].score} ${captains[level]}`:
       s.players.map((p,i)=>(i?'P'+(i+1):'You')+' '+p.score).join(' · ');
     modal(review?'Coach · Move '+frame:'Coach',`<div class="subtitle">Round ${s.round} · ${scoreline}</div>
-      ${phaseFocus(s)}
+      ${phaseFocus(s,cue)}
       <section class="yourPick">${smallTitle('Your move')}${coachOption(s,action,feedback,true)}</section>
       ${alternative?`<section class="otherPick">${smallTitle('Another option')}${coachOption(s,alternative.action,alternative,alternative.watch!==feedback.watch && !difference)}</section>`:''}
       ${difference?`<p class="difference">${difference}</p>`:''}
@@ -495,7 +509,7 @@
     bank.innerHTML=`<div class="bankControl">${control}</div><div class="pool">${join(state.bank,coinStack)}</div>`;
   }
   function quote(comment,sameSpeaker=false,explain=false){
-    if(!talkOn || !comment) return '';
+    if(!talkOn || !comment || comment.rank<4) return '';
     const speaker=sameSpeaker?'':`<b>${names(comment.seat)}</b> `;
     const text=coaching || explain || comment.rank>=4 ? comment.tip : comment.line;
     const why=explain && comment.why?`<span class="remarkWhy">${comment.why}</span>`:'';
@@ -505,14 +519,21 @@
   // Bots reply in under a second. Keep one exchange readable until the next
   // decision instead of flashing each line or making the player wait.
   function tableComment(){
-    if(!talkOn || online || local() || !active()) return '';
+    if(online || local() || !active()) return '';
+    if(coaching){
+      const cue=currentLesson();
+      if(cue) return `<span class="remark coachCue"><b>Coach</b> ${cue.short}</span>`;
+    }
+    if(!talkOn) return '';
     const recent=history.slice(-state.players.length);
     let best=danger();
     for(const {comment,before,action} of recent){
+      if(!comment || comment.rank<4) continue;
       // Don't show an earlier offer if the market or bank has since changed.
       // The original reaction stays next to that move in the full history.
       const next=history[before.ply+1]?.before;
-      if(next && comment.rank<5 && next.rows!==state.rows) continue;
+      if(next && (goals() || next.rows!==state.rows || next.charters!==state.charters ||
+        (before.turn===0 && next.players[comment.seat]!==state.players[comment.seat]))) continue;
       if(next && action.type==='take' && action.take.some((n,i)=>n &&
         ((next.bank[i]===0 && state.bank[i]>0) || (next.bank[i]>=4 && state.bank[i]<4)))) continue;
       if(!best || comment.rank>best.rank || (comment.rank===best.rank && state.round%2===0)) best=comment;
@@ -523,7 +544,7 @@
     const entries=history.slice(-3).reverse();
     const empty=`<span class="entry"><strong>${local()&&!online?names(view())+' starts':turnLabel()}</strong>${active()?' · Take goods or reserve a card.':''}</span>`;
     const remark=saveWarning?'':tableComment();
-    const list=saveWarning?'Storage full · New moves saved in memory only':entries.length?join(entries,(e,i)=>`<span class="entry">${moveText(e,true)}</span>${i?'':remark}`):empty;
+    const list=saveWarning?'Storage full · New moves saved in memory only':entries.length?join(entries,(e,i)=>`<span class="entry">${moveText(e,true)}</span>${i?'':remark}`):empty+remark;
     $('#log').innerHTML=button('history',`<span class="logHead">${icon('time')}<span>Move history</span>${icon('next')}</span><span class="logs">${list}</span>`,'panel history'+(remark?' chatting':''),false,'Move history');
   }
   const marketHeaders=join(['A','B','C','D'],letter=>`<span class="marketLetter">${letter}</span>`);
@@ -644,9 +665,10 @@
       <p class="note">Paste into chat for coaching. Includes the table and moves.</p>`;
     const talk=local()?'':button('talk',`<span><b>Bot comments</b><small>Show reactions to both sides’ moves</small></span>
       <span class="switch">${talkOn?'On':'Off'}</span>`,'coachSwitch'+(talkOn?' on':''),false,talkOn?'Turn off bot comments':'Turn on bot comments');
-    const warning=danger();
+    const lesson=coaching?lessonText(state):'';
+    const warning=lesson?null:danger();
     const recent=join([...history].reverse(),e=>`<div class="logRow"><small>${e.before.round}</small><div>${moveText(e)}${quote(e.comment,e.before.turn===e.comment?.seat,true)}</div></div>`);
-    modal('Game history',`${now}${talk}
+    modal('Game history',`${lesson}${now}${talk}
       ${warning?smallTitle('On the table now')+quote(warning,false,true):''}
       ${past?smallTitle('Saved on this device')+'<div class="savedList">'+past+'</div>':''}
       ${recent?smallTitle('Current moves')+recent:!past?'<p>Your previous games will appear here.</p>':''}`);
@@ -669,6 +691,11 @@
     showFrame(index<0?reviewing.entries.length:0);
   }
   const analysisButton=()=>button('analysis',icon('chart')+'Game analysis','quiet wide');
+  function quickRead({edge,move,moment,next}){
+    return `<div class="quickRead" aria-label="Game summary"><p>${edge}</p>
+      ${move?`<p><b>Move #${move}</b> ${moment}</p>`:''}
+      <p><b>Next game</b> ${next}</p></div>`;
+  }
   const lineColors=['#f2ca83','#75dace','#acb7ff','#ff9891'];
   function scoreGraph(scores,seat,round,target){
     const last=scores.length-1, high=Math.max(target,...scores[last]);
@@ -688,16 +715,13 @@
     const {game,frames}=reviewing,final=frames.at(-1);
     if(!final.over)return;
     const who=gameNames(game);
-    const {stats,scores,highlights}=window.SilRoReport(reviewing,seat,who,ports,
-      online&&reviewing.current?view():undefined);
+    const {stats,scores,highlights,summary}=window.SilRoReport(reviewing,seat,who,ports,
+      online&&reviewing.current?view():undefined,boardLabels);
     const h=highlights[index],round=h?.round||final.round;
     reviewing.focusSeat=seat;reviewing.focusIndex=index;reviewing.decision=h;
     const names=join(stats,(p,i)=>button('focusseat '+i,
       `<span style="--seat:${lineColors[i]}">${who[i]}</span><b>${p.score}</b>`,'summarySeat'+(seat===i?' chosen':'')));
     const picks=join(highlights,(choice,i)=>button('focusmove '+i,'#'+choice.move,i===index?'chosen':''));
-    const comparison=stats.length===2&&stats[0].cards===stats[1].cards ?
-      `${count(stats[0].cards,'card')} each. Cards worth 3+ points<br><b>${who[0]} ${stats[0].big}</b> · <b>${who[1]} ${stats[1].big}</b>` :
-      `${who[seat]} · ${count(stats[seat].cards,'purchase')} · ${stats[seat].big} worth 3+ points · ${stats[seat].patronPoints} patron points`;
     const notes=h?`
         <div class="postPicks"><h3>${index===0?'Key move':'Another move'}</h3>${picks}</div>
         <div class="lesson">
@@ -706,18 +730,18 @@
             ${h.alt?`<p>${h.what}</p>`:''}
             <strong>${h.alt?'Try · ':''}${h.title}</strong>
           </div></div>
-          <p><b>Gain</b> ${h.gain}</p>
-          <p><b>Cost</b> ${h.cost}</p>
-          <p><b>Reply</b> ${h.watch}</p>
+          <p>${h.gain}</p>
+          ${h.alt?.give?line('Return',price(h.alt.give)):''}
+          <p>${h.watch}</p>
           ${h.extra.length?`<details><summary>Where the discount helps</summary>${join(h.extra,t=>'<p>'+t+'</p>')}</details>`:''}
         </div>
         <div class="btns">${button('inspectmove','View position','quiet')}
           ${!online && game.mode!=='local' && seat===0?button('trymove','Retry #'+h.move,'mainBtn'):''}</div>`:
-        '<p>No clear tactical alternative stood out. Review the turns to see how the scoring changed.</p>';
+        '';
     modal('Game analysis',`
       <div class="scoreTabs">${names}</div>
+      ${quickRead(summary)}
       ${scoreGraph(scores,seat,round,final.target)}
-      <p class="postSummary">${comparison}</p>
       ${notes}
       <div class="postBottom">${button('backanalysis',reviewing.fromResult?'Back to results':'Back to replay','link')}${copyButton('review','link')}</div>`,'postGame');
   }
@@ -799,16 +823,17 @@
   function hint(){
     if(!active()) return;
     const refs=boardLabels(state);
-    const plan=bot.plan(state,refs);
+    const cue=currentLesson();
+    const plan=bot.plan(state,refs,cue?.action);
     const {action}=plan;
     suggestion=action;
     const c=find(state,action.id);
     const labels={buy:'Buy '+refs[c?.art],reserve:'Reserve '+refs[c?.art],take:'Take goods',blind:'Reserve tier '+roman[action.tier]+' blind',pass:'Pass this turn'};
-    modal('Move hint',`${phaseFocus(state)}<div class="tip"><h3>${labels[action.type]}</h3>${c?card(c,false):''}
+    modal('Move hint',`${phaseFocus(state,cue)}<div class="tip"><h3>${labels[action.type]}</h3>${c?card(c,false):''}
       ${action.take?line('Take',price(action.take)):''}
       ${action.give?line('Return',price(action.give)):''}
       ${action.type==='buy'?line('You pay',sum(A.payment(me(),c))?price(A.payment(me(),c)):'Nothing'):''}
-      ${tradeoff(plan)}</div>
+      ${cue?.action?'':explainMove(plan)}</div>
       <div class="btns">${button('preview','Show on board','quiet')}${button('playhint','Play move','mainBtn')}</div>
       ${local()?'':coachSwitch(coaching,'togglecoach')}`);
   }
@@ -831,9 +856,11 @@
     const winner=state.winner;
     const title=winner===-1?(state.winners.length===state.players.length?'A draw':state.winners.map(names).join(' & ')+' tie'):winner===view()&&(!local()||online)?'You won!':names(winner)+' wins';
     const high=Math.max(...state.players.map(p=>p.score));
+    const match=replay(-1);
+    const {summary}=window.SilRoReport(match,online?view():0,gameNames(match.game),ports,online?view():undefined,boardLabels);
     modal(title,`<p>Round ${state.round} · ${state.players.filter(p=>p.score===high).length>1?'Ties favor fewer purchased cards.':'Final scores'}</p>
-      ${quote(history.at(-1)?.comment)}
       ${join(state.players,(p,i)=>line(names(i)+' · '+count(p.bought.length,'card')+' · '+count(p.charters.length,'patron'),award(p.score)))}
+      ${quickRead(summary)}
       ${online && view()!==0 ? '<p>The host can start a rematch.</p>' : button('again','Play again','mainBtn wide')}
       ${analysisButton()}
       <div class="btns">${button('review -1','Review game','quiet')}${copyButton('now')}</div>
@@ -945,6 +972,7 @@
       case 'stopcoach':
         setCoach(false); b.textContent='Coach off'; b.disabled=true;
         $('.hint').classList.remove('coaching');
+        renderLog();
         break;
       case 'usemine': play(comparison.action); break;
       case 'usecoach': play(comparison.alternative.action); break;
