@@ -200,6 +200,8 @@ section{min-width:0;min-height:0}
 #log{container:log / size}
 .remark{display:block;color:var(--gold);font-size:14px;line-height:1.32}
 dialog .remark{margin:6px 0}
+.remarkWhy{display:block;color:#c2d3e0;line-height:1.45;font-size:14px}
+.savedList{max-height:22dvh;overflow-y:auto}
 .remark b{color:#fae8c1}
 .chatting .logs{gap:3px;min-width:0}
 .chatting .remark{font-size:clamp(12px,4.25cqw,15px);flex:none}
@@ -216,6 +218,11 @@ dialog .remark{margin:6px 0}
 }
 @container log (max-width:430px) and (max-height:80px){
   #log .history.chatting:after{content:'›';font-size:17px}
+}
+@container log (max-width:260px) and (max-height:80px){
+  #log .chatting .entry{display:none}
+  #log .chatting .remark{white-space:normal;line-height:1.12}
+  #log .chatting .remark:not(:has(b)):before{content:attr(data-speaker) ' ';font-weight:700}
 }
 dialog{padding:clamp(19px,3vw,28px);width:min(430px,92vw);overflow:auto;max-height:calc(var(--h) - 32px);
   inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -828,6 +835,60 @@ dialog.postGame .lessonHead .card.still .cost.n3{font-size:.98em;gap:.27em}
  .lessonHead strong{font-size:16px}
  .postGame .link{font-size:13px}
 }
+
+/* The live table has a deck column. Replay shows just the four open columns. */
+#market{grid-template-rows:max-content repeat(3,minmax(0,1fr))}
+#market>.marketLetter:first-child{grid-column:2}
+.marketLetter{text-align:center;color:var(--gold);font-size:clamp(12px,1.6dvh,15px);font-weight:700;line-height:1}
+#market>.marketLetter{margin-block:clamp(-5px,-.4dvh,-1px)}
+/* Give the three market rows room to scroll on very short, narrow windows. */
+@media(max-width:570px) and (max-height:549px){
+  .shell[data-players]{min-height:550px}
+}
+
+/* A narrow woven selvage on the table only. Each corner joins the same two
+   alternating rosettes. The center slice stays empty over the navy field. */
+.shell[data-players]::before{
+  content:"";position:fixed;inset:0;pointer-events:none;
+  --trim:clamp(8px,1.35dvh,16px);
+  border:var(--trim) solid transparent;
+  border-block-width:min(var(--trim),calc(var(--gap) - 2px));
+  border-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'>\
+  <defs>\
+    <g id='rose'>\
+      <path stroke='%23d3af73' stroke-width='1.5' d='M-18 0l5-3v-3h5v-3h5l3-3 3 3h5v3h5v3l5 3-5 3v3h-5v3h-5l-3 3-3-3h-5v-3h-5v-3z'/>\
+      <path fill='%23111e36' d='M-11 0l6-3 5-5 5 5 6 3-6 3-5 5-5-5z'/>\
+      <path fill='%23ecc483' d='M-5 0l5-4 5 4-5 4z'/>\
+    </g>\
+    <g id='rail'>\
+      <path stroke='%23bc975f' stroke-width='2' d='M0 2h96M0 30h96'/>\
+      <path stroke='%2384928c' stroke-dasharray='3 3' d='M0 5h96M0 27h96'/>\
+      <path fill='none' stroke='%23ac8158' stroke-width='2' d='M0 16h96M39 8l9 8 9-8M39 24l9-8 9 8'/>\
+      <path fill='%23d3af73' d='M44 16l4-4 4 4-4 4z'/>\
+      <use href='%23rose' x='24' y='16' fill='%23a44643'/>\
+      <use href='%23rose' x='72' y='16' fill='%232e8584'/>\
+    </g>\
+    <g id='side'>\
+      <path stroke='%23c8a263' stroke-width='2' fill='none' d='M32 2H2v30M32 30h-2v2'/>\
+      <path fill='%23934744' stroke='%23ccaa73' stroke-width='1.5' d='M16 4l4 4h4v4l4 4-4 4v4h-4l-4 4-4-4H8v-4l-4-4 4-4V8h4z'/>\
+      <path fill='%23296971' stroke='%23ebc684' stroke-width='2' d='M10 16l6-6 6 6-6 6z'/>\
+      <use href='%23rail' x='32'/>\
+    </g>\
+  </defs>\
+  <path fill='%231d304a' d='M0 0h160v160H0z'/>\
+  <use href='%23side'/><use href='%23side' transform='rotate(90 80 80)'/>\
+  <use href='%23side' transform='rotate(180 80 80)'/><use href='%23side' transform='rotate(270 80 80)'/>\
+  </svg>") 32 round;
+  opacity:.62;
+}
+/* Keep the horizontal trim within the existing space above the header and below the log. */
+@media(max-width:970px),(max-aspect-ratio:999/1000){
+  .shell[data-players]::before{--trim:clamp(2px,calc(3.35dvh - 24px),9px);border-inline-width:8px}
+}
+@media(max-width:570px),(max-height:650px){
+  .shell[data-players]::before{--trim:clamp(2px,calc(3dvh - 21px),4px);border-inline-width:4px;opacity:.45}
+}
+@media(max-height:550px){.shell[data-players]::before{border-block-width:0}}
 
 .arcadeHome,.arcadeExit{display:inline-flex;align-items:center;gap:inherit;color:inherit;text-decoration:none;min-height:38px}
 .arcadeExit{justify-content:center;gap:4px;color:var(--gold)}

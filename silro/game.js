@@ -17,6 +17,18 @@
   const captains = {easy:'Lin', standard:'Karim', expert:'Soraya', local:'Player 2'};
   const ports = Art.names;
   const roman = ['','I','II','III'];
+  // A card's position belongs to a particular deal. Resolve references before
+  // a refill so a comment never points to the card drawn in its place.
+  function boardLabels(s){
+    const labels=[];
+    s.rows.forEach((row,t)=>row.forEach((c,i)=>{
+      if(c) labels[c.art]='ABCD'[i]+'‑'+roman[t+1]+' '+colors[c.bonus];
+    }));
+    s.players.forEach(p=>p.reserved.forEach((c,i)=>{
+      if(!c.blind || p===s.players[s.turn]) labels[c.art]='reserved '+colors[c.bonus]+' #'+(i+1);
+    }));
+    return labels;
+  }
   const zero = () => [0,0,0,0,0,0];
   const sum = list => list.reduce((a,b)=>a+b,0);
   const count = (n,thing) => n+' '+thing+(n === 1 ? '' : 's');
@@ -196,17 +208,19 @@
     state=A.apply(before,action);
     const p=state.players[before.turn];
     const charter=p.charters.length>before.players[before.turn].charters.length ? p.charters.at(-1) : null;
-    const comment=local()?null:bot.react(before,action,state,ports);
+    const comment=local()?null:bot.react(before,action,state,boardLabels(before));
     history.push({before,action,charter,comment});
   }
   function moveText(entry,short=false,actor=names(entry.seat??entry.before.turn)){
     const {before,action:a,charter}=entry;
     const card=before ? find(before,a.id) : entry.card;
+    const label=card && (before?boardLabels(before)[card.art]:'Lv '+card.tier+' '+colors[card.bonus]);
+    const title=card && (short?label:ports[card.art]+' · '+label);
     let t='';
     switch(a.type){
-      case 'buy': t='bought '+ports[card.art]+' '+gem(card.bonus)+(card.points?' +'+card.points:'');break;
+      case 'buy': t='bought '+title+' '+gem(card.bonus)+(card.points?' +'+card.points:'');break;
       case 'take': t='took '+price(a.take,true);break;
-      case 'reserve': t='reserved '+ports[card.art]+' '+gem(card.bonus);break;
+      case 'reserve': t='reserved '+title+' '+gem(card.bonus);break;
       case 'blind': t='reserved tier '+roman[a.tier]+' blind';break;
       default:t='passed';
     }
@@ -337,8 +351,9 @@
   }
   function coachOption(s,action,feedback,includeWatch){
     const c=find(s,action.id);
+    const label=c && boardLabels(s)[c.art];
     const title={
-      buy:'Buy '+ports[c?.art], reserve:'Reserve '+ports[c?.art],
+      buy:'Buy '+label, reserve:'Reserve '+label,
       blind:'Reserve tier '+roman[action.tier]+' blind', take:'Take goods', pass:'Pass'
     }[action.type];
     const gain=action.take || (['reserve','blind'].includes(action.type) && s.bank[5] ? [0,0,0,0,0,1] : null);
@@ -353,9 +368,10 @@
     showCoach(state,action,mode,false);
   }
   function showCoach(s,action,level,review){
-    const feedback=bot.coach(s,action,ports);
+    const labels=boardLabels(s);
+    const feedback=bot.coach(s,action,labels);
     const {alternative}=feedback;
-    const difference=alternative && window.AureliaCompare(s,action,alternative.action,ports,feedback.focusId,alternative.focusId);
+    const difference=alternative && window.AureliaCompare(s,action,alternative.action,labels,feedback.focusId,alternative.focusId);
     if(!review) comparison={action,alternative};
     const liveControls=`<div class="btns">${alternative?button('usecoach','Use alternative','quiet'):''}${button('usemine','Play my move','mainBtn')}</div>
       <div class="btns foot">${button('close','Think again','link')}${button('stopcoach','Turn off coach','link')}</div>`;
@@ -478,17 +494,20 @@
     const control=choosing ? `<div class="takeButtons">${button('cancel',icon('close'),'cancel',false,'Clear selection')}${button('take',validTake()?'Take goods':sum(take)===1 && take.some((v,i)=>v && state.bank[i]>=4)?'2 alike or 3 different':sum(take)===1?'Pick 2 more colors':'Pick 1 more color','mainBtn',!validTake())}</div>` : base;
     bank.innerHTML=`<div class="bankControl">${control}</div><div class="pool">${join(state.bank,coinStack)}</div>`;
   }
-  function quote(comment,sameSpeaker=false){
+  function quote(comment,sameSpeaker=false,explain=false){
     if(!talkOn || !comment) return '';
     const speaker=sameSpeaker?'':`<b>${names(comment.seat)}</b> `;
-    return `<span class="remark">${speaker}“${coaching?comment.tip:comment.line}”</span>`;
+    const text=coaching || explain || comment.rank>=4 ? comment.tip : comment.line;
+    const why=explain && comment.why?`<span class="remarkWhy">${comment.why}</span>`:'';
+    return `<span class="remark" data-speaker="${names(comment.seat)}">${speaker}“${text}”</span>${why}`;
   }
+  const danger=()=>talkOn && !online && !local() && active()?bot.warning(state,boardLabels(state)):null;
   // Bots reply in under a second. Keep one exchange readable until the next
   // decision instead of flashing each line or making the player wait.
   function tableComment(){
     if(!talkOn || online || local() || !active()) return '';
     const recent=history.slice(-state.players.length);
-    let best;
+    let best=danger();
     for(const {comment,before,action} of recent){
       // Don't show an earlier offer if the market or bank has since changed.
       // The original reaction stays next to that move in the full history.
@@ -498,7 +517,7 @@
         ((next.bank[i]===0 && state.bank[i]>0) || (next.bank[i]>=4 && state.bank[i]<4)))) continue;
       if(!best || comment.rank>best.rank || (comment.rank===best.rank && state.round%2===0)) best=comment;
     }
-    return best?quote(best,best.seat===history.at(-1).before.turn):'';
+    return best?quote(best,best.seat===history.at(-1)?.before.turn):'';
   }
   function renderLog(){
     const entries=history.slice(-3).reverse();
@@ -507,6 +526,7 @@
     const list=saveWarning?'Storage full · New moves saved in memory only':entries.length?join(entries,(e,i)=>`<span class="entry">${moveText(e,true)}</span>${i?'':remark}`):empty;
     $('#log').innerHTML=button('history',`<span class="logHead">${icon('time')}<span>Move history</span>${icon('next')}</span><span class="logs">${list}</span>`,'panel history'+(remark?' chatting':''),false,'Move history');
   }
+  const marketHeaders=join(['A','B','C','D'],letter=>`<span class="marketLetter">${letter}</span>`);
   function render(dealt){
     const stage=phaseNames[phase(state)];
     $('header').innerHTML=`
@@ -520,7 +540,7 @@
       ${online ? button('room',icon('person')+'<span>Room</span>','mainBtn') :
         button('new',icon('plus')+'<span>New game</span>','mainBtn',false,'New game')}</nav>`;
     routes();
-    $('#market').innerHTML=join([3,2,1],t=>deck(t)+join(state.rows[t-1],c=>marketCard(c,dealt)));
+    $('#market').innerHTML=marketHeaders+join([3,2,1],t=>deck(t)+join(state.rows[t-1],c=>marketCard(c,dealt)));
     $('.shell').dataset.players=state.players.length;
     const order=seatOrder();
     ['#home','#away','#away2','#away3'].forEach((selector,index)=>{
@@ -551,7 +571,7 @@
       ${own?'':button('reserve '+c.id,canReserve?reserveLabel():'Reserve full','quiet',!canReserve)}
       ${button('buy '+c.id,ready?'Buy card':count(sum(gap)-me().tokens[5],'token')+' short','mainBtn',!ready)}
       </div>`:button('close','Back to table','quiet wide');
-    modal(ports[c.art],`<div class="subtitle">Tier ${roman[c.tier]} · ${owner!==-1?'Reserved · ':''}${count(c.points,'point')}</div>
+    modal(ports[c.art],`<div class="subtitle">${owner===-1?boardLabels(state)[c.art]:'Reserved · Tier '+roman[c.tier]} · ${count(c.points,'point')}</div>
       ${card(c,false)}
       ${line('Permanent discount',gem(c.bonus)+' '+colors[c.bonus])}
       ${line('Card cost',price(c.cost))}
@@ -624,10 +644,12 @@
       <p class="note">Paste into chat for coaching. Includes the table and moves.</p>`;
     const talk=local()?'':button('talk',`<span><b>Bot comments</b><small>Show reactions to both sides’ moves</small></span>
       <span class="switch">${talkOn?'On':'Off'}</span>`,'coachSwitch'+(talkOn?' on':''),false,talkOn?'Turn off bot comments':'Turn on bot comments');
-    modal('Game history',`${now}${talk}${smallTitle('Saved on this device')}
-      ${past || '<p>Your previous games will appear here.</p>'}
-      ${history.length?smallTitle('Current moves'):''}
-      ${join([...history].reverse(),e=>`<div class="logRow"><small>${e.before.round}</small><div>${moveText(e)}${quote(e.comment,e.before.turn===e.comment?.seat)}</div></div>`)}`);
+    const warning=danger();
+    const recent=join([...history].reverse(),e=>`<div class="logRow"><small>${e.before.round}</small><div>${moveText(e)}${quote(e.comment,e.before.turn===e.comment?.seat,true)}</div></div>`);
+    modal('Game history',`${now}${talk}
+      ${warning?smallTitle('On the table now')+quote(warning,false,true):''}
+      ${past?smallTitle('Saved on this device')+'<div class="savedList">'+past+'</div>':''}
+      ${recent?smallTitle('Current moves')+recent:!past?'<p>Your previous games will appear here.</p>':''}`);
   }
   function replay(index){
     const game=index<0?record():savedGames[index];
@@ -741,7 +763,7 @@
       <div class="steps">${button('step '+(n-1),icon('back'),'quiet',!n,'Previous move')}<b>Move ${n} / ${entries.length}</b>${button('step '+(n+1),icon('next'),'quiet',n===entries.length,'Next move')}</div>
       <div class="recMove">${s.rules===1?'Earlier patron rules · ':''}${s.target!==A.TARGET?'Goal '+s.target+' · ':''}${text}</div>
       <div class="recGoals">${options}</div>
-      <div class="recCards">${join([2,1,0],t=>join(s.rows[t],c=>card(c,false)))}</div>
+      <div class="recCards">${marketHeaders}${join([2,1,0],t=>join(s.rows[t],c=>card(c,false)))}</div>
       <div class="recBank">Bank ${price(s.bank)}</div>
       ${people}
       <div class="btns">${button('history','History','link')}${copyButton('review')}${!current || frames.at(-1).over ?button('export','Export','quiet'):''}</div>
@@ -776,11 +798,12 @@
   }
   function hint(){
     if(!active()) return;
-    const plan=bot.plan(state,ports);
+    const refs=boardLabels(state);
+    const plan=bot.plan(state,refs);
     const {action}=plan;
     suggestion=action;
     const c=find(state,action.id);
-    const labels={buy:'Buy '+ports[c?.art],reserve:'Reserve '+ports[c?.art],take:'Take goods',blind:'Reserve tier '+roman[action.tier]+' blind',pass:'Pass this turn'};
+    const labels={buy:'Buy '+refs[c?.art],reserve:'Reserve '+refs[c?.art],take:'Take goods',blind:'Reserve tier '+roman[action.tier]+' blind',pass:'Pass this turn'};
     modal('Move hint',`${phaseFocus(state)}<div class="tip"><h3>${labels[action.type]}</h3>${c?card(c,false):''}
       ${action.take?line('Take',price(action.take)):''}
       ${action.give?line('Return',price(action.give)):''}
@@ -832,7 +855,7 @@
       <div class="goodsKey">${join(colors,(label,i)=>`<span>${gem(i)}${i===5?'Silk · wild':label}</span>`)}</div>
       ${smallTitle('Choose one action per turn')}
       <p><b>Take goods.</b> Take one token of each of three different colors. If fewer colors remain, take one of each. Or tap one stack twice for a pair when it has at least four tokens. Tap a selected pair to clear it. Return any excess above ten tokens.</p>
-      <p><b>Buy a card.</b> The price is at the bottom. The symbol at the top right gives a permanent discount of one in that color. The top left number is its score. Cards with a green check are affordable.</p>
+      <p><b>Buy a card.</b> B‑II means column B, level II. The price is at the bottom. The symbol at the top right gives a permanent discount of one in that color. The top left number is its score. Cards with a green check are affordable.</p>
       <p><b>Reserve.</b> Set aside a face-up card or draw privately from a tier deck. Take one silk token if available. It can pay for any one good. Hold up to three cards. Tap your reserve to buy one later.</p>
       ${smallTitle('Patrons')}
       <p>Every crowned patron is worth <b>3 points</b>. Own 4 cards in each of two shown colors or 3 cards in each of three. Tokens and reservations don’t count.</p>
