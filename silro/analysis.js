@@ -34,9 +34,11 @@
       'P porcelain, G glass, T tea, S spices, M gem, W silk (wild). 2P1T means two porcelain tokens and one tea token. +G means a permanent glass discount.',
       'Choose one action. Take 3 different goods (one of each available if fewer) or 2 of one good with at least 4 in bank. Or reserve a market card or a blind draw (max 3 reserved, gain 1W if available). Or buy a market card or your own reserved card. Only reservations give silk. Return excess over 10 tokens.',
       'Pay after permanent discounts with matching tokens then silk. ' +
-      (start.rules === 1 ? 'End each turn with the highest eligible patron for free, ties leftmost.' :
+      (start.rules >= 6 ? 'Each patron is worth 3 points. Count purchased cards only (4+4 or 3+3+3 for the goods shown). At turn end, if eligible, choose one patron for free. Claimed patrons are not replaced.' :
+        (start.rules === 1 ? 'End each turn with the highest eligible patron for free, ties leftmost.' :
         'Each patron is worth 3 points. Count purchased cards only (4+4 or 3+3+3 for the goods shown). At turn end claim the leftmost eligible patron for free, at most one per turn.') +
-      ' Replace it in place if possible. Finish the round at ' + target + ' points. The highest score wins. Ties go to the fewest purchases. Players still tied share victory.',
+        ' Replace it in place if possible.') +
+      ' Finish the round at ' + target + ' points. The highest score wins. Ties go to the fewest purchases. Players still tied share victory.',
       '', 'Opening table (slots by tier, left to right). Everyone starts empty.', ...table(start),
       '', 'Moves with acting player totals and bank AFTER each move. Only changed slots are printed.'
     ];
@@ -66,7 +68,7 @@
       if (p.charters.length > prev.charters.length) {
         const award = p.charters.at(-1), i = before.charters.findIndex(c => c.id === award.id);
         const refill = before.charters.length === after.charters.length ? patron(after.charters[i]) : 'empty';
-        parts.push('won ' + award.name + ' +' + award.points + 'pt, replaced by ' + refill);
+        parts.push('won ' + award.name + ' +' + award.points + 'pt' + (start.rules >= 6 ? '' : ', replaced by ' + refill));
       }
       parts.push(p.score + 'pt tokens ' + amounts(p.tokens) + ' discounts ' + amounts(p.bonus) + ' bank ' + amounts(after.bank));
       lines.push('#' + (index + 1) + ' round ' + before.round + ' ' + names[seat] + ' ' + parts.join(' | '));

@@ -3,7 +3,7 @@
   'use strict';
 
   const TARGET = 15;
-  const RULES = 5;
+  const RULES = 6;
   const LIMIT = 10;
   const GOLD = 5;
   const zero = () => [0, 0, 0, 0, 0, 0];
@@ -71,6 +71,37 @@
     ]
   ];
 
+  // The photographed set. Columns after points are the discount colors
+  // white, blue, green, red and black. Each price uses those five positions
+  // in the same order (Porcelain, Glass, Tea, Spices, Gem). Explicit prices
+  // preserve the uneven color pairings within a family.
+  const tablePrices = [
+    [
+      [0, '00021', '10002', '21000', '02100', '00210'],
+      [0, '01111', '10111', '11011', '11101', '11110'],
+      [0, '01211', '10121', '11012', '21101', '12110'],
+      [0, '02002', '00202', '02020', '20020', '20200'],
+      [0, '03000', '00003', '00030', '30000', '00300'],
+      [0, '31001', '01310', '13100', '10013', '00131'],
+      [1, '00400', '00040', '00004', '40000', '04000'],
+      [0, '02201', '10220', '01022', '20102', '22010']
+    ],
+    [
+      [1, '23030', '02303', '30230', '03023', '30302'],
+      [2, '00050', '05000', '00500', '00005', '50000'],
+      [2, '00142', '20014', '42001', '14200', '01420'],
+      [2, '00053', '53000', '05300', '30005', '00530'],
+      [3, '60000', '06000', '00600', '00060', '00006'],
+      [1, '00322', '02230', '23002', '20023', '32200']
+    ],
+    [
+      [3, '03353', '30335', '53033', '35303', '33530'],
+      [4, '00007', '70000', '07000', '00700', '00070'],
+      [4, '30036', '63003', '36300', '03630', '00363'],
+      [5, '30007', '73000', '07300', '00730', '00073']
+    ]
+  ];
+
   // Deal one of each family. Keep the original family indexes and shuffle
   // order so earlier games can be reviewed with their original portraits.
   const routes = [
@@ -87,8 +118,8 @@
   // Every price + bonus combination owns one illustration. Keep the indexes
   // stable because older games can be reviewed after an app update.
   const artwork = [
-    [12,13,14,15,16, 17,18,19,20,21, 22,23,24,25,26, 27,28,29,30,31, 32,33,34,35,36, 37,38,39,40,41, 42,9,11,8,10],
-    [43,44,45,46,47, 48,49,50,51,52, 53,54,55,56,57, 58,59,60,61,62, 63,4,5,6,7],
+    [12,13,14,15,16, 17,18,19,20,21, 22,23,24,25,26, 27,28,29,30,31, 32,33,34,35,36, 37,38,39,40,41, 42,9,11,8,10, 80,81,82,83,84],
+    [43,44,45,46,47, 48,49,50,51,52, 53,54,55,56,57, 58,59,60,61,62, 63,4,5,6,7, 85,86,87,88,89],
     [64,65,66,67,68, 69,70,71,72,73, 74,75,76,77,78, 79,0,1,2,3]
   ];
 
@@ -107,36 +138,41 @@
 
     const decks = designs.map((patterns, level) => {
       const cards = [];
-      const prices = rules >= 5 ? practicePrices[level] :
+      const prices = rules >= 6 ? tablePrices[level] : rules >= 5 ? practicePrices[level] :
         level === 2 && rules >= 4 ? tierThree : patterns;
       prices.forEach(([points, ...price], pattern) => {
         for (let bonus = 0; bonus < 5; bonus++) {
           cards.push({
             id: 'p' + level + pattern + bonus, tier: level + 1,
-            bonus, points, cost: rotate(price, bonus), art: artwork[level][5*pattern + bonus]
+            bonus, points, cost: rules >= 6 ? Array.from(price[bonus], Number) : rotate(price, bonus),
+            art: artwork[level][5*pattern + bonus]
           });
         }
       });
       shuffle(cards);
       // Consume the three draws used by the original four-picture shuffle.
       // The next tier and patron deal must stay identical for saved replays.
-      shuffle([0, 1, 2, 3]);
+      if (rules < 6) shuffle([0, 1, 2, 3]);
       return cards;
     });
     const rows = decks.map(deck => Array.from({length: 4}, () => deck.pop()));
     const charters = [];
     const charterDeck = [];
-    for (const [family, [cost, names]] of routes.entries()) {
+    // The ten photographed patrons are the five adjacent pairs and five
+    // adjacent triples. Deal from one shuffled pool and set the rest aside.
+    const families = rules >= 6 ? routes.slice(0, 2) : routes;
+    for (const [family, [cost, names]] of families.entries()) {
       const price = rules === 1 ? legacyCosts[family] : cost;
-      const group = shuffle(names.map((name, index) => ({
+      const group = names.map((name, index) => ({
         id: 'r' + (family + 2) + index, name, points: rules === 1 ? family + 2 : 3,
         cost: rotate(price, index), art: family * 5 + index
-      })));
-      charters.push(group.pop());
+      }));
+      if (rules < 6) charters.push(shuffle(group).pop());
       charterDeck.push(...group);
     }
     shuffle(charterDeck);
     while (charters.length < count + 1) charters.push(charterDeck.pop());
+    if (rules >= 6) charterDeck.length = 0;
 
     const supply = [4, 5, 7][count - 2];
     const player = () => ({
@@ -273,19 +309,30 @@
     }
   }
 
-  function resolveCharter(state, player) {
+  function eligiblePatrons(state, action) {
+    if (state.rules < 6 || state.over) return [];
+    const player = state.players[state.turn];
+    const purchase = action.type === 'buy' &&
+      (player.reserved.find(c => c.id === action.id) || state.rows.flat().find(c => c?.id === action.id));
+    return state.charters.filter(c => c.cost.every((n,i) =>
+      n <= player.bonus[i] + Number(purchase?.bonus === i)));
+  }
+
+  function resolveCharter(state, player, choice) {
     let best = -1;
     for (let i = 0; i < state.charters.length; i++) {
       const charter = state.charters[i];
+      if (choice !== undefined && charter.id !== choice) continue;
       if (best !== -1 && charter.points <= state.charters[best].points) continue;
       if (charter.cost.every((n, color) => n <= player.bonus[color])) best = i;
     }
+    if (choice !== undefined && (state.rules < 6 || best === -1)) throw new Error('Invalid patron');
     if (best === -1) return;
     const award = state.charters[best];
     player.score += award.points;
     player.charters = player.charters.concat(award);
     state.charters = state.charters.slice();
-    if (state.charterDeck.length) {
+    if (state.rules < 6 && state.charterDeck.length) {
       state.charterDeck = state.charterDeck.slice();
       state.charters[best] = state.charterDeck.pop();
     } else {
@@ -369,7 +416,7 @@
     }
 
     settle(next, player, gain(state, action), paid, action.give);
-    resolveCharter(next, player);
+    resolveCharter(next, player, action.patron);
     next.ply++;
     next.turn = (seat + 1) % next.players.length;
     if (next.turn === next.first) {
@@ -379,7 +426,7 @@
     return next;
   }
 
-  const api = {TARGET, RULES, create, payment, moves, discards, apply};
+  const api = {TARGET, RULES, create, payment, moves, discards, apply, eligiblePatrons};
   root.Aurelia = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

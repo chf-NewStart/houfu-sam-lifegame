@@ -52,6 +52,10 @@ main{flex:1;grid-template-columns:minmax(0,2.32fr) minmax(316px,1fr);gap:var(--s
 section{min-width:0;min-height:0}
 .panel,.route{border:1px solid #aabed21f;border-radius:var(--rad);background:#162a3b}
 #routes{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
+.noPatrons{grid-column:1/-1;align-self:center;text-align:center;color:var(--muted)}
+.claimPatron .requirements{margin-left:auto}
+.claimPatron .choices button{justify-content:space-between}
+.claimPatron .choices .seal{width:35px}
 .route{position:relative;overflow:hidden;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:1fr 1fr;
   align-items:center;padding:6px clamp(9px,1.1vw,18px);column-gap:clamp(7px,.92vw,15px);
   --gold:#ffda92;border-color:#d9a66588;background:var(--patron-bg)}

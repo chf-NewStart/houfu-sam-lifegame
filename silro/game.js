@@ -36,6 +36,7 @@
   const seats = (level,n=2) => Array.from({length:n},(_,i)=>i===0 && level!=='local'?'You':
     i===1 && n===2?captains[level]:'Player '+(i+1));
   const randomSeat = players => Math.floor(Math.random()*players);
+  const practiceSeats = 4;
   const names = seat => online ? online.names[seat] : seats(mode,state.players.length)[seat];
   const gameNames = game => game.names || seats(game.mode,game.count);
   const seatOrder = () => state.players.map((_,i)=>(view()+i)%state.players.length);
@@ -222,7 +223,7 @@
         archive();
         if(state.over){
           history=[];
-          state=A.create(undefined,randomSeat(2));
+          state=A.create(undefined,randomSeat(practiceSeats),A.RULES,practiceSeats);
           save();
           return true;
         }
@@ -284,7 +285,7 @@
     if(!active()) return names(state.turn)+' is thinking…';
     return (local()?names(view())+'’s':'Your')+(goals()?' last turn':' turn');
   }
-  function start(level='standard',players=2,first=randomSeat(players)){
+  function start(level='standard',players=practiceSeats,first=randomSeat(players)){
     clearTimeout(timer);
     archive();
     close(); history=[]; priorities=[]; mode=level; take=zero(); cover=false;
@@ -314,7 +315,18 @@
       },Math.max(450,dealTime+70));
     }
   }
+  let patronTurn;
   function play(action){
+    if(active() && state.rules>=6 && !action.patron){
+      const options=A.eligiblePatrons(state,action);
+      if(options.length>1){
+        patronTurn={state,action,options};
+        modal('Choose one patron',`<p>Each gives you 3 points. The others stay on the table.</p>
+          <div class="choices">${join(options,c=>button('claim '+c.id,
+            '<span class="seal">'+Art.face(c.art)+'</span><b>'+c.name+'</b>'+discountCards(c.cost)+icon('next')))}</div>`,'claimPatron');
+        return;
+      }
+    }
     if(online){
       if(active()){
         close();
@@ -472,7 +484,8 @@
   function routes(){
     $('#routes').innerHTML=join(state.charters,(c,i)=>button('route '+i,
       `<span class="seal">${Art.face(c.art)}</span><span class="routeName"><small>${icon('crown')}<span>Patron</span></small>${c.name}</span>${discountCards(c.cost)}${award(c.points)}`,
-      'route',false,'Patron '+c.name+', '+count(c.points,'point')+' for discounts of '+list(c.cost)));
+      'route',false,'Patron '+c.name+', '+count(c.points,'point')+' for discounts of '+list(c.cost))) ||
+      '<small class="noPatrons">All patrons claimed</small>';
   }
   function player(seat){
     const p=state.players[seat], now=seat===state.turn && !state.over;
@@ -703,6 +716,10 @@
     modal('Silk · Wild',`<div class="bigGold">${gem(5)}</div><p>Reserve a card to collect one silk token while supplies last. Each silk token pays for any one missing good. You can’t take silk directly.</p>
       ${line('In the bank',state.bank[5])}${line('In your hand',me().tokens[5])}${button('close','Got it','mainBtn wide')}`);
   }
+  function patronRule(){
+    return state.rules>=6 ? 'Claim one eligible patron for free at the end of your turn. If several qualify, choose one. Claimed patrons are not replaced.' :
+      'At the end of your turn, claim one eligible patron for free, starting from the left. A fresh patron takes their place while supplies last.';
+  }
   function route(i){
     const c=state.charters[i];
     modal(c.name,`<div class="seal patronFace">${Art.face(c.art)}</div><div class="subtitle">Patron · ${count(c.points,'point')}</div>
@@ -712,7 +729,7 @@
         const gap=c.cost.map((n,i)=>Math.max(0,n-state.players[s].bonus[i]));
         return line(names(s)+(s===0&&!local()?' need':' needs'),sum(gap)?discountCards(gap):'Ready');
       })}
-      <p>At the end of your turn, the first eligible patron from the left joins you for 3 points. A new patron takes their place.</p>
+      <p>${patronRule()}</p>
       ${button('close','Back to table','mainBtn wide')}`);
   }
   function stats(seat){
@@ -988,7 +1005,7 @@
       <p><b>Reserve.</b> Set aside a face-up card or draw privately from a tier deck. Take one silk token if available. It can pay for any one good. Hold up to three cards. Tap your reserve to buy one later.</p>
       ${smallTitle('Patrons')}
       <p>Every crowned patron is worth <b>3 points</b>. Own 4 cards in each of two shown colors or 3 cards in each of three. Tokens and reservations don’t count.</p>
-      <p>At the end of your turn, claim one eligible patron for free, starting from the left. Keep your cards. A fresh patron takes their place while supplies last.</p>
+      <p>${patronRule()} Keep your cards.</p>
       ${online ? smallTitle('With friends')+'<p>The first player is chosen at random. Only you can see your blind draws during play. Tap History to see the moves. Finished matches can be reviewed or copied for analysis.</p>' : `${smallTitle('Practice')}
       <p>Choose 2, 3 or 4 players under New game. Play against bots or pass the device between friends. Turn on Coach under Hint for short table tips. Tap a tip for details. Coach only pauses play for a missed win or an avoidable loss this round.</p>
       <p>Tap a player for their collection. In solo games, Undo rewinds your move and all bot replies. Open Game analysis after a match to see key moves. Tap History to review turns, retry a move or copy your game into chat. Games save on this device.</p>`}
@@ -1031,6 +1048,13 @@
       case 'deck': blind(i); break;
       case 'blind': submit({type:'blind',tier:i});break;
       case 'pass': submit({type:'pass'});break;
+      case 'claim':
+        if(active() && patronTurn?.state===state && patronTurn.options.some(c=>c.id===id)){
+          const {action}=patronTurn;
+          patronTurn=null;
+          play({...action,patron:id});
+        }
+        break;
       case 'route': route(i); break;
       case 'stats': stats(i);break;
       case 'history': moves();break;
@@ -1081,7 +1105,11 @@
       case 'usecoach': if(caution?.state===state) submit(caution.fix); break;
       case 'preview': take=suggestion.take?.slice() || zero(); close();render();break;
       case 'playhint': confirmMove(suggestion); suggestion=null;break;
-      case 'new': settings={level:mode,coach:coaching,players:state.players.length}; newGame(); break;
+      case 'new':
+        // Offer a four-seat table on the first new practice deal after upgrading.
+        // Keep existing games, pass-and-play and subsequent seat choices intact.
+        settings={level:mode,coach:coaching,players:!local() && state.rules<6 ? practiceSeats : state.players.length};
+        newGame(); break;
       case 'players': settings.players=i; settings.first=undefined;newGame();break;
       case 'setcoach': settings.coach=!settings.coach; newGame(); break;
       case 'level': settings.level=id;newGame();break;

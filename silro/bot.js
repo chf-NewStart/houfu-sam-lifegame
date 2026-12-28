@@ -1061,7 +1061,9 @@
 
   function purchaseRoute(s,t,takes){
     const me=s.players[s.turn];
-    const steps=t.paid?[]:directRoute(s,t.c,takes);
+    // Six of one good can take four collections even at a full table.
+    const limit=s.rules>=6 && t.c.cost.filter(Boolean).length===1?4:3;
+    const steps=t.paid?[]:directRoute(s,t.c,takes,limit);
     if(!steps) return null;
     const due=t.c.cost.map((v,i)=>Math.max(0,v-me.bonus[i]-me.tokens[i]));
     const exposed=due.filter((v,i)=>v && v>=s.bank[i]).length;
@@ -1271,6 +1273,37 @@
     }
     const setup=t=>t.paid?'You can buy it now.':count(t.steps.length,'take')+' and a buy.';
     const easy=routes.filter(t=>t.turns<=3 || t===goal);
+    // Some deals have no direct scoring buy. Test whether one discount or
+    // one reservation would put a specific card within the actual supply.
+    if(s.rules>=6 && kind!=='patron' && (!targets.length || kind==='discount')){
+      const blocked=available.filter(c=>c.points && !buyer(ctx,c))
+        .map(c=>({c,short:supplyGap(s,c)})).filter(x=>x.short?.gap===1)
+        .sort((a,b)=>b.c.points-a.c.points);
+      for(const {c,short} of blocked){
+        const {label,i,math}=short;
+        const target=spot(c);
+        const lesson={target,points:c.points,math,label};
+        const result='One '+label+' discount covers the gap on '+target+'.';
+        if(kind==='discount'){
+          const pick=easy.filter(t=>t.c.bonus===i && (!goal || goal===t))
+            .sort((a,b)=>a.turns-b.turns || b.gain-a.gain)[0];
+          const other=easy.find(t=>t.c.bonus!==i && !t.gain);
+          if(pick && other){
+            const source=spot(pick.c);
+            const why=source+' saves 1 '+label+'. '+spot(other.c)+' saves none of that color.';
+            return {...tip(pick,source+' helps '+target,result,math+' '+why),
+              bridge:{...lesson,right:source,other:spot(other.c),why}};
+          }
+        }
+        if(!targets.length && !goal && !me.reserved.includes(c) && s.bank[5] &&
+           me.reserved.length<3 && sum(me.tokens)<10){
+          const why='Taking goods just moves them from the bank to your hand. Silk covers the missing '+label+'.';
+          return {kind:'priority',focus:{id:c.id,spot:target},action:{type:'reserve',id:c.id},
+            short:'Reserve '+target+' for Silk.',benefit:math,why:math+' '+why,
+            bridge:{...lesson,right:'Reserve for Silk',other:'Take goods',why}};
+        }
+      }
+    }
     if(kind==='discount'){
       // Value a discount by the scoring cards it still reduces after bonuses.
       const choices=easy.map(t=>{
@@ -1463,7 +1496,7 @@
         'At '+high+' points the leader is close. '+pair.map(t=>path(t)+' is '+timing(t)+'.').join(' ')+
         ' If one disappears, check the other before spending.');
     }
-    if (late && changed && pair.length===2) return backup();
+    if (late && changed && pair.length===2 && (s.rules<6 || s.players.length!==4 || best)) return backup();
     const pressure=scarcity(s,labels);
     if (pressure && (!best || best.gain<3)) return pressure;
     const loaded=rivals.find(r=>sum(r.player.tokens)>=8);
@@ -1488,6 +1521,34 @@
         'You have '+me.score+'. Two points every three turns is a practice goal. '+
         (scoring.length?path(scoring[0])+' is '+timing(scoring[0])+'.':'Skip discounts that do not speed up a scoring buy.'));
     }
+    // Three rivals act before our next buy. Test both alternatives against
+    // the same post-return hand, without drawing cards or guessing replies.
+    if (s.rules>=6 && s.players.length===4 && !best) {
+      const near=inReach.filter(t=>t.c.points && !t.prize && !ctx.ready.has(t.c))
+        .sort((a,b)=>b.gain-a.gain);
+      for (const main of near) {
+        if (main.held || near.length<2) continue;
+        for (const take of takes) for (const give of game.discards(s,take)) {
+          if (give[5]) continue;
+          const tokens=me.tokens.map((v,i)=>v+take.take[i]-give[i]);
+          const payable=t=>game.payment({...me,tokens},t.c);
+          if (!payable(main)) continue;
+          const spare=near.find(t=>t!==main && payable(t));
+          if (!spare) continue;
+          const other=scoring.filter(t=>t.c.points && !payable(t)).map(t=>({
+            t, gap:route(t.c,me.bonus,tokens,s.bank).gap
+          })).sort((a,b)=>a.gap-b.gap)[0];
+          if (!other) continue;
+          const action=sum(give)?{...take,give}:take;
+          const clue='Suppose you take '+goods(take.take)+' for '+spot(main)+' (+'+main.gain+').'+
+            (action.give?' Return '+goods(give)+'.':'');
+          const why='The same take covers '+spot(spare)+' for '+pts(spare.gain)+'. '+
+            spot(other.t)+' is still '+count(other.gap,'token')+' short.';
+          return {...say('backup',spot(main)+' or '+spot(spare),clue+' '+why,action),
+            fallback:{target:spot(main),right:spot(spare),other:spot(other.t),clue,why}};
+        }
+      }
+    }
     if (late && pair.length===2 && (!best || s.round%2)) return backup();
     if (best) {
       const free=linedUp.find(t=>t.paid && !t.gain);
@@ -1506,6 +1567,10 @@
     routes.sort(byTempo);
     const lead=routes[0];
     if(!lead){
+      if(s.rules>=6){
+        const alternative=priority(s,'points',labels);
+        if(alternative?.bridge) return alternative;
+      }
       const aim=scoring[0];
       const need=aim?.c.cost.findIndex((v,i)=>v>me.bonus[i]+me.tokens[i]+s.bank[i]+me.tokens[5]);
       if(need>=0) return say('supply',name(aim.c)+' needs more '+colors[need],
@@ -1552,6 +1617,9 @@
     }
     if(lead.oneTake && routes.length===1) return say('setup',spot(lead)+' · one take from '+pts(lead.gain),
       start+'Buy '+path(lead)+' next turn if it stays open.',first);
+    if(s.rules>=6) return suggest(score(lead)+' in '+time(lead)+'.',
+      spot(lead)+' earns '+score(lead)+' with '+count(lead.steps.length,'take')+' and a buy.'+
+      (other.length?' '+spot(other[0])+' also earns '+score(other[0])+' in '+time(other[0])+'.':''));
     return null;
   }
 
@@ -1596,7 +1664,16 @@
       return ask('How many turns would it take?',count(n,'turn'),count(n-1,'turn'),
         [math,cue.comparison].filter(Boolean).join(' '));
     }
+    if(cue?.fallback){
+      const {target,right,other,clue,why}=cue.fallback;
+      return ask('If '+target+' goes, what can you buy next turn?',right,other,why,clue);
+    }
     const focus=cue?.focus;
+    if(cue?.bridge){
+      const {target,points,math,label,right,other,why}=cue.bridge;
+      return ask('Which closes the gap on '+target+'?',right,other,why,
+        target+' scores '+count(points,'point')+'. '+math);
+    }
     const patron=s.charters.find(p=>p.id===focus?.patron);
     const card=available.find(c=>c.id===(focus?.id || cue?.goal || cue?.action?.id));
     if(patron && card){
