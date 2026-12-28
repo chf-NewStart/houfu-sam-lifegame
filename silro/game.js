@@ -91,7 +91,7 @@
   function phaseGuide(){
     const stage=phase(state);
     const steps=[
-      ['First purchases','Pick a scoring card. Check if a discount saves you a turn or helps you earn a patron.'],
+      ['First purchases','Count the turns to collect goods and buy a card. If two cards take the same time, aim for more points.'],
       ['Everyone owns 3+ cards','Count the turns to two big buys. Reserve a target if a rival can get there first.'],
       ['Someone has 10+ points',`Find two ways to reach ${state.target} so a single block can’t stop you.`],
       [`Someone reaches ${state.target}`,'Count patron points and check who can still reply. Fewer purchases break a tie.']
@@ -248,7 +248,7 @@
     div.innerHTML=history.length ? moveText(history.at(-1)) : '';
     div.querySelectorAll('.gem').forEach(g=>g.replaceWith(' '+colors[Number(g.classList[1][1])]+' '));
     const remark=$('#log .remark');
-    $('#announce').textContent=div.textContent+' · '+turnLabel()+(remark?' · '+remark.textContent:'');
+    $('#announce').textContent=div.textContent+' · '+turnLabel()+(remark?' · '+(remark.getAttribute('aria-label') || remark.textContent):'');
   }
   function close(){sheet.close();sheet.innerHTML='';}
   function modal(title,body,cls='',dismiss=true){
@@ -521,10 +521,6 @@
   // decision instead of flashing each line or making the player wait.
   function tableComment(){
     if(online || local() || !active()) return '';
-    if(coaching){
-      const cue=currentLesson();
-      if(cue) return `<span class="remark coachCue"><b>Coach</b> ${cue.short}</span>`;
-    }
     if(!talkOn) return '';
     const recent=history.slice(-state.players.length);
     let best=danger();
@@ -541,8 +537,26 @@
     }
     return best?quote(best,best.seat===history.at(-1)?.before.turn):'';
   }
+  function coachingBar(cue,last){
+    // Keep the last move and the suggested move independently tappable.
+    const instruction=cue.target
+      ? `<span class="takeWords">${cue.short}</span><span class="takeIcons">Take ${price(cue.action.take,true)} for ${cue.target}</span>`
+      : cue.short;
+    const advice=`<span class="cueText"><strong>${instruction}</strong>${cue.benefit?`<span>${cue.benefit}</span>`:''}</span>`;
+    const label='Coach. '+cue.short+(cue.benefit?' '+cue.benefit:'');
+    const recent=last?`<span class="entry">${moveText(last,true)}</span>`:'';
+    return `<div class="panel coachingBar${last?' hasMove':''}">
+      ${button('history',icon('time')+'<span>History</span>'+recent,'coachHistory',false,'Move history')}
+      ${button('lesson',icon('hint')+advice,'remark coachCue',false,label)}
+    </div>`;
+  }
   function renderLog(){
     const entries=history.slice(-3).reverse();
+    const cue=!saveWarning && coaching && active() && currentLesson();
+    if(cue){
+      $('#log').innerHTML=coachingBar(cue,entries[0]);
+      return;
+    }
     const empty=`<span class="entry"><strong>${local()&&!online?names(view())+' starts':turnLabel()}</strong>${active()?' · Take goods or reserve a card.':''}</span>`;
     const remark=saveWarning?'':tableComment();
     const list=saveWarning?'Storage full · New moves saved in memory only':entries.length?join(entries,(e,i)=>`<span class="entry">${moveText(e,true)}</span>${i?'':remark}`):empty+remark;
@@ -965,7 +979,7 @@
       case 'branch': branch();break;
       case 'export': exportGame();break;
       case 'undo': undo();break;
-      case 'hint': hint();break;
+      case 'lesson': case 'hint': hint();break;
       case 'togglecoach':
         setCoach(!coaching); suggestion=null; close(); render();
         $('#announce').textContent=coaching?'Coach on. Tap a table tip for details.':'Coach off.';

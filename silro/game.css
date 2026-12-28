@@ -745,8 +745,39 @@ dialog:has(.patronFace) p{color:#f0dfd6}
 .phaseButton:hover b{color:var(--cream)}
 .phaseFocus{color:var(--paper);font-size:14px;line-height:1.4;margin:0 0 12px}
 .phaseFocus b{color:var(--gold)}
-.coachCue,.coachCue b{color:#8ae2c0}
-.coachCue b{margin-right:.3em}
+.coachingBar{height:100%;display:flex;flex-direction:column;overflow:hidden}
+.coachHistory,.coachCue{display:flex;align-items:center;gap:7px;padding:5px 11px;min-width:0}
+.coachHistory{color:var(--gold);border-bottom:1px solid var(--line);font-size:13px}
+.coachHistory .entry{margin-left:auto;font-size:12px;line-height:1.25}
+.coachHistory .ico,.coachCue .ico{font-size:17px}
+.coachCue{flex:1;color:#8ae2c0;font-size:clamp(12px,4cqw,15px);line-height:1.25}
+.cueText{display:grid;gap:2px;min-width:0}
+.cueText strong{font-weight:650}
+.cueText>span{color:var(--paper);font-weight:500}
+.takeIcons{display:none}
+.takeIcons .cost{vertical-align:middle;gap:3px;font-size:1.22em}
+@container log (max-height:80px){
+  .coachingBar{flex-direction:row}
+  .coachHistory{border:0;border-right:1px solid var(--line);padding:0 9px;justify-content:center;min-width:39px}
+  .coachHistory>span:first-of-type{display:none}
+  .coachCue{font-size:clamp(11px,3.45cqw,14px);padding:0 8px;line-height:1.16}
+  .coachHistory .entry{max-width:115px;white-space:normal;line-height:1.17;font-size:11px;text-align:center}
+  .hasMove .coachHistory{width:30%;max-width:164px;padding:0 4px}
+  .hasMove .entry{margin:0}
+}
+@container log (max-height:80px) and (max-width:470px){
+  .hasMove .coachHistory .ico,.hasMove .coachCue .ico,.hasMove .takeWords{display:none}
+  .hasMove .takeIcons{display:block}
+  .hasMove .coachHistory .entry{max-width:100%;text-wrap:balance}
+  .hasMove .entry .cost{display:flex;justify-content:center}
+  .hasMove .coachCue{font-size:clamp(10.5px,3.15cqw,14px)}
+}
+@container log (max-width:290px) and (max-height:80px){
+  .coachHistory>span,.hasMove .coachHistory>span,.takeWords,.coachCue .ico{display:none}
+  .takeIcons,.hasMove .coachHistory .ico{display:block}
+  .hasMove .coachHistory,.coachHistory{width:36px;min-width:36px;padding:0 4px}
+  .coachCue{padding-inline:5px}
+}
 .coachLesson{padding:9px 12px;margin:10px 0 14px;border-left:3px solid #80d8b8;background:#70c9ac0d;
   font-size:14px;line-height:1.4;color:#cedde7;overflow-wrap:anywhere}
 .coachLesson small,.coachLesson strong{display:block}

@@ -1235,27 +1235,31 @@
     const slower=other.find(t=>t.gain<=lead.gain && t.turns>lead.turns);
     const quicker=other.find(t=>t.turns<lead.turns && lead.gain*t.turns>t.gain*lead.turns);
     const time=t=>count(t.turns,'turn');
-    const score=t=>spot(t)+' scores '+pts(t.gain)+(t.prize?' with '+t.prize.name:'');
-    const compare=t=>score(lead)+' in '+time(lead)+'. '+score(t)+' in '+time(t)+'. Both include the buy.';
-    const plus=t=>'+'+count(lead.gain-t.gain,'pt');
+    const score=t=>pts(t.gain)+(t.prize?' with '+t.prize.name:'');
+    const compare=t=>spot(lead)+' gives you '+score(lead)+' in '+time(lead)+'. '+
+      spot(t)+' gives you '+score(t)+' in '+time(t)+'. Both include the buy.';
+    function suggest(benefit,why){
+      const target=spot(lead);
+      const items=goods(first.take).replace(/, ([^,]+)$/,' and $1');
+      return {...say('tempo','Take '+items+' for '+target+'.',why,first),benefit,target};
+    }
     if(sameTime.length){
       const alt=sameTime.find(upgrade) || sameTime[0];
       const more=upgrade(alt);
-      const line=spot(lead)+' vs '+spot(alt)+' · '+plus(alt)+', no extra turn';
       const i=more?.findIndex(Boolean);
-      const same=lead.c.bonus===alt.c.bonus;
-      const why=count(lead.steps.length,'take')+' + 1 buy either way if supply holds. '+
-        (more?'Fit in '+more[i]+' more '+colors[i]+'. ':'')+
-        (same?'Same discount. ':'')+score(lead)+' and '+score(alt)+'.';
-      return say('tempo',line,why,first);
+      const why='In '+time(lead)+' you can score '+score(lead)+' on '+spot(lead)+' or '+score(alt)+' on '+spot(alt)+'.'+
+        (more?' The difference is '+more[i]+' extra '+colors[i]+'.':'')+
+        (lead.c.bonus===alt.c.bonus?' Both give the same discount.':'');
+      return suggest('Earn '+count(lead.gain-alt.gain,'more point')+' than '+spot(alt)+' in '+time(lead)+'.',why);
     }
     if(slower){
       const saved=slower.turns-lead.turns;
-      return say('tempo',spot(lead)+' saves '+count(saved,'turn')+' vs '+spot(slower),compare(slower),first);
+      const result=lead.gain===slower.gain?'the same points':count(lead.gain-slower.gain,'more point');
+      return suggest('Get '+result+' in '+count(saved,'fewer turn')+'.',compare(slower));
     }
     if(quicker){
-      return say('tempo',spot(lead)+' vs '+spot(quicker)+' · '+plus(quicker)+' for '+
-        count(lead.turns-quicker.turns,'extra turn'),compare(quicker),first);
+      return suggest('Spend '+count(lead.turns-quicker.turns,'extra turn')+' to earn '+
+        count(lead.gain-quicker.gain,'more point')+'.',compare(quicker));
     }
     if(lead.oneTake && routes.length===1) return say('setup',spot(lead)+' · one take from '+pts(lead.gain),
       start+'Buy '+path(lead)+' next turn if it stays open.',first);
