@@ -168,7 +168,7 @@
     next();
   }
   const soundLabel=()=>soundOn?'Mute token sounds':'Enable token sounds';
-  let coaching=false, comparison;
+  let coaching=false, caution;
   try { coaching=localStorage.getItem(coachKey)==='on'; } catch {}
 
   function setCoach(enabled){
@@ -177,7 +177,7 @@
   }
   function coachSwitch(on, action){
     const label=on?'Turn off coach':'Turn on coach';
-    return button(action,`<span><b>Coach mode</b><small>Show timely tips and compare my moves</small></span>
+    return button(action,`<span><b>Coach mode</b><small>Table tips and critical endgame alerts</small></span>
       <span class="switch">${on?'On':'Off'}</span>`,'coachSwitch'+(on?' on':''),false,label);
   }
 
@@ -377,27 +377,28 @@
       ${explainMove(feedback,includeWatch)}`;
   }
   function confirmMove(action){
-    if(!coaching || local() || action.type==='pass') return play(action);
-    showCoach(state,action,mode,false);
+    if(!coaching || local() || online || caution?.state===state) return play(action);
+    const warning=bot.lastChance(state,action,boardLabels(state),seats(mode,state.players.length));
+    if(!warning) return play(action);
+    caution={state,action,fix:warning.fix};
+    modal(warning.title,`<p>${warning.why}</p>
+      <div class="btns">${button('usemine','Play anyway','quiet')}${button('usecoach',warning.label,'mainBtn')}</div>`,'lastChance');
   }
-  function showCoach(s,action,level,review){
+  function reviewMove(s,action,level){
     const labels=boardLabels(s);
     const cue=currentLesson(s);
     const feedback=bot.coach(s,action,labels,cue?.action);
     const {alternative}=feedback;
     const difference=alternative && window.AureliaCompare(s,action,alternative.action,labels,feedback.focusId,alternative.focusId);
-    if(!review) comparison={action,alternative};
-    const liveControls=`<div class="btns">${alternative?button('usecoach','Use alternative','quiet'):''}${button('usemine','Play my move','mainBtn')}</div>
-      <div class="btns foot">${button('close','Think again','link')}${button('stopcoach','Turn off coach','link')}</div>`;
     const reviewControls=`<div class="btns">${button('step '+frame,'Back to review','quiet')}${button('retry','Retry move','mainBtn')}</div>`;
     const scoreline=s.players.length===2?`You ${s.players[0].score} – ${s.players[1].score} ${captains[level]}`:
       s.players.map((p,i)=>(i?'P'+(i+1):'You')+' '+p.score).join(' · ');
-    modal(review?'Coach · Move '+frame:'Coach',`<div class="subtitle">Round ${s.round} · ${scoreline}</div>
+    modal('Coach · Move '+frame,`<div class="subtitle">Round ${s.round} · ${scoreline}</div>
       ${phaseFocus(s,cue)}
       <section class="yourPick">${smallTitle('Your move')}${coachOption(s,action,feedback,true)}</section>
       ${alternative?`<section class="otherPick">${smallTitle('Another option')}${coachOption(s,alternative.action,alternative,alternative.watch!==feedback.watch && !difference)}</section>`:''}
       ${difference?`<p class="difference">${difference}</p>`:''}
-      ${review?reviewControls:liveControls}`,'coach');
+      ${reviewControls}`,'coach');
   }
   function returns(){
     const gain=pending.take || [0,0,0,0,0,Number(!!state.bank[5])];
@@ -888,7 +889,7 @@
       <p>Every crowned patron is worth <b>3 points</b>. Own 4 cards in each of two shown colors or 3 cards in each of three. Tokens and reservations don’t count.</p>
       <p>At the end of your turn, claim one eligible patron for free, starting from the left. Keep your cards. A fresh patron takes their place while supplies last.</p>
       ${online ? smallTitle('With friends')+'<p>The first player is chosen at random. Only you can see your blind draws during play. Tap History to see the moves. Finished matches can be reviewed or copied for analysis.</p>' : `${smallTitle('Practice')}
-      <p>Choose 2, 3 or 4 players under New game. Play against bots or pass the device between friends. Coach mode under Hint compares your move with another option before you play.</p>
+      <p>Choose 2, 3 or 4 players under New game. Play against bots or pass the device between friends. Turn on Coach under Hint for short table tips. Tap a tip for details. Coach only pauses play for a missed win or an avoidable loss this round.</p>
       <p>Tap a player for their collection. In solo games, Undo rewinds your move and all bot replies. Open Game analysis after a match to see key moves. Tap History to review turns, retry a move or copy your game into chat. Games save on this device.</p>`}
       ${button('close','Back to game','mainBtn wide')}
       <a class="link wide arcadeExit" href="/#arcade">${icon('back')}Back to the arcade</a>`);
@@ -955,7 +956,7 @@
       case 'step': showFrame(i);break;
       case 'analyze': {
         const entry=reviewing.entries[frame-1];
-        showCoach(entry.before,entry.action,reviewing.game.mode,true);
+        reviewMove(entry.before,entry.action,reviewing.game.mode);
         break;
       }
       case 'retry': frame--; branch(); break;
@@ -967,17 +968,12 @@
       case 'hint': hint();break;
       case 'togglecoach':
         setCoach(!coaching); suggestion=null; close(); render();
-        $('#announce').textContent=coaching?'Coach on. Pick a move to compare.':'Coach off.';
+        $('#announce').textContent=coaching?'Coach on. Tap a table tip for details.':'Coach off.';
         break;
-      case 'stopcoach':
-        setCoach(false); b.textContent='Coach off'; b.disabled=true;
-        $('.hint').classList.remove('coaching');
-        renderLog();
-        break;
-      case 'usemine': play(comparison.action); break;
-      case 'usecoach': play(comparison.alternative.action); break;
+      case 'usemine': if(caution?.state===state) play(caution.action); break;
+      case 'usecoach': if(caution?.state===state) submit(caution.fix); break;
       case 'preview': take=suggestion.take?.slice() || zero(); close();render();break;
-      case 'playhint': play(suggestion); suggestion=null;break;
+      case 'playhint': confirmMove(suggestion); suggestion=null;break;
       case 'new': settings={level:mode,coach:coaching,players:state.players.length}; newGame(); break;
       case 'players': settings.players=i; settings.first=undefined;newGame();break;
       case 'setcoach': settings.coach=!settings.coach; newGame(); break;

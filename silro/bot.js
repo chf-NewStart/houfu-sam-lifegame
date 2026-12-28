@@ -641,6 +641,53 @@
     return { ...feedback, alternative };
   }
 
+  // Interrupt only for an avoidable loss this round, or a certain win on
+  // the last seat. Never inspect a replacement or a rival's blind reserve.
+  function lastChance(s, action, labels=[], names=[]) {
+    if (s.over || s.turn!==0 || action.type==='pass') return null;
+    const ctx=context(s,'standard');
+    const {me,leader,pending,available,board}=ctx;
+    const name=c=>labels[c.art] || printed(c);
+    const who=r=>names[r.seat] || opponent(s,r.seat);
+    function outlook(move) {
+      const c=move.id && available.find(t=>t.id===move.id);
+      const buy=move.type==='buy';
+      const patron=award(buy?addBonus(me.bonus,c):me.bonus,s.charters);
+      const mine={score:me.score+(buy?c.points:0)+(patron?.points||0),bought:me.bought.length+Number(buy)};
+      const goals=patron?s.charters.filter(g=>g!==patron):s.charters;
+      // Only players still due to act can pass us before the round ends.
+      let rival=leader;
+      for(const r of responses(ctx,goals)){
+        if(r.later && (!c || r.card!==c) && margin(r,rival)>0) rival=r;
+      }
+      return {move,c,mine,rival,diff:margin(mine,rival)};
+    }
+    const chosen=outlook(action);
+    const losing=t=>t.rival.score>=s.target && t.diff<0;
+    // A shared win is fine. Do not interrupt to chase a higher score.
+    if(!losing(chosen) && (pending || chosen.mine.score>=s.target)) return null;
+    const options=game.moves(s).filter(a=>a.type==='buy' || a.type==='reserve').map(outlook);
+    const better=options.filter(t=>!losing(t) && (losing(chosen) ||
+      (t.mine.score>=s.target && t.diff>0))).sort((a,b)=>
+        b.mine.score-a.mine.score || b.diff-a.diff || Number(b.move.type==='buy')-Number(a.move.type==='buy'))[0];
+    if(!better) return null;
+    const {mine,rival}=chosen;
+    const fix=better.move, ref=name(better.c);
+    const label=(fix.type==='buy'?'Buy ':'Reserve ')+ref;
+    const target=better.mine.score;
+    if(!losing(chosen)){
+      return {title:'You can win now', why:ref+' puts you at '+target+'. Nobody gets another turn.',label,fix};
+    }
+    const source=rival.card?(board.includes(rival.card)?name(rival.card):'a reserved '+colors[rival.card.bonus]+' card'):'';
+    const via=[source,rival.charter?.name].filter(Boolean).join(' and ');
+    const tie=mine.score===rival.score;
+    const risk=via?who(rival)+' can reach '+rival.score+' with '+via+'.':
+      who(rival)+' has '+rival.score+'. This move leaves you at '+mine.score+'.';
+    const why=risk+(tie?' They win the tie with fewer purchases.':
+      target>=s.target?' '+ref+' puts you at '+target+'.':'');
+    return {title:via?'One move from losing':'Your last turn',why,label,fix};
+  }
+
   // At a human decision, check the *current* public board once, after all bot
   // replies. A purchase in someone's reserve is never a blockable target.
   function warning(s, labels) {
@@ -975,6 +1022,7 @@
     const buyCard=c=>({type:'buy',id:c.id});
     const collect=t=>sum(t.give)?{type:'take',take:t.take,give:t.give}:{type:'take',take:t.take};
     const name=c=>labels[c.art] || printed(c);
+    const spot=t=>t.held?'reserve #'+(me.reserved.indexOf(t.c)+1):name(t.c).split(' ')[0];
     const pts=n=>count(n,'point');
     const price=t=>count(sum(t),'token')+(t[5]?' including '+t[5]+' silk':'');
     const high=Math.max(me.score,leader.score), late=high>=10;
@@ -1059,18 +1107,20 @@
       const why=race?opponent(s,race.seat)+' could buy it for '+(race.gain?pts(race.gain):'the discount')+' before your next turn.':
         best.held?'Buying from your reserve leaves the market unchanged. Rivals get no new card to buy.':
         best.prize.name+' adds '+pts(best.prize.points)+' to the printed score. Compare that total with other buys.';
-      return say('score',name(best.c)+' scores '+pts(best.gain)+' now',why,buyCard(best.c));
+      const tip=best.prize?spot(best)+' + '+best.prize.name+' = '+pts(best.gain):
+        best.held?spot(best)+' scores '+best.gain+' without a refill':spot(best)+' scores '+best.gain+'. A rival can buy it.';
+      return say('score',tip,why,buyCard(best.c));
     }
     const inReach=scoring.filter(t=>t.paid || t.oneTake);
     const big=scoring.filter(t=>t.c.tier===3 && t.c.points>=3);
     const lock=scoring.find(t=>!t.paid && !t.held && t.gap===1 && t.c.points>=2 && buyer(ctx,t.c));
     if (lock && s.bank[5] && me.reserved.length<3 && sum(me.tokens)<10 && (!best || best.gain<lock.gain)) {
-      return say('race','Secure '+name(lock.c)+' with silk',
+      return say('race','Reserve '+spot(lock)+'. Silk covers the gap.',
         opponent(s,buyer(ctx,lock.c).seat)+' can buy it. Silk covers the last token so you can score '+pts(lock.c.points)+' next turn.',{type:'reserve',id:lock.c.id});
     }
     if (changed && middle && big.length) {
       const t=big[0];
-      return say('midgame','Midgame. Check '+name(t.c),
+      return say('midgame',spot(t)+' · '+pts(t.gain)+' · '+timing(t),
         'Everyone owns at least three cards. '+path(t)+' is '+timing(t)+'. '+(t.paid?'Another setup turn risks losing time.':
         t.oneTake?setup(t)+'Buying takes a second turn.':'Count the buy turn too. A discount needs to save a turn to pay off.'),
         t.paid?buyCard(t.c):t.oneTake?collect(t):undefined);
@@ -1078,7 +1128,7 @@
     const pair=[...inReach.filter(t=>t.gain>=3 || me.score+t.gain>=s.target),
       ...inReach.filter(t=>t.gain<3 && me.score+t.gain<s.target),...scoring.filter(t=>!t.paid && !t.oneTake)].slice(0,2);
     function backup(){
-      return say('backup','Endgame. Keep two scoring routes.',
+      return say('backup',spot(pair[0])+' for '+pair[0].gain+' or '+spot(pair[1])+' for '+pair[1].gain,
         'At '+high+' points the leader is close. '+pair.map(t=>path(t)+' is '+timing(t)+'.').join(' ')+
         ' If one disappears, check the other before spending.');
     }
@@ -1093,7 +1143,7 @@
     }
     const rivalScore=reply.filter(r=>r.gain>=3 && board.includes(r.card)).sort((a,b)=>b.gain-a.gain)[0];
     if (rivalScore && (!best || rivalScore.gain>best.gain) && me.reserved.length<3) {
-      return say('block',name(rivalScore.card)+' is at risk',
+      return say('block','A rival can score '+rivalScore.gain+' on '+name(rivalScore.card).split(' ')[0],
         opponent(s,rivalScore.seat)+' could score '+pts(rivalScore.gain)+' there. A reserve blocks it, but costs a turn'+
         (best?' you could use to score '+pts(best.gain)+' on '+name(best.c):' and one of your three slots')+'.');
     }
@@ -1104,7 +1154,7 @@
     if (s.round%3===0 && s.round<=21 && me.score<s.round/3*2) {
       const pace=s.round/3*2;
       return say('pace','Round '+s.round+' pace check. Aim for '+pace+'.',
-        'Try two points per three turns as a practice pace toward '+s.target+' in about 22 turns. You have '+me.score+'. '+
+        'You have '+me.score+'. Two points every three turns is a practice goal. '+
         (best?path(best)+' scores now.':scoring.length?path(scoring[0])+' is '+timing(scoring[0])+'.':'Skip discounts that do not speed up a scoring buy.'));
     }
     if (late && pair.length===2 && (!best || s.round%2)) return backup();
@@ -1115,22 +1165,48 @@
           best.held?'Buying from reserve leaves no new card for your rivals.':'Waiting gives a rival time to reserve it.',buyCard(best.c));
     }
     const aim=middle && big.length?big[0]:scoring[0];
-    if (!aim) return say('opening','Look for a useful discount','Choose a discount that helps a patron or cuts a price you still need to pay.');
+    if (!aim) return null;
     const need=aim.c.cost.findIndex((v,i)=>v>me.bonus[i]+me.tokens[i]+s.bank[i]+me.tokens[5]);
     if (need!==-1) return say('supply',name(aim.c)+' needs more '+colors[need],
       'Even the whole bank falls short for this card. '+(s.players.length===2?'With two players there are only four of each good. ':'')+
       'Look for a '+colors[need]+' discount or switch targets until tokens return.');
-    if (aim.oneTake) return say('setup',name(aim.c)+' in two turns',
+    if (aim.oneTake) return say('setup',spot(aim)+' · one take from '+pts(aim.gain),
       setup(aim)+'Then buy '+path(aim)+' next turn. '+(aim.held?'Your reserve protects this plan.':'A rival can still take it off the table.'),collect(aim));
+    // Compare outstanding prices, not just printed prices. An upgrade which
+    // needs only one extra good keeps the cheaper card as a fallback.
+    const needs=t=>t.c.cost.map((v,i)=>Math.max(0,v-me.bonus[i]-me.tokens[i]));
+    const base=needs(aim);
+    if(!middle && !late && !me.tokens[5] && sum(me.tokens)<=7 && !buyer(ctx,aim.c)){
+      for(const larger of scoring){
+        if(larger.gain<=aim.gain || larger.gap>aim.gap+2 || buyer(ctx,larger.c)) continue;
+        const due=needs(larger), extra=due.map((v,i)=>v-base[i]);
+        if(due.some((v,i)=>v>s.bank[i]) || shortfall(me.bonus,larger.c)>10 ||
+          extra.some(v=>v<0) || extra.filter(Boolean).length!==1) continue;
+        const i=extra.findIndex(Boolean);
+        const useful=a=>sum(a.take.map((v,k)=>v && due[k]?1+due[k]:0));
+        const start=takes.filter(a=>a.take[i] && a.take.some((n,k)=>n && base[k]))
+          .sort((a,b)=>useful(b)-useful(a))[0];
+        if(!start) continue;
+        return say('opening',spot(larger)+' vs '+spot(aim)+' · '+extra[i]+' more '+colors[i]+' for +'+(larger.gain-aim.gain)+' pt',
+          'Take '+goods(start.take)+' for '+path(larger)+'. If blocked, switch to '+path(aim)+'.',start);
+      }
+    }
     const useful=linedUp.find(t=>t.paid && aim.c.cost[t.c.bonus]>me.bonus[t.c.bonus]);
-    const cut=useful?'Buying '+name(useful.c)+' cuts that price by one, but first costs '+price(useful.paid)+'.':
-      'Choose goods that also help another scoring card in case this one disappears.';
-    return say(middle?'midgame':'opening','Plan for '+name(aim.c)+' · '+pts(aim.gain),
-      path(aim)+' is '+timing(aim)+'. '+cut);
+    const shared=base.map((n,i)=>({i,n,other:scoring.find(t=>t!==aim && needs(t)[i]>me.tokens[5])}))
+      .filter(t=>t.n>me.tokens[5] && t.other && s.bank[t.i]).sort((a,b)=>b.n-a.n)[0];
+    if(shared){
+      const good=colors[shared.i],other=shared.other;
+      return say(middle?'midgame':'opening',good+' helps both '+spot(aim)+' and '+spot(other),
+        'Before silk, '+path(aim)+' needs '+shared.n+' more '+good+' and '+path(other)+' needs '+needs(other)[shared.i]+'.');
+    }
+    if(useful) return say('opening',spot(useful)+' saves 1 '+colors[useful.c.bonus]+' on '+spot(aim),
+      'Check whether spending '+price(useful.paid)+' now speeds up '+path(aim)+'.');
+    return null;
   }
 
 
   const bot = {
+    lastChance,
     lesson,
     warning,
     react,

@@ -568,6 +568,9 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 .scene4{background-image:url(amethyst.webp)}
 
 .coaching{color:var(--gold)}
+.lastChance h2{font-size:23px}
+.lastChance .btns button{font-size:14px;line-height:1.2;padding:8px}
+.lastChance .btns .mainBtn{flex:1.35}
 .coachSwitch{width:100%;margin-top:15px;padding-top:13px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:6px}
 .coachSwitch b,.coachSwitch small{display:block}
 .coachSwitch small{color:var(--muted);font-size:13px;margin-top:2px}
@@ -583,8 +586,6 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 .coach .otherPick{margin-top:15px}
 .coach .otherPick h3{color:#8cdcc7}
 .coach .watch{border-left:2px solid var(--gold);margin-top:12px;padding-left:10px}
-.coach .foot{margin-top:4px}
-.coach .foot button{color:var(--muted);font-size:13px}
 .tip .reason,.tip .watch{font-size:14px;margin-top:8px;line-height:1.45}
 .coach .watch{border:0;margin-top:6px;padding:0}
 .coach .difference{border-left:2px solid var(--gold);padding:1px 0 1px 10px;color:var(--cream);margin-top:12px}
@@ -595,7 +596,6 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .coach p{font-size:13.5px;line-height:1.38}
   .coach section{padding-top:10px}
   .coach .otherPick,.coach .btns{margin-top:10px}
-  .coach .foot{margin-top:0}
 }
 /* Round prices spend tokens. Each printed symbol stays visible on bright artwork. */
 @media(max-width:570px), (min-width:741px) and (min-height:630px) and (max-aspect-ratio:8/5){
