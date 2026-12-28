@@ -1047,6 +1047,125 @@
     return null;
   }
 
+  // Rank direct buys by points per turn, breaking ties in favor of a safer supply.
+  const byTempo=(a,b)=>b.gain*a.turns-a.gain*b.turns || a.turns-b.turns ||
+    a.exposed-b.exposed || Number(b.held)-Number(a.held) || a.gap-b.gap;
+
+  function purchaseRoute(s,t,takes){
+    const me=s.players[s.turn];
+    const steps=t.paid?[]:directRoute(s,t.c,takes);
+    if(!steps) return null;
+    const due=t.c.cost.map((v,i)=>Math.max(0,v-me.bonus[i]-me.tokens[i]));
+    const exposed=due.filter((v,i)=>v && v>=s.bank[i]).length;
+    return {...t,steps,due,exposed,turns:steps.length+1};
+  }
+
+  // A priority is a player's choice of goal, never a game action. Recalculate
+  // its route against the current bank. A refill must not inherit the old goal.
+  function priority(s,kind,labels=[],focus){
+    if(s.over || s.turn!==0 || !['points','discount','patron'].includes(kind)) return null;
+    const ctx=context(s,'standard');
+    const {me,available}=ctx;
+    const spot=c=>me.reserved.includes(c)?'reserve #'+(me.reserved.indexOf(c)+1):
+      labels[c.art]?.split(' ')[0] || 'ABCD'[s.rows[c.tier-1].indexOf(c)]+'‑'+'I'.repeat(c.tier);
+    const owned=id=>me.bought.some(c=>c.id===id);
+    const ask=(short,question)=>({ask:short,question});
+    if(focus?.patron && !s.charters.some(p=>p.id===focus.patron)){
+      if(me.charters.some(p=>p.id===focus.patron)) return null;
+      return ask('Patron gone','Patron claimed. What now?');
+    }
+    if(focus && owned(focus.id)){
+      if(kind!=='patron') return null;
+      focus={patron:focus.patron};
+    }
+    const pinned=focus?.id && available.find(c=>c.id===focus.id);
+    if(focus?.id && !pinned) return ask(focus.spot+' gone',focus.spot+' taken. What now?');
+    const takes=game.moves(s).filter(a=>a.type==='take');
+    const routes=[];
+    for(const c of available){
+      const paid=game.payment(me,c);
+      if(!paid && buyer(ctx,c) && c!==pinned) continue;
+      const gain=c.points+(award(addBonus(me.bonus,c),s.charters)?.points||0);
+      const plan=purchaseRoute(s,{c,paid,gain,held:me.reserved.includes(c),
+        gap:route(c,me.bonus,me.tokens,s.bank).gap},takes);
+      if(plan) routes.push(plan);
+    }
+    const goal=routes.find(t=>t.c===pinned);
+    if(pinned && !goal){
+      const i=pinned.cost.findIndex((v,k)=>v>me.bonus[k]+me.tokens[k]+s.bank[k]);
+      return i<0?ask('Rethink?', 'Route changed. What now?'):
+        ask(colors[i]+' short','Short on '+colors[i]+'. What now?');
+    }
+    if(goal && !goal.paid && buyer(ctx,pinned) && me.reserved.length<3 && sum(me.tokens)<10){
+      return {kind:'priority',focus,short:'Protect '+spot(pinned)+'.',benefit:'A rival can buy it now.',
+        why:'Reserve it now to keep it safe.'+(s.bank[5]?' You also get Silk.':''),
+        action:{type:'reserve',id:pinned.id}};
+    }
+    const targets=routes.filter(t=>t.gain).sort(byTempo);
+    function tip(t,short,benefit,why,patron){
+      const action=t.steps[0] || {type:'buy',id:t.c.id};
+      return {kind:'priority',focus:{id:t.c.id,spot:spot(t.c),patron:patron?.id},action,short,benefit,why};
+    }
+    const setup=t=>t.paid?'You can buy it now.':count(t.steps.length,'take')+' and a buy.';
+    const easy=routes.filter(t=>t.turns<=3 || t===goal);
+    if(kind==='discount'){
+      // Value a discount by the scoring cards it still reduces after bonuses.
+      const choices=easy.map(t=>{
+        const i=t.c.bonus;
+        const helps=targets.filter(q=>q!==t && q.c.cost[i]>me.bonus[i]);
+        return {t,helps,value:sum(helps.map(q=>q.gain))/t.turns};
+      }).filter(x=>x.helps.length).sort((a,b)=>b.value-a.value || byTempo(a.t,b.t));
+      const pick=goal?choices.find(x=>x.t===goal):choices[0];
+      if(goal && !pick) return ask('New plan?', 'Discount lost value. What now?');
+      if(pick){
+        const {t,helps}=pick;
+        const name=colors[t.c.bonus];
+        const effect='Saves 1 '+name+' on '+count(helps.length,'target')+'.';
+        // Compare the complete detour, including the setup buy and the goods
+        // it spends. Never assume a future refill or an opponent's return.
+        let after={...s,decks:[[],[],[]],charterDeck:[]};
+        for(const a of [...t.steps,{type:'buy',id:t.c.id}]){
+          after={...game.apply(after,a),turn:0};
+        }
+        const nextTakes=game.moves(after).filter(a=>a.type==='take');
+        const follow=helps.map(q=>{
+          const path=directRoute(after,q.c,nextTakes);
+          return path && {q,via:t.turns+path.length+1};
+        }).filter(Boolean).sort((a,b)=>(a.via-a.q.turns)-(b.via-b.q.turns));
+        let why=setup(t)+' '+effect;
+        if(follow.length){
+          const {q,via}=follow[0];
+          const timing=via===q.turns?' either way':' directly or '+via+' via '+spot(t.c);
+          why=spot(q.c)+' takes '+count(q.turns,'turn')+timing+'. You keep the '+name+' discount.';
+        }
+        return tip(t,spot(t.c)+' · '+name+' discount',effect,why);
+      }
+    }
+    if(kind==='patron'){
+      const patrons=s.charters.filter(p=>!focus?.patron || p.id===focus.patron)
+        .sort((a,b)=>shortfall(me.bonus,a)-shortfall(me.bonus,b));
+      for(const patron of patrons){
+        const helps=t=>patron.cost[t.c.bonus]>me.bonus[t.c.bonus];
+        const toward=easy.filter(helps).sort((a,b)=>a.turns-b.turns || b.gain-a.gain || a.gap-b.gap);
+        const t=goal && helps(goal)?goal:toward[0];
+        if(!t) continue;
+        const i=t.c.bonus, left=shortfall(me.bonus,patron)-1;
+        const progress=left?count(left,'card')+' left after this buy.':'This buy meets every requirement.';
+        return tip(t,spot(t.c)+' for '+patron.name,progress,
+          'This brings you to '+(me.bonus[i]+1)+' of '+patron.cost[i]+' '+colors[i]+' cards for '+patron.name+'. '+progress,patron);
+      }
+      if(focus) return ask('New plan?','No quick patron route. What now?');
+    }
+    const t=kind==='points' && goal?goal:targets[0];
+    if(!t) return null;
+    const sameTime=targets.filter(q=>q.turns===t.turns && q.gain<t.gain);
+    const other=sameTime.find(q=>q.c.bonus===t.c.bonus) || sameTime[0];
+    const reason=other?spot(other.c)+' pays '+other.gain+' in the same time.':setup(t);
+    const title=(t.paid?'Buy ':'Aim for ')+spot(t.c)+'.';
+    const benefit=count(t.gain,'point')+(t.paid?' now.':' in '+count(t.turns,'turn')+'.');
+    return tip(t,title,benefit,benefit+' '+reason);
+  }
+
   // A single teaching point before a decision. All projections use the open
   // table, this player's hand and publicly known opposing reservations.
   function lesson(s,labels=[],changed=false) {
@@ -1208,14 +1327,10 @@
     const routes=[];
     for(const t of scoring){
       if(buyer(ctx,t.c) || t.gap>9) continue;
-      const steps=directRoute(s,t.c,takes);
-      if(!steps?.length) continue;
-      const due=t.c.cost.map((v,i)=>Math.max(0,v-me.bonus[i]-me.tokens[i]));
-      const exposed=due.filter((v,i)=>v && v>=s.bank[i]).length;
-      routes.push({...t,steps,due,exposed,turns:steps.length+1});
+      const plan=purchaseRoute(s,t,takes);
+      if(plan?.steps.length) routes.push(plan);
     }
-    routes.sort((a,b)=>b.gain*a.turns-a.gain*b.turns || a.turns-b.turns ||
-      a.exposed-b.exposed || Number(b.held)-Number(a.held) || a.gap-b.gap);
+    routes.sort(byTempo);
     const lead=routes[0];
     if(!lead){
       const aim=scoring[0];
@@ -1269,6 +1384,7 @@
 
   const bot = {
     lastChance,
+    priority,
     lesson,
     warning,
     react,

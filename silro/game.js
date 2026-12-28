@@ -64,11 +64,25 @@
     return s.players.every(p=>p.bought.length>=3) ? 1 : 0;
   }
   const phaseNames=['Opening','Midgame','Endgame','Final round'];
-  function currentLesson(s=state){
+  // Keep answers separate from game moves. Reconstruct the original target
+  // from the position where it was chosen, even after a reload or an undo.
+  let priorities=[];
+  const prioritiesList=['points','discount','patron','skip'];
+  function practiceFocus(){
+    if(!coaching || online || local() || !active() || phase(state)>=2) return null;
+    const last=priorities.at(-1);
+    if(!last) return state.round===1?{ask:'Priority?',question:'What comes first?'}:null;
+    if(last.kind==='skip') return null;
+    const start=history[last.ply]?.before || state;
+    const initial=bot.priority(start,last.kind,boardLabels(start));
+    if(start===state || !initial?.focus) return initial;
+    return bot.priority(state,last.kind,boardLabels(state),initial.focus);
+  }
+  function currentLesson(s=state,focus=s===state?practiceFocus():null){
     if(online || s.over || s.turn!==0 || (s===state && local())) return null;
     const entries=s===state?history:reviewing.entries;
     const prior=entries[s.ply-s.players.length]?.before;
-    return bot.lesson(s,boardLabels(s),!prior || phase(prior)!==phase(s));
+    return focus?.action?focus:bot.lesson(s,boardLabels(s),!prior || phase(prior)!==phase(s));
   }
   function lessonText(s,lesson=currentLesson(s)){
     if(!lesson) return '';
@@ -177,13 +191,15 @@
   }
   function coachSwitch(on, action){
     const label=on?'Turn off coach':'Turn on coach';
-    return button(action,`<span><b>Coach mode</b><small>Table tips and critical endgame alerts</small></span>
+    return button(action,`<span><b>Coach mode</b><small>Pick a goal or skip. Tap a tip for a move.</small></span>
       <span class="switch">${on?'On':'Off'}</span>`,'coachSwitch'+(on?' on':''),false,label);
   }
 
   function save(){
     try {
-      localStorage.setItem(store, JSON.stringify(record()));
+      const game=record();
+      if(priorities.length && !local()) game.priorities=priorities;
+      localStorage.setItem(store, JSON.stringify(game));
     } catch { saveWarning=true; }
   }
   function loadMoves(game, actions, rules=game.rules===2 ? 2 : A.RULES){
@@ -194,6 +210,8 @@
       if(state.over) break;
       advance(action);
     }
+    priorities=Array.isArray(game.priorities)?game.priorities.filter(p=>prioritiesList.includes(p?.kind) &&
+      Number.isInteger(p.ply) && p.ply>=0 && p.ply<=state.ply && (history[p.ply]?.before||state).turn===0):[];
   }
   function restore(){
     try{
@@ -270,7 +288,7 @@
   function start(level='standard',players=2,first=randomSeat(players)){
     clearTimeout(timer);
     archive();
-    close(); history=[]; mode=level; take=zero(); cover=false;
+    close(); history=[]; priorities=[]; mode=level; take=zero(); cover=false;
     state=A.create(undefined,first,A.RULES,players);
     save(); refresh();
   }
@@ -308,6 +326,8 @@
     close();
     const human=active(), silkBefore=state.bank[5];
     const autoTake=action.type==='take' && !action.take.every((v,i)=>v===take[i]);
+    // Playing through a replanning question silently dismisses it.
+    if(human && priorities.length && practiceFocus()?.ask) priorities.push({ply:state.ply,kind:'skip'});
     advance(action);
     if(human){
       if(state.bank[5]!==silkBefore || autoTake) tokenSound();
@@ -350,6 +370,7 @@
     close(); clearTimeout(timer);
     if(state.over) archive();
     do { state=history.pop().before; } while(state.turn!==0);
+    priorities=priorities.filter(p=>p.ply<=state.ply);
     take=zero(); save(); refresh();
   }
   function submit(action){
@@ -550,9 +571,22 @@
       ${button('lesson',icon('hint')+advice,'remark coachCue',false,label)}
     </div>`;
   }
+  function priorityBar(focus){
+    const names=['Points','Discount','Patron','Skip'];
+    return `<div class="panel priorityBar">
+      ${button('history',icon('time'),'priorityHistory',false,'Move history')}
+      <span class="priorityQuestion remark" aria-label="${focus.question}"><b>${focus.question}</b><span>${focus.ask}</span></span>
+      ${join(prioritiesList,(kind,i)=>button('priority '+kind,names[i],kind==='skip'?'prioritySkip':'priorityChoice'))}
+    </div>`;
+  }
   function renderLog(){
     const entries=history.slice(-3).reverse();
-    const cue=!saveWarning && coaching && active() && currentLesson();
+    const focus=!saveWarning && practiceFocus();
+    if(focus?.ask){
+      $('#log').innerHTML=priorityBar(focus);
+      return;
+    }
+    const cue=!saveWarning && coaching && active() && currentLesson(state,focus);
     if(cue){
       $('#log').innerHTML=coachingBar(cue,entries[0]);
       return;
@@ -980,6 +1014,10 @@
       case 'export': exportGame();break;
       case 'undo': undo();break;
       case 'lesson': case 'hint': hint();break;
+      case 'priority':
+        if(!prioritiesList.includes(id) || !practiceFocus()?.ask) break;
+        priorities.push({ply:state.ply,kind:id});
+        save(); renderLog(); announce(); break;
       case 'togglecoach':
         setCoach(!coaching); suggestion=null; close(); render();
         $('#announce').textContent=coaching?'Coach on. Tap a table tip for details.':'Coach off.';
