@@ -3,7 +3,7 @@
   'use strict';
 
   const TARGET = 15;
-  const RULES = 4;
+  const RULES = 5;
   const LIMIT = 10;
   const GOLD = 5;
   const zero = () => [0, 0, 0, 0, 0, 0];
@@ -46,6 +46,31 @@
     [5, 1, 0, 3, 5, 2]
   ];
 
+  // Version 5 mixes the price examples on the supplied table with SilRo's
+  // existing designs. Concentrated prices make bank size, discounts and Silk
+  // matter. Keep card identities and the shuffle stable across versions.
+  const practicePrices = [
+    [
+      designs[0][0], designs[0][1],
+      [0, 0, 0, 0, 2, 1],
+      [0, 0, 2, 0, 2, 0],
+      [0, 0, 0, 0, 3, 0],
+      designs[0][5], designs[0][6]
+    ],
+    [
+      [1, 2, 3, 0, 3, 0],
+      [2, 0, 5, 0, 0, 0],
+      [2, 0, 0, 1, 4, 2],
+      designs[1][3], designs[1][4]
+    ],
+    [
+      [3, 0, 3, 3, 5, 3],
+      [4, 0, 0, 0, 0, 7],
+      tierThree[2],
+      [5, 3, 0, 0, 0, 7]
+    ]
+  ];
+
   // Deal one of each family. Keep the original family indexes and shuffle
   // order so earlier games can be reviewed with their original portraits.
   const routes = [
@@ -82,7 +107,8 @@
 
     const decks = designs.map((patterns, level) => {
       const cards = [];
-      const prices = level === 2 && rules >= 4 ? tierThree : patterns;
+      const prices = rules >= 5 ? practicePrices[level] :
+        level === 2 && rules >= 4 ? tierThree : patterns;
       prices.forEach(([points, ...price], pattern) => {
         for (let bonus = 0; bonus < 5; bonus++) {
           cards.push({

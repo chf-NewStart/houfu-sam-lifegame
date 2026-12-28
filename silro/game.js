@@ -82,7 +82,7 @@
     if(online || s.over || s.turn!==0 || (s===state && local())) return null;
     const entries=s===state?history:reviewing.entries;
     const prior=entries[s.ply-s.players.length]?.before;
-    return focus?.action?focus:bot.lesson(s,boardLabels(s),!prior || phase(prior)!==phase(s));
+    return bot.lesson(s,boardLabels(s),!prior || phase(prior)!==phase(s),focus);
   }
   function lessonText(s,lesson=currentLesson(s)){
     if(!lesson) return '';
@@ -559,14 +559,31 @@
   }
   function practiceQuestion(focus=practiceFocus()){
     if(online || local() || !coaching || !active() || focus?.ask) return null;
-    return bot.question(state,currentLesson(state,focus));
+    const cue=currentLesson(state,focus);
+    const q=bot.question(state,cue);
+    if(cue?.kind==='closing' && q) q.plan=cue;
+    return q;
   }
   function coachingBar(question,last){
-    const advice=`<strong class="cueText">${question.prompt}</strong>`;
+    const prompt=question.plan && !question.comparePair?
+      'Why '+question.plan.cards.map(c=>c.spot).join(' + ')+' for '+state.target+'?':question.prompt;
+    const advice=`<strong class="cueText">${prompt}</strong>`;
     const recent=last?`<span class="entry">${moveText(last,true)}</span>`:'';
     return `<div class="panel coachingBar${last?' hasMove':''}">
       ${button('history',icon('time')+'<span>History</span>'+recent,'coachHistory',false,'Move history')}
-      ${button('lesson',icon('hint')+advice+icon('next'),'remark coachCue',false,'Coach. '+question.prompt)}
+      ${button('lesson',icon('hint')+advice+icon('next'),'remark coachCue',false,'Coach. '+prompt)}
+    </div>`;
+  }
+  function scoringGoal(plan){
+    const {cards,score,saving,contrast}=plan;
+    const progress=[me().score,...cards.map(c=>c.points)].join(' + ')+' = '+score;
+    const details=join(cards,c=>line(c.spot+' (+'+c.points+')'+(c.patron?' incl. '+c.patron:''),
+      sum(c.missing)?price(c.missing):'Covered'));
+    return `<div class="goalPlan">
+      <div class="goalHead"><strong>${progress}</strong><span>${me().tokens[5]?'Before Silk':'Still needed'}</span></div>
+      ${details}
+      ${me().tokens[5]?line('Wild in hand',price([0,0,0,0,0,me().tokens[5]])):''}
+      ${saving||contrast?`<p>${[saving,contrast].filter(Boolean).join(' ')}</p>`:''}
     </div>`;
   }
   function quiz(answer){
@@ -575,11 +592,14 @@
     const guessed=answer===0 || answer===1;
     const silk=me().tokens[5];
     const missing=q.missing?line('Missing',price(q.missing))+(silk?line('Wild',price([0,0,0,0,0,silk])):''):'';
+    const showGoal=q.plan && (!q.comparePair || guessed);
+    const title=showGoal?count(state.target-me().score,'point')+' to go':q.prompt;
+    const ask=showGoal?`<p class="goalAsk">${q.prompt}</p>`:`<p>${q.clue}</p>`;
     const content=guessed
       ? `<p class="quizResult" role="status"><b>${answer===q.correct?'Right.':q.choices[q.correct]+'.'}</b> ${q.why}</p>
         <div class="btns">${button('close','Back to board','mainBtn')}${button('hint','Show move','quiet')}</div>`
-      : `${missing}<p>${q.clue}</p><div class="btns">${join(q.choices,(choice,i)=>button('answer '+i,choice,'quiet'))}</div>`;
-    modal(q.prompt,content,'quiz');
+      : `${missing}${ask}<div class="btns">${join(q.choices,(choice,i)=>button('answer '+i,choice,'quiet'))}</div>`;
+    modal(title,(showGoal?scoringGoal(q.plan):'')+content,'quiz');
     if(guessed) sheet.querySelector('.mainBtn').focus({preventScroll:true});
   }
   function priorityBar(focus){
@@ -637,6 +657,22 @@
   function reserveLabel(){
     return state.bank[5] ? 'Reserve + '+gem(5) : 'Reserve';
   }
+  function cardReason(c){
+    if(!coaching || online || local() || !active()) return '';
+    const due=sum(c.cost.map((n,i)=>Math.max(0,n-me().bonus[i])));
+    if(due>10) return 'Your hand holds 10. You need at least '+count(due-10,'more discount')+' on this price.';
+    const shortage=bot.supplyGap(state,c);
+    if(shortage) return shortage.math+' '+shortage.why;
+    const plan=currentLesson();
+    if(plan?.kind!=='closing') return '';
+    if(plan.pair?.otherId===c.id) return plan.comparison;
+    if(plan.cards.some(item=>item.id===c.id)) return [plan.short,plan.saving].filter(Boolean).join(' ');
+    if(!c.points && plan.cards.every(item=>!item.price[c.bonus]) &&
+      !state.charters.some(p=>p.cost[c.bonus]>me().bonus[c.bonus])){
+      return 'This '+colors[c.bonus]+' discount saves nothing on '+plan.cards.map(x=>x.spot).join(' or ')+'.';
+    }
+    return '';
+  }
   function inspect(c){
     const owner=state.players.findIndex(p=>p.reserved.includes(c));
     if(owner!==-1 && owner!==view() && c.blind) return;
@@ -645,6 +681,7 @@
     const gap=needed.map((v,i)=>Math.max(0,v-me().tokens[i]));
     const canReserve=me().reserved.length<3;
     const details=owner===-1 || own;
+    const reason=details?cardReason(c):'';
     const table=details ? line('After discounts',sum(needed)?price(needed):'Free')+
       (ready?line('You pay',sum(ready)?price(ready):'Nothing'):line('Missing',price(gap)))+
       (!ready && me().tokens[5]?`<p>Silk covers ${me().tokens[5]} of the missing tokens.</p>`:''):'';
@@ -656,7 +693,7 @@
       ${card(c,false)}
       ${line('Permanent discount',gem(c.bonus)+' '+colors[c.bonus])}
       ${line('Card cost',price(c.cost))}
-      ${table}${actions}`);
+      ${table}${reason?`<p class="cardReason"><b>Coach</b> ${reason}</p>`:''}${actions}`);
   }
   function blind(tier){
     modal('Tier '+roman[tier],`<div class="deckPreview">${deck(tier)}</div><p>Reserve the next face-down card from this deck. Only you can see it in your reserve. ${state.bank[5]?'You also get one silk token.':'The bank has no silk left.'}</p>
@@ -888,11 +925,14 @@
     suggestion=action;
     const c=find(state,action.id);
     const labels={buy:'Buy '+refs[c?.art],reserve:'Reserve '+refs[c?.art],take:'Take goods',blind:'Reserve tier '+roman[action.tier]+' blind',pass:'Pass this turn'};
-    const route=cue?.steps?.length>1 && !cue.detour
+    const route=cue?.sequence
+      ? join(cue.sequence,(a,i)=>line('Turn '+(i+1),a.take?price(a.take):'Buy '+cue.cards.find(x=>x.id===a.id).spot)+
+        (a.give?line('Return',price(a.give)):''))
+      : cue?.steps?.length>1 && !cue.detour
       ? join(cue.steps,(a,i)=>line('Turn '+(i+1),price(a.take))+(a.give?line('Return',price(a.give)):''))+
         line('Turn '+(cue.steps.length+1),'Buy '+(cue.focus?.spot || cue.target))
       : (action.take?line('Take',price(action.take)):'')+(action.give?line('Return',price(action.give)):'');
-    modal('Move hint',`${phaseFocus(state,cue)}<div class="tip"><h3>${labels[action.type]}</h3>${c?card(c,false):''}
+    modal('Move hint',`${phaseFocus(state,cue)}<div class="tip"><h3>${cue?.sequence?'One possible route':labels[action.type]}</h3>${c?card(c,false):''}
       ${route}
       ${action.type==='buy'?line('You pay',sum(A.payment(me(),c))?price(A.payment(me(),c)):'Nothing'):''}
       ${cue?.action?'':explainMove(plan)}</div>

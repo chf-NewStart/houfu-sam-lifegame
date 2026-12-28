@@ -789,6 +789,16 @@ dialog:has(.patronFace) p{color:#f0dfd6}
 .quiz h2{font-size:22px;line-height:1.25;text-wrap:balance}
 .quiz .quizResult{border-left:3px solid #80d8b8;background:#70c9ac0d;padding:10px 12px}
 .quizResult b{color:#8ae2c0}
+.goalPlan{padding:11px 13px;background:#0c19297a;border:1px solid var(--line);border-radius:11px}
+.goalHead{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px;padding-bottom:7px}
+.goalHead strong{font-size:17px;color:var(--gold)}
+.goalPlan .line{font-size:14px;padding:7px 0}
+.goalPlan .cost{font-size:14px;gap:.35em}
+.goalPlan p{font-size:14px;margin-top:5px;line-height:1.4}
+.goalAsk{font-size:17px;font-weight:650;color:#8ae2c0}
+.goalAsk+.btns{margin-top:9px}
+.cardReason{font-size:14px;line-height:1.4}
+.cardReason b{color:#8ae2c0;margin-right:5px}
 @container log (max-height:80px){
   .coachingBar{flex-direction:row}
   .coachHistory{border:0;border-right:1px solid var(--line);padding:0 9px;justify-content:center;min-width:39px}

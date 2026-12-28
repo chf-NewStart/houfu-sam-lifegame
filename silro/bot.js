@@ -1014,7 +1014,7 @@
 
   // Find the shortest legal sequence of up to three takes, assuming the
   // current market and supply stay available between our turns.
-  function directRoute(s, card, takes) {
+  function directRoute(s, card, takes, limit=3) {
     const me=s.players[s.turn];
     const price=card.cost.map((n,i)=>Math.max(0,n-me.bonus[i]));
     if(sum(price)>10) return null;
@@ -1022,7 +1022,15 @@
       const need=price.map((n,i)=>Math.max(0,n-tokens[i]));
       const gap=sum(need)-tokens[5];
       if(gap<=0) return [];
-      if(gap>3*left || sum(need.map((n,i)=>Math.max(0,n-bank[i])))>tokens[5]) return null;
+      if(gap>3*left) return null;
+      // A stack of four or five supports just one double before it falls
+      // below four. Prune routes that need more doubles than are possible.
+      let wild=0;
+      for(let i=0;i<5;i++){
+        const pairs=Math.min(left,Math.max(0,Math.floor((bank[i]-2)/2)));
+        wild+=Math.max(0,need[i]-Math.min(bank[i],left+pairs));
+      }
+      if(wild>tokens[5]) return null;
       const table={...s,bank,players:[{...me,tokens}],turn:0};
       const moves=choices || game.moves(table).filter(a=>a.type==='take');
       // Recheck doubles on every take. Try concentrated needs first.
@@ -1040,7 +1048,7 @@
       }
       return null;
     }
-    for(let depth=1;depth<=3;depth++){
+    for(let depth=1;depth<=limit;depth++){
       const route=search(me.tokens,s.bank,depth,takes);
       if(route) return route;
     }
@@ -1058,6 +1066,161 @@
     const due=t.c.cost.map((v,i)=>Math.max(0,v-me.bonus[i]-me.tokens[i]));
     const exposed=due.filter((v,i)=>v && v>=s.bank[i]).length;
     return {...t,steps,due,exposed,turns:steps.length+1};
+  }
+
+  // Work back from the finish line. Look at one or two purchases in the
+  // next four personal turns. No future market, patron or rival draws.
+  function scoringPlan(ctx,options,takes,spot){
+    const {state:s,me,rivals}=ctx;
+    const left=s.target-me.score;
+    if(award(me.bonus,s.charters)) return null;
+    const visible={...s,decks:[[],[],[]],charterDeck:[]};
+    const advance=(table,action)=>({...game.apply(table,action),turn:0});
+    const buy=t=>({type:'buy',id:t.c.id});
+    const net=(c,bonus)=>c.cost.map((n,i)=>Math.max(0,n-bonus[i]));
+    const minus=(cost,hand)=>cost.map((n,i)=>Math.max(0,n-hand[i]));
+    const usable=options.filter(t=>t.paid || t.held || !ctx.ready.has(t.c));
+    const possiblePatron=s.charters.some(p=>shortfall(me.bonus,p)<=2);
+    if(!possiblePatron && usable.map(t=>t.gain).sort((a,b)=>b-a).slice(0,2).reduce((a,b)=>a+b,0)<left) return null;
+    let best;
+    function consider(picks,sequence){
+      if(best && sequence.length>best.sequence.length) return;
+      // Both purchases use one hand. Replaying them also accounts for Silk,
+      // returned goods, the first discount and any visible patron exactly once.
+      let table=visible;
+      const cards=[];
+      for(const a of sequence){
+        const before=table.players[0];
+        if(a.type==='buy' && !game.payment(before,picks[cards.length].c)) return;
+        table=advance(table,a);
+        const after=table.players[0];
+        if(a.type==='buy'){
+          const t=picks[cards.length];
+          const patron=after.charters.length>before.charters.length?after.charters.at(-1):null;
+          cards.push({id:t.c.id,spot:spot(t),points:after.score-before.score,patron:patron?.name,
+            price:net(t.c,before.bonus)});
+        }
+      }
+      const score=table.players[0].score;
+      if(score<s.target) return;
+      const shared=me.tokens.slice();
+      for(const card of cards){
+        card.missing=minus(card.price,shared);
+        for(let i=0;i<5;i++) shared[i]=Math.max(0,shared[i]-card.price[i]);
+      }
+      const saved=picks.length===2 && picks[1].c.cost[picks[0].c.bonus]>me.bonus[picks[0].c.bonus];
+      const exposed=sum(picks.map(t=>t.held?0:Math.max(0,...rivals.map(r=>
+        4-route(t.c,r.player.bonus,r.player.tokens,s.bank).gap))));
+      const repeat=sequence[0].take && sequence[1]?.take?.join()===sequence[0].take.join();
+      // Prefer shorter routes, then the larger score and a safer market.
+      const rank=[sequence.length,-score,cards.length,exposed,sequence.findIndex(a=>a.type==='buy'),
+        -Number(!!repeat),-Number(saved)];
+      const diff=best && rank.findIndex((n,i)=>n!==best.rank[i]);
+      if(!best || (diff>=0 && rank[diff]<best.rank[diff])) best={rank,picks,cards,sequence,score,saved};
+    }
+    for(const a of usable){
+      if(a.gain<left) continue;
+      const path=directRoute(s,a.c,takes);
+      if(path) consider([a],[...path,buy(a)]);
+    }
+    for(const a of usable){
+      if(a.gain>=left || a.gap>6) continue;
+      const bonus=addBonus(me.bonus,a.c);
+      const patrons=s.charters.filter(p=>p!==a.prize);
+      const first=net(a.c,me.bonus);
+      for(const b of usable){
+        if(a===b || ctx.ready.has(b.c)) continue;
+        const prize=award(addBonus(bonus,b.c),patrons);
+        if(a.gain+b.c.points+(prize?.points||0)<left) continue;
+        const second=net(b.c,bonus);
+        const total=first.map((n,i)=>n+second[i]);
+        if(sum(minus(total,me.tokens))-me.tokens[5]>6) continue;
+        // Collect before both buys. Add bonuses back once because directRoute
+        // expects a printed price and deducts the current discounts itself.
+        if(!a.paid && sum(total)<=10){
+          const cost=total.map((n,i)=>n+me.bonus[i]);
+          const together=directRoute(s,{cost},takes,2);
+          if(together){
+            const last=together.at(-1);
+            if(last?.give){
+              // Prefer returning a color neither card needs.
+              const prev=together.slice(0,-1).reduce(advance,visible);
+              const spare=game.discards(prev,last).find(g=>g.every((n,i)=>!n || (i<5 && !total[i])));
+              if(spare) last.give=spare;
+            }
+            consider([a,b],[...together,buy(a),buy(b)]);
+          }
+        }
+        // Spending between takes may free hand space or put goods back.
+        if(!a.paid && !a.oneTake) continue;
+        const starts=a.paid?[null]:takes.filter(t=>game.payment({
+          ...me,tokens:me.tokens.map((n,i)=>n+t.take[i])},a.c));
+        for(const start of starts){
+          const returns=start?game.discards(s,start):[null];
+          for(const give of returns){
+            const move=give && sum(give)?{...start,give}:start;
+            const ready=move?advance(visible,move):visible;
+            if(!game.payment(ready.players[0],a.c)) continue;
+            const next=advance(ready,buy(a));
+            const path=directRoute(next,b.c,undefined,move?1:2);
+            if(path) consider([a,b],[...(move?[move]:[]),buy(a),...path,buy(b)]);
+          }
+        }
+      }
+    }
+    if(!best) return null;
+    const {picks,cards,sequence,score,saved}=best;
+    const refs=cards.map(c=>c.spot);
+    const total=refs.join(' + ')+' can get you to '+score+' in '+count(sequence.length,'turn')+'.';
+    const saving=saved?refs[0]+' saves 1 '+colors[picks[0].c.bonus]+' on '+refs[1]+'.':'';
+    const cheap=options.find(t=>t.paid && !t.gain && !picks.includes(t) &&
+      cards.every(c=>!c.price[t.c.bonus]));
+    const contrast=cheap?spot(cheap)+' gives '+colors[cheap.c.bonus]+
+      (cards.length===2?', which neither card needs.':', which '+refs[0]+' doesn’t need.'):'';
+    // Compare against a tempting quick buy. Include any patron it would
+    // earn in this order before saying the alternative falls short.
+    let comparison='', pair;
+    if(cards.length===2){
+      const anchor=cards[0].points>cards[1].points?picks[0]:picks[1];
+      const easy=options.filter(t=>!picks.includes(t) && t.gain && (t.paid || t.oneTake))
+        .sort((a,b)=>b.gain-a.gain || a.gap-b.gap);
+      for(const t of easy){
+        const bonus=addBonus(addBonus(me.bonus,t.c),anchor.c);
+        const patron=award(bonus,s.charters.filter(c=>c!==t.prize));
+        const result=me.score+t.gain+anchor.c.points+(patron?.points||0);
+        if(result>=s.target) continue;
+        comparison=spot(t)+' then '+spot(anchor)+' would leave you at '+result+'.';
+        // A printed-points comparison is only fair when no patron or
+        // different purchase order changes the arithmetic.
+        if(!patron && !t.prize && cards.every(c=>!c.patron) && anchor.c.points<left){
+          const partner=picks.find(q=>q!==anchor);
+          const full=sum(anchor.c.cost),price=sum(net(anchor.c,me.bonus));
+          pair={anchor:spot(anchor),points:anchor.c.points,full,price,
+            right:spot(partner),other:spot(t),otherId:t.c.id,
+            rightPoints:partner.c.points,otherPoints:t.gain};
+        }
+        break;
+      }
+    }
+    return {kind:'closing',action:sequence[0],sequence,cards,score,saving,contrast,comparison,pair,
+      short:total,why:[saving,contrast,'This assumes the cards and goods stay available.'].filter(Boolean).join(' ')};
+  }
+
+  // A color can be impossible to collect even with a nearly empty hand.
+  // Count the current hand, bank, bonuses and Silk once, without guessing
+  // when a rival might spend tokens. Isolate one bottleneck at a time.
+  function supplyGap(s,c){
+    const me=s.players[s.turn];
+    const due=c.cost.map((n,i)=>Math.max(0,n-me.bonus[i]));
+    if(sum(due)>10) return null;
+    const available=due.map((_,i)=>me.tokens[i]+s.bank[i]);
+    const short=due.map((n,i)=>Math.max(0,n-available[i]));
+    if(short.filter(Boolean).length!==1) return null;
+    const i=short.findIndex(Boolean), wild=me.tokens[5], gap=short[i]-wild;
+    if(gap<=0) return null;
+    const label=colors[i];
+    const math=due[i]+' '+label+' needed. Hand + bank cover '+available[i]+(wild?' plus '+wild+' Silk':'')+'.';
+    return {i,label,gap,math,why:'Still '+gap+' short. Each '+label+' discount or extra Silk covers one.'};
   }
 
   // A priority is a player's choice of goal, never a game action. Recalculate
@@ -1168,12 +1331,14 @@
     const reason=other?spot(other.c)+' pays '+other.gain+' in the same time.':setup(t);
     const title=(t.paid?'Buy ':'Aim for ')+spot(t.c)+'.';
     const benefit=count(t.gain,'point')+(t.paid?' now.':' in '+count(t.turns,'turn')+'.');
-    return tip(t,title,benefit,benefit+' '+reason);
+    const result=tip(t,title,benefit,benefit+' '+reason);
+    if(other) result.compareScore=spot(t.c)+' earns '+t.gain+' points. '+reason;
+    return result;
   }
 
   // A single teaching point before a decision. All projections use the open
   // table, this player's hand and publicly known opposing reservations.
-  function lesson(s,labels=[],changed=false) {
+  function lesson(s,labels=[],changed=false,focus=null) {
     if (s.over || s.turn!==0) return null;
     const ctx=context(s,'standard');
     const {me,board,available,rivals,reply,pending,leader}=ctx;
@@ -1262,6 +1427,9 @@
         (best?name(best.c)+' scores '+pts(best.gain)+' now.':'Check your fastest scoring reply.'));
     }
 
+    const closing=scoringPlan(ctx,linedUp,takes,spot);
+    if(closing) return closing;
+    if(focus?.action) return focus;
     const path=t=>name(t.c)+' ('+pts(t.gain)+(t.prize?' with '+t.prize.name:'')+')';
     const timing=t=>t.paid?'ready now':t.oneTake?'one take away':count(t.gap,'token')+' short';
     const setup=t=>'Take '+goods(t.take)+'. '+(sum(t.give)?'Return '+goods(t.give)+'. ':'');
@@ -1358,10 +1526,11 @@
     const score=t=>pts(t.gain)+(t.prize?' with '+t.prize.name:'');
     const compare=t=>spot(lead)+' gives you '+score(lead)+' in '+time(lead)+'. '+
       spot(t)+' gives you '+score(t)+' in '+time(t)+'. Both include the buy.';
-    function suggest(benefit,why){
+    function suggest(benefit,why,alt){
       const target=spot(lead);
       const items=goods(first.take).replace(/, ([^,]+)$/,' and $1');
-      return {...say('tempo','Take '+items+' for '+target+'.',why,first),benefit,target,steps:lead.steps,goal:lead.c.id};
+      return {...say('tempo','Take '+items+' for '+target+'.',why,first),benefit,target,steps:lead.steps,goal:lead.c.id,
+        compareScore:alt?target+' earns '+score(lead)+'. '+spot(alt)+' earns '+score(alt)+' in the same time.':''};
     }
     if(sameTime.length){
       const alt=sameTime.find(upgrade) || sameTime[0];
@@ -1370,7 +1539,7 @@
       const why='In '+time(lead)+' you can score '+score(lead)+' on '+spot(lead)+' or '+score(alt)+' on '+spot(alt)+'.'+
         (more?' The difference is '+more[i]+' extra '+colors[i]+'.':'')+
         (lead.c.bonus===alt.c.bonus?' Both give the same discount.':'');
-      return suggest('Earn '+count(lead.gain-alt.gain,'more point')+' than '+spot(alt)+' in '+time(lead)+'.',why);
+      return suggest('Earn '+count(lead.gain-alt.gain,'more point')+' than '+spot(alt)+' in '+time(lead)+'.',why,alt);
     }
     if(slower){
       const saved=slower.turns-lead.turns;
@@ -1400,6 +1569,33 @@
       const choices=correct?[other,right]:[right,other];
       return {prompt,choices,correct,why,clue};
     }
+    if(cue?.kind==='closing'){
+      const {cards,sequence,pair}=cue;
+      const [a,b]=cards;
+      const shared=b && !me.tokens[5] ? a.missing.findIndex((v,i)=>v && b.missing[i]) : -1;
+      const other=b?colors.findIndex((_,i)=>!!a.missing[i]!==!!b.missing[i]):-1;
+      const n=sequence.length;
+      const collects=n-cards.length;
+      if(pair){
+        const {anchor,points,full,price,right,rightPoints,other,otherPoints}=pair;
+        const reason=price<full?'Your discounts cut its price from '+full+' to '+price+'.':'';
+        const clue='You have '+me.score+'. '+anchor+' adds '+points+'. '+reason;
+        const why=shared>=0?' '+a.spot+' and '+b.spot+' both need '+colors[shared]+'.':'';
+        const q=ask('Which card pairs with '+anchor+' to reach '+s.target+'?',
+          right+' (+'+rightPoints+')',other+' (+'+otherPoints+')',cue.comparison+why,clue);
+        return {...q,comparePair:true};
+      }
+      if(shared>=0 && other>=0 && collects>1){
+        const why=a.missing[shared]===b.missing[shared]
+          ? 'Both cards still need '+a.missing[shared]+' '+colors[shared]+' each.'
+          : a.spot+' needs '+a.missing[shared]+' '+colors[shared]+' and '+b.spot+' needs '+b.missing[shared]+'.';
+        return ask('Which good is missing from both?',colors[shared],colors[other],
+          [why,cue.comparison].filter(Boolean).join(' '));
+      }
+      const math=(collects?count(collects,'take')+' + ':'')+count(cards.length,'buy')+' = '+count(n,'turn')+'.';
+      return ask('How many turns would it take?',count(n,'turn'),count(n-1,'turn'),
+        [math,cue.comparison].filter(Boolean).join(' '));
+    }
     const focus=cue?.focus;
     const patron=s.charters.find(p=>p.id===focus?.patron);
     const card=available.find(c=>c.id===(focus?.id || cue?.goal || cue?.action?.id));
@@ -1428,9 +1624,9 @@
       const rivalCard=board.find(c=>c.id===cue.contested);
       const i=cue.scarce;
       const other=colors.find((_,k)=>k!==i && s.bank[k] && !rivalCard.cost[k]);
-      if(other) return ask('Which good do you both need?',colors[i],other,
-        colors[i]+' helps you pay for '+spot(card)+' and a rival pay for '+spot(rivalCard)+'.',
-        'Compare your '+spot(card)+' with a rival’s '+spot(rivalCard)+'.');
+      if(other) return ask('Which good helps both cards?',colors[i],other,
+        colors[i]+' helps you pay for '+spot(card)+'. A rival could use it for '+spot(rivalCard)+'.',
+        spot(card)+' offers '+count(card.points,'point')+' next turn. A rival is one take from '+spot(rivalCard)+' ('+count(rivalCard.points,'point')+').');
     }
     if(['threat','block','race'].includes(cue?.kind) || cue?.action?.type==='reserve'){
       const threat=reply.filter(r=>r.gain && board.includes(r.card)).sort((a,b)=>b.score-a.score)[0];
@@ -1454,11 +1650,19 @@
           'Include any patron you earn.');
       }
     }
+    if(!late && !focus && s.rules>=5 && (s.round%3===2 || cue?.kind==='midgame')){
+      const single=s.rows[2].find(c=>c && c.cost.filter(Boolean).length===1 && supplyGap(s,c));
+      if(single){
+        const {label,gap,math,why}=supplyGap(s,single);
+        return ask('How short are you on '+spot(single)+'?',gap+' '+label,(gap+1)+' '+label,
+          why,spot(single)+' scores '+single.points+'. '+math);
+      }
+    }
     if(cue?.steps?.length && (focus || late || s.round%3!==2)){
       const n=cue.steps.length;
       const q=ask('How many turns to buy '+spot(card)+'?',count(n+1,'turn'),count(n===1?3:n,'turn'),
         count(n,'take')+' + 1 buy = '+count(n+1,'turn')+'.',
-        'Assume the bank and card stay available.');
+        cue.compareScore || count(card.points,'point')+' on '+spot(card)+'. Assume the card and goods stay available.');
       q.missing=card.cost.map((v,i)=>Math.max(0,v-me.bonus[i]-me.tokens[i]));
       return q;
     }
@@ -1494,6 +1698,7 @@
   }
 
   const bot = {
+    supplyGap,
     question,
     lastChance,
     priority,
