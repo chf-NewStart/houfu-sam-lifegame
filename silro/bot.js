@@ -1,0 +1,745 @@
+/* Deterministic, public-information opponent and move coach. */
+(function (root) {
+  'use strict';
+
+  const game = typeof module === 'object' && module.exports ? require('./engine.js') : root.Aurelia;
+  const colors = ['Porcelain', 'Glass', 'Tea', 'Spices', 'Gem'];
+  // Keep a rival's private slot occupied, but never let a simulation buy it.
+  const unknown = { blind: true, cost: Array(5).fill(Infinity) };
+  const sum = list => list.reduce((a, b) => a + b, 0);
+  const count = (n, unit) => n + ' ' + unit + (n === 1 ? '' : 's');
+  const printed = card => (card.points ? card.points + '-point ' : '') + colors[card.bonus] + ' card';
+
+  // Evaluate the current deal only. Never run a draw or reveal a rival's blind reserve.
+  function options(state) {
+    const result = [];
+    const seen = new Set();
+    for (const move of game.moves(state)) {
+      for (const give of game.discards(state, move)) {
+        if (move.type === 'take') {
+          // Different takes followed by returns can produce the exact same position.
+          const delta = move.take.map((x, i) => x - give[i]);
+          const key = delta.join();
+          if (seen.has(key)) continue;
+          seen.add(key);
+        }
+        const action = give.some(Boolean) ? { ...move, give } : move;
+        result.push(action);
+      }
+    }
+    return result;
+  }
+
+  function shortfall(bonus, charter) {
+    let n = 0;
+    for (let i = 0; i < 5; i++) n += Math.max(0, charter.cost[i] - bonus[i]);
+    return n;
+  }
+
+  function award(bonus, charters) {
+    let best = null;
+    for (const charter of charters) {
+      if ((!best || charter.points > best.points) && !shortfall(bonus, charter)) best = charter;
+    }
+    return best;
+  }
+
+  // Nearer charters are worth much more than aimless diversification.
+  function charterValue(bonus, charters) {
+    let best = 0, other = 0;
+    for (const charter of charters) {
+      const missing = shortfall(bonus, charter);
+      const value = charter.points * (1 - missing / sum(charter.cost)) ** 3;
+      other += value;
+      best = Math.max(best, value);
+    }
+    return best * 0.55 + other * 0.15;
+  }
+
+  function addBonus(bonus, card) {
+    const result = bonus.slice();
+    result[card.bonus]++;
+    return result;
+  }
+
+  // Count the fee after discounts and estimate how many collection turns are
+  // still needed. A concentrated cost can be slower than a larger mixed one.
+  function route(card, bonus, tokens, bank) {
+    let price = 0, shortage = 0, bottleneck = 0, unavailable = 0;
+    for (let i = 0; i < 5; i++) {
+      const fee = Math.max(0, card.cost[i] - bonus[i]);
+      const need = Math.max(0, fee - tokens[i]);
+      price += fee;
+      shortage += need;
+      bottleneck = Math.max(bottleneck, need - (need > 1 && bank[i] >= 4 ? 0.65 : 0));
+      unavailable += Math.max(0, need - bank[i]);
+    }
+    const gap = Math.max(0, shortage - tokens[5]);
+    const turns = gap ? Math.max(Math.ceil(gap / 3), bottleneck - tokens[5], gap * 0.45) : 0;
+    return {
+      price, gap,
+      turns: turns + Math.max(0, unavailable - tokens[5]) * 1.45 + Math.max(0, price - 10) * 2
+    };
+  }
+
+  function resourceValue(tokens) {
+    const n = sum(tokens);
+    return 0.21 * n + 0.16 * tokens[5] - 0.1 * Math.max(0, n - 7);
+  }
+
+  // The earlier a discount arrives and the more usable costs it matches,
+  // the more productive it will be over the remainder of the race.
+  function income(bonus, cards, horizon) {
+    return bonus.map((n, i) => {
+      let demand = 0;
+      for (const card of cards) if (card.cost[i] > n) demand++;
+      return horizon * (0.95 + 0.095 * demand - 0.19 * Math.min(n, 4));
+    });
+  }
+
+  function outlook(cards, bonus, tokens, bank, charters, pointsLeft, engine, rivalReady) {
+    const base = charterValue(bonus, charters);
+    const benefits = bonus.map((_, i) => {
+      const raised = bonus.slice();
+      raised[i]++;
+      return engine[i] + charterValue(raised, charters) - base;
+    });
+    let best = 0, next = 0, goal = null;
+    for (const card of cards) {
+      const path = route(card, bonus, tokens, bank);
+      const reward = card.points + benefits[card.bonus] - 0.18 * path.price;
+      let merit = reward / (1 + path.turns * 0.82 + path.gap * 0.14);
+      if (rivalReady.has(card)) merit *= 0.32;
+      if (card.points >= pointsLeft && !path.gap) merit += 1.45;
+      if (merit > best) {
+        next = best;
+        best = merit;
+        goal = { card, ...path };
+      } else next = Math.max(next, merit);
+    }
+    return { value: 0.55 * best + 0.17 * next, goal };
+  }
+
+  // Compare points first and use fewer purchases to break ties.
+  function margin(a, b) {
+    return a.score - b.score || Math.sign(b.bought - a.bought) * 0.25;
+  }
+
+  // All immediately possible scoring replies, including a charter claimed
+  // without a purchase. No replacement card is assumed to be known.
+  function replies(rival, charters) {
+    const { player, ready, seat, later } = rival;
+    const results = [];
+    for (const card of [null, ...ready]) {
+      const bonus = card ? addBonus(player.bonus, card) : player.bonus;
+      const charter = award(bonus, charters);
+      const gain = (card?.points || 0) + (charter?.points || 0);
+      const cost = card ? resourceValue(game.payment(player, card)) : 0;
+      results.push({
+        seat, later, card, charter, gain, score: player.score + gain, bought: player.bought.length + Number(!!card),
+        threat: gain + (card ? 1.15 - cost : 0)
+      });
+    }
+    return results;
+  }
+
+  const opponent = (state, seat, lower = false) => state.players.length === 2
+    ? (lower ? 'your opponent' : 'Your opponent') : 'Player ' + (seat + 1);
+  const finalTurns = n => n === 1 ? 'One player still has a turn.' : n + ' players still have a turn each.';
+
+  function context(state, level) {
+    const me = state.players[state.turn];
+    const size = state.players.length;
+    // Seats after us act in this round. The others cannot act again if it ends here.
+    const pending = (state.first - state.turn - 1 + size) % size;
+    const board = state.rows.flat().filter(Boolean);
+    const available = [...board, ...me.reserved.filter(c => c !== unknown)];
+    const rivals = Array.from({length: size - 1}, (_, i) => {
+      const seat = (state.turn + i + 1) % size;
+      const player = state.players[seat];
+      const known = [...board, ...player.reserved.filter(c => !c.blind)];
+      return { seat, player, later: i < pending, score: player.score, bought: player.bought.length,
+        ready: known.filter(c => game.payment(player, c)) };
+    });
+    const leader = rivals.reduce((a, b) => margin(b, a) > 0 ? b : a);
+    const active = leader.score >= state.target ? rivals.slice(0, pending) : rivals;
+    const ready = new Set(active.flatMap(r => r.ready));
+    const horizon = Math.max(0.08, 1 - Math.max(me.score, leader.score) / state.target);
+    const engine = income(me.bonus, available, horizon);
+    const reply = active.flatMap(r => replies(r, state.charters));
+    return { state, me, rivals, leader, pending, active, board, available, ready, engine, reply, level };
+  }
+
+  // An award removes a patron from every rival's options. A newly drawn
+  // patron or market card is deliberately absent from this projection.
+  function responses(ctx, remaining) {
+    return remaining === ctx.state.charters ? ctx.reply : ctx.active.flatMap(r => replies(r, remaining));
+  }
+
+  function buyer(ctx, card) {
+    return ctx.reply.filter(r => r.card === card).sort((a, b) => margin(b, a))[0];
+  }
+
+  function evaluate(ctx, action) {
+    const {state, me, leader, available, ready, engine, level} = ctx;
+    const card = action.id ? available.find(c => c.id === action.id) : null;
+    const buying = action.type === 'buy';
+    const reserve = action.type === 'reserve' || action.type === 'blind';
+    const bonus = buying ? addBonus(me.bonus, card) : me.bonus;
+    const tokens = me.tokens.slice();
+    const bank = state.bank.slice();
+    const paid = buying ? game.payment(me, card) : null;
+    for (let i = 0; i < 6; i++) {
+      const gold = i === 5 && reserve && bank[5] ? 1 : 0;
+      const delta = (action.take?.[i] || 0) + gold - (action.give?.[i] || 0) - (paid?.[i] || 0);
+      tokens[i] += delta;
+      bank[i] -= delta;
+    }
+
+    const charter = award(bonus, state.charters);
+    const remaining = charter ? state.charters.filter(c => c !== charter) : state.charters;
+    const score = me.score + (buying ? card.points : 0) + (charter?.points || 0);
+    const mine = { score, bought: me.bought.length + Number(buying) };
+    const choices = buying ? available.filter(c => c !== card) : available;
+    // Reservation turns a contested card into a guaranteed option for its owner.
+    const contested = new Set(ready);
+    if (card) contested.delete(card);
+    const plans = outlook(choices, bonus, tokens, bank, remaining, state.target - score, engine, contested);
+
+    let counter = null, thisRound = null;
+    let danger = 0;
+    for (const response of responses(ctx, remaining)) {
+      if (card && response.card === card) continue;
+      if (!counter || margin(response, counter) > 0) counter = response;
+      if (response.later && (!thisRound || margin(response, thisRound) > 0)) thisRound = response;
+      danger = Math.max(danger, response.threat);
+    }
+
+    let value = score + (buying ? engine[card.bonus] : 0) + charterValue(bonus, remaining);
+    value += resourceValue(tokens) + plans.value;
+    if (reserve) value -= 0.08 * me.reserved.length + (card ? 0 : 0.4);
+    if (action.type === 'take' && tokens.every((v, i) => me.tokens[i] === v)) value -= 4;
+    if (level === 'expert') {
+      value += buying ? 0.35 : 0;
+      value -= 0.32 * Math.max(0.95, danger);
+      if (score >= state.target - 3 && plans.goal && !plans.goal.gap) {
+        const closing = plans.goal.card;
+        const next = award(addBonus(bonus, closing), remaining);
+        if (score + closing.points + (next?.points || 0) >= state.target) value += 0.75;
+      }
+    } else if (level === 'standard') {
+      value += buying ? 0.4 : 0;
+      value -= 0.08 * danger;
+    } else {
+      value += buying ? 0.65 : 0;
+      value -= plans.value * 0.65;
+    }
+
+    // Compare against both the highest standing score and every seat yet
+    // to act. Never grant a second turn to an earlier finisher.
+    if (thisRound?.score >= state.target) counter = thisRound;
+    if (score >= state.target || leader.score >= state.target) {
+      const end = thisRound && margin(thisRound, leader) > 0 ? thisRound : leader;
+      const diff = margin(mine, end);
+      value = Math.sign(diff) * 500 + 5 * diff + score + (diff ? 0 : 50);
+    } else if (level !== 'easy' && counter.score >= state.target) {
+      // An earlier seat can only finish in the following round. In that
+      // case we would have one more purchase before scoring.
+      let best = mine;
+      if (!counter.later) {
+        const left = remaining.filter(c => c !== counter.charter);
+        for (const c of [null, ...choices]) {
+          if (c && (c === counter.card || !game.payment({bonus, tokens}, c))) continue;
+          const awardNext = award(c ? addBonus(bonus, c) : bonus, left);
+          const final = { score: score + (c?.points || 0) + (awardNext?.points || 0),
+            bought: mine.bought + Number(!!c) };
+          if (margin(final, best) > 0) best = final;
+        }
+      }
+      const diff = margin(best, counter);
+      if (diff < 0) value = -500 + 5 * diff + best.score + 0.05 * value;
+      else if (diff === 0) value = 50;
+    }
+    return { action, card, charter, score, bonus, tokens, bank, value };
+  }
+
+  function position(state, side, engine) {
+    const player = state.players[side];
+    const market = state.rows.flat().filter(Boolean);
+    const cards = [...market, ...player.reserved.filter(c => c !== unknown)];
+    const danger = new Set(market.filter(c => state.players.some((p, i) => i !== side && game.payment(p, c))));
+    const plans = outlook(cards, player.bonus, player.tokens, state.bank, state.charters, state.target - player.score, engine, danger);
+    return player.score + player.bonus.reduce((sum, n, i) => sum + n * engine[i], 0) +
+      resourceValue(player.tokens) + charterValue(player.bonus, state.charters) + plans.value;
+  }
+
+  // Play out a short sequence of likely replies on a copy of the visible
+  // market. Empty decks prevent hypothetical turns from observing any draw.
+  function lookAhead(ctx, ranked) {
+    const { state, engine } = ctx;
+    const side = state.turn;
+    const players = state.players.map((p, i) => i === side ? p :
+      {...p, reserved: p.reserved.map(c => c.blind ? unknown : c)});
+    const visible = {...state, decks: [[], [], []], charterDeck: [], players};
+    let best = ranked[0], bestValue = -Infinity;
+    for (const candidate of ranked.slice(0, 7)) {
+      if (candidate.action.type === 'blind' || candidate.value < ranked[0].value - 1.1) continue;
+      let next = game.apply(visible, candidate.action);
+      let followUp = null;
+      for (let i = 0; i < 2 * players.length - 1 && !next.over; i++) {
+        const reply = context(next, 'expert');
+        let top = null;
+        for (const move of options(next)) {
+          const result = evaluate(reply, move);
+          if (!top || result.value > top.value) top = result;
+        }
+        if (next.turn === side && top.action.type === 'buy') followUp = top.card;
+        next = game.apply(next, top.action);
+      }
+      const strongest = Math.max(...ctx.rivals.map(r => position(next, r.seat, engine)));
+      let value = position(next, side, engine) - strongest;
+      if (next.over) value += next.winner === side ? 6 : next.winners.includes(side) ? 0 : -6;
+      value += 0.85 * candidate.value;
+      if (value > bestValue) {
+        best = { ...candidate, followUp };
+        bestValue = value;
+      }
+    }
+    return best;
+  }
+
+  function decide(state, level) {
+    if (state.over) return null;
+    const ctx = context(state, level);
+    const ranked = options(state).map(action => evaluate(ctx, action)).sort((a, b) => b.value - a.value);
+    if (level === 'expert' && ranked.length > 1 && Math.abs(ranked[0].value) < 40) {
+      return { ...lookAhead(ctx, ranked), ctx };
+    }
+    let choice = 0;
+    if (level === 'easy' && ranked.length && ranked[0].value < 100) {
+      // Relaxed play varies among the top moves. Rewinding a turn stays deterministic.
+      const count = Math.min(5, ranked.filter(r => r.value > ranked[0].value - 1.3).length);
+      choice = (state.ply * 13 + ctx.board.length + sum(ctx.me.tokens)) % count;
+    }
+    return ranked[choice] ? { ...ranked[choice], ctx } : null;
+  }
+
+  function explainTake({ctx, tokens, bank, followUp}) {
+    const { me, state, available } = ctx;
+    let goal = null, best = -Infinity;
+    for (const card of available) {
+      const before = route(card, me.bonus, me.tokens, state.bank);
+      const after = route(card, me.bonus, tokens, bank);
+      const progress = before.gap - after.gap;
+      if (progress <= 0 || after.price > 10) continue;
+      const value = (card === followUp ? 10 : 0) + progress + card.points * 0.55 - after.turns - after.gap * 0.35;
+      if (value > best) {
+        best = value;
+        goal = { card, ...after };
+      }
+    }
+    if (!goal) return 'You keep ' + count(sum(tokens), 'token') + ' available for your next purchase.';
+    if (!goal.gap) {
+      return 'You can afford the ' + printed(goal.card) + ' next turn' +
+        (me.reserved.includes(goal.card) ? ' from your reserve.' : ' if it stays in the market.');
+    }
+    const missing = [];
+    goal.card.cost.forEach((n, i) => {
+      const need = n - me.bonus[i] - tokens[i];
+      if (need > 0) missing.push(need + ' ' + colors[i]);
+    });
+    if (!tokens[5] && missing.length <= 2) {
+      return 'You still need ' + missing.join(' and ') + ' to buy the ' + printed(goal.card) + '.';
+    }
+    return 'Your tokens now cover ' + (goal.price - goal.gap) + ' of the ' + goal.price +
+      ' needed for the ' + printed(goal.card) + '.';
+  }
+
+  function explain(result) {
+    const { ctx, action, card, charter, score, bonus, tokens, followUp } = result;
+    const { me, ready, leader, state, pending } = ctx;
+    const gain = score - me.score;
+    const buy = action.type === 'buy';
+    if (charter) {
+      return 'You claim ' + charter.name + ' for ' + count(charter.points, 'point') +
+        (buy && card.points ? ' and gain ' + count(gain, 'point') + ' in total.' : '.');
+    }
+    if (buy && score >= state.target) {
+      return 'This takes you to ' + score + ' points. ' +
+        (!pending ? 'You close the round immediately.' :
+          state.players.length === 2 ? 'Your opponent gets one last reply.' : finalTurns(pending));
+    }
+    if (leader.score >= state.target) {
+      return 'This is your final turn. Your highest available score is ' + count(score, 'point') + '.';
+    }
+    if (card && ready.has(card)) {
+      const threat = buyer(ctx, card);
+      if (threat.gain) {
+        return opponent(state, threat.seat) + ' can reach ' + threat.score + ' points with this card next turn. ' +
+          (buy ? 'Buy it first to keep the discount.' : 'Reserving it blocks that purchase.');
+      }
+    }
+    if (buy) {
+      const needs = state.charters.filter(c => shortfall(me.bonus, c) > shortfall(bonus, c));
+      needs.sort((a, b) => shortfall(bonus, a) - shortfall(bonus, b));
+      if (needs.length && shortfall(bonus, needs[0]) <= 2) {
+        const next = needs[0];
+        return 'The ' + colors[card.bonus] + ' discount leaves you ' + count(shortfall(bonus, next), 'discount') +
+          ' away from ' + next.name + ' (' + count(next.points, 'point') + ').';
+      }
+      const useful = ctx.available.filter(c => c !== card && c.cost[card.bonus] > me.bonus[card.bonus]);
+      if (useful.length) {
+        return 'The permanent ' + colors[card.bonus] + ' discount lowers the cost of ' +
+          count(useful.length, 'other card') + ' you can see.';
+      }
+      return 'You keep ' + count(sum(tokens), 'token') + ' and gain a permanent ' + colors[card.bonus] + ' discount.';
+    }
+    if (action.type === 'reserve' && card) {
+      const path = route(card, me.bonus, tokens, result.bank);
+      if (!path.gap) return 'The reserved ' + printed(card) + ' is affordable next turn and safe from ' +
+        (state.players.length === 2 ? 'your opponent.' : 'the other players.');
+      if (followUp && !game.payment(me, followUp)) {
+        return 'Silk fills the gap for the ' + printed(followUp) + ' while this reservation protects your target.';
+      }
+      if (path.price > 10) return 'Protect this card while you build enough discounts to bring its cost down to 10.';
+      return 'You lock in the ' + printed(card) + ' and need ' + count(path.gap, 'more token') + ' to buy it.';
+    }
+    if (action.type === 'blind') return 'A blind reservation gives you a private option for a later turn.';
+    if (action.type === 'pass') return 'No other legal move is available.';
+    return explainTake(result);
+  }
+
+  // Review a completed choice before committing it. evaluate() accounts for
+  // returns, payment and patrons without drawing a single replacement.
+  function review(ctx, move, locations) {
+    const name = c => locations?.[c.art] || printed(c);
+    const { state, me, leader, pending, ready, available } = ctx;
+    const { action, card, charter, score, bonus, tokens, bank } = move;
+    const buying = action.type === 'buy';
+    const reserving = action.type === 'reserve' || action.type === 'blind';
+    const multi = state.players.length > 2;
+    const finish = score >= state.target || leader.score >= state.target;
+    const mine = { score, bought: me.bought.length + Number(buying) };
+    const remaining = state.charters.filter(c => c !== charter);
+    const discount = color => 'a ' + color + ' discount';
+    const payoff = c => c.points ? count(c.points, 'point') : discount(colors[c.bonus]);
+    const gainedGold = tokens[5] > me.tokens[5];
+    const slots = me.reserved.length + Number(reserving) - Number(buying && me.reserved.includes(card));
+
+    // Compare the same visible opportunities before and after the choice.
+    const targets = available.filter(c => !buying || c !== card).map(c => {
+      const before = route(c, me.bonus, me.tokens, state.bank);
+      const after = route(c, bonus, tokens, bank);
+      const progress = before.gap - after.gap;
+      const merit = (c === move.followUp ? 10 : 0) + progress + c.points * 0.6 - after.turns - after.gap * 0.35;
+      const patron = before.gap ? null : award(addBonus(me.bonus, c), state.charters);
+      return { card: c, ...after, before, progress, merit, patron, points: c.points + (patron?.points || 0) };
+    });
+    const opened = targets.filter(t => !t.gap && t.progress > 0)
+      .sort((a, b) => b.card.points - a.card.points || a.price - b.price);
+    const scoring = opened.filter(t => t.card.points > 0);
+    const closer = targets.filter(t => t.progress > 0 && t.price <= 10)
+      .sort((a, b) => b.merit - a.merit)[0];
+    const goal = opened[0] || closer;
+    const paid = sum(me.tokens) - sum(tokens);
+    const spentGold = Math.max(0, me.tokens[5] - tokens[5]);
+    // Tie the explanation to the actual purchase discussed. Taking goods can
+    // set up a discount, but the discount only exists once the card is bought.
+    const focus = buying ? card : reserving && (ready.has(card) || !gainedGold || !opened.length)
+      ? card : goal?.card;
+    const focusId = !finish && focus ? focus.id : null;
+    function discountBenefit(c) {
+      const color = colors[c.bonus];
+      const saved = available.filter(other => other !== c && other.cost[c.bonus] > me.bonus[c.bonus])
+        .sort((a,b) => {
+          const rank = t => (t.points ? 20 : 0) + t.points -
+            route(t, me.bonus, tokens, bank).gap + (me.reserved.includes(t) ? 2 : 0);
+          return rank(b) - rank(a);
+        })[0];
+      const aim = state.charters.filter(p => p.cost[c.bonus] > me.bonus[c.bonus])
+        .sort((a,b) => shortfall(me.bonus,a) - shortfall(me.bonus,b) || b.points - a.points)[0];
+      const subject = buying ? 'This saves' : 'Buying ' + name(c) + ' would save';
+      if (saved) return subject + ' 1 ' + color + ' on ' + name(saved) +
+        (saved.points ? ' (' + count(saved.points, 'point') + ')' : '') + '.';
+      if (aim) return 'The ' + color + ' discount would advance ' + aim.name + ' (' + count(aim.points,'point') + ').';
+      return 'An extra ' + color + ' discount helps no current card or patron.';
+    }
+
+    function consequence() {
+      if (charter) {
+        const patron = charter.name + ' adds ' + count(charter.points, 'point');
+        return patron + (buying && card.points ? ' for ' + (score - me.score) + ' total this turn.' : ' this turn.');
+      }
+      if (finish && score === me.score) return 'This is your final action and adds no points.';
+      if (buying) {
+        if (card.points) {
+          const fee = paid ? ' for ' + count(paid, 'token') : ' without spending tokens';
+          return name(card) + ' earns ' + count(card.points, 'point') + fee +
+            (spentGold ? ', including ' + count(spentGold, 'silk token') + '.' : '.');
+        }
+        return discountBenefit(card);
+      }
+      if (reserving) {
+        const gold = gainedGold ? ' and gain 1 silk token' : '';
+        if (card && ready.has(card)) return 'You block ' + opponent(state, buyer(ctx, card).seat, true) +
+          ' from buying ' + name(card) + ' for ' + payoff(card) + gold + '.';
+        if (gainedGold && opened.length) return 'The silk token makes ' + name(goal.card) + ' affordable for ' + payoff(goal.card) + '.';
+        const subject = card ? name(card) + ' (' + payoff(card) + ')' : 'a blind card';
+        return 'You secure ' + subject + ' for later' + gold + '.';
+      }
+      if (action.type === 'pass') return 'There is no other legal move.';
+      if (tokens.every((n, i) => n === me.tokens[i])) return 'Returning the same tokens leaves your hand unchanged.';
+      if (scoring.length > 1) {
+        return 'You can now afford ' + scoring.length + ' scoring cards, including ' +
+          name(goal.card) + ' (' + count(goal.card.points, 'point') + ').';
+      }
+      if (opened.length && !goal.card.points) return name(goal.card) + ' becomes affordable. ' + discountBenefit(goal.card);
+      if (opened.length) return 'You can now afford ' + name(goal.card) + ' for ' + payoff(goal.card) + '.';
+      if (closer) return 'Your tokens cover ' + (closer.price - closer.gap) + ' of the ' +
+        closer.price + ' needed for ' + name(closer.card) + ' (' + payoff(closer.card) + ').';
+      return 'You end with ' + count(sum(tokens), 'token') + ' and no new affordable cards.';
+    }
+
+    // What this turn gives up, accounting for the new discount and any silk.
+    // A foregone purchase is a real option now, never a predicted future draw.
+    function tradeoff() {
+      const gain = score - me.score;
+      const payable = targets.filter(t => !t.before.gap).sort((a, b) => b.points - a.points);
+      const other = payable[0];
+      if (other && other.points > gain) {
+        const source = name(other.card) + (other.patron ? ' with ' + other.patron.name : '');
+        const more = count(other.points - gain, 'more point');
+        if (!finish && other.gap) {
+          return source + ' would score ' + more + ' now. You end up ' + count(other.gap, 'token') + ' short.';
+        }
+        return source + ' would score ' + more + ' this turn.';
+      }
+      if (finish) {
+        if (pending) return 'Your score stops at ' + score +
+          (multi ? '. ' + finalTurns(pending) : ' before your opponent’s final turn.');
+        if (buying) return 'This uses your last turn, so the ' + colors[card.bonus] + ' discount has no future value.';
+        return 'The round ends here. Any tokens you keep go unused.';
+      }
+      const lost = payable.find(t => t.gap);
+      if (lost) return name(lost.card) + ' was affordable. This leaves you ' + count(lost.gap, 'token') + ' short.';
+      if (spentGold) return 'Replacing ' + count(spentGold, 'silk token') + ' takes ' + count(spentGold, 'reservation turn') + '.';
+      const delayed = targets.filter(t => t.progress < 0 && t.price <= 10 && t.card.points)
+        .sort((a, b) => a.before.gap - b.before.gap || b.card.points - a.card.points)[0];
+      if (delayed) return name(delayed.card) + ' (' + payoff(delayed.card) + ') goes from ' +
+        delayed.before.gap + ' to ' + count(delayed.gap, 'token') + ' short.';
+      if (reserving) {
+        if (slots === 3) return 'This fills your last slot. You must buy a reserved card to free it.';
+        if (card && game.payment(me, card)) return 'You spend a turn reserving ' + name(card) + ' when you could buy it now.';
+        const room = 10 - sum(me.tokens);
+        const take = Math.min(room, 3, state.bank.slice(0, 5).filter(Boolean).length);
+        const fewer = take - (sum(tokens) - sum(me.tokens));
+        if (fewer > 0) return 'You use slot ' + slots + ' of 3 and collect ' + count(fewer, 'fewer token') + ' than taking goods.';
+        return 'This ties up a slot until purchase, leaving ' + count(3 - slots, 'free slot') + '.';
+      }
+      if (buying) {
+        if (!paid) return 'The extra purchase counts against you if the final scores tie.';
+        return 'Replacing ' + count(paid, 'token') + ' takes at least ' + count(Math.ceil(paid / 3), 'turn') + '.';
+      }
+      if (action.type === 'pass') return opponent(state, ctx.rivals[0].seat) + ' gets the next move while your hand stays unchanged.';
+      if (tokens.every((n, i) => n === me.tokens[i])) return 'You give ' + (multi ? 'each rival' : 'your opponent') +
+        ' a full turn without gaining a token.';
+      if (goal?.gap) {
+        const turns = 1 + Math.ceil(goal.gap / 3);
+        return 'You need at least ' + turns + ' more turns to cover the last ' + count(goal.gap, 'token') +
+          ' and buy ' + name(goal.card) + '.';
+      }
+      if (goal && !me.reserved.includes(goal.card)) {
+        const canBuy = buyer(ctx, goal.card);
+        const threat = canBuy || ctx.active.find(r => r.player.reserved.length < 3);
+        if (threat) return opponent(state, threat.seat) + ' can ' + (canBuy ? 'buy ' : 'reserve ') +
+          name(goal.card) + ' before your next turn.';
+      }
+      if (other) return 'You postpone the ' + colors[other.card.bonus] + ' discount from ' + name(other.card) + ' by a turn.';
+      return 'You spend this turn collecting, leaving ' + count(10 - sum(tokens), 'free token space') + '.';
+    }
+
+    function watch() {
+      if (finish && !pending) {
+        if (leader.score !== score) return (score > leader.score ? 'You win ' : 'You lose ') + score + '–' + leader.score + ' on the final turn.';
+        const diff = leader.bought - mine.bought;
+        if (multi) {
+          if (diff < 0) return 'You lose the tie on purchases.';
+          if (!diff) return 'You share the win on ' + score + ' points.';
+        }
+        return diff ? (diff > 0 ? 'You win' : 'Your opponent wins') + ' the tie with fewer purchases.' : 'This ends in a draw.';
+      }
+      // Exclude the card and patron just removed, and any rival private draws.
+      const scoringReplies = responses(ctx, remaining).filter(r =>
+        r.gain && (!finish || r.later) && (!card || r.card !== card)).sort((a, b) => margin(b, a));
+      const reply = scoringReplies.find(r => r.later && r.score >= state.target) || scoringReplies[0];
+      if (reply) {
+        const source = reply.card ? name(reply.card) + (reply.charter ? ' and ' + reply.charter.name : '') : reply.charter.name;
+        return opponent(state, reply.seat) + ' can reach ' + reply.score + ' points with ' + source +
+          (finish ? multi ? ' on their final turn.' : ' on the final reply.' : ' next turn.');
+      }
+      if (finish) {
+        if (multi) return score < leader.score ? 'The lead is ' + leader.score + ' points. ' + finalTurns(pending) : finalTurns(pending);
+        return 'You reach ' + score + ' points. Your opponent gets one last turn.';
+      }
+      if (reserving && action.give?.[5]) return 'Returning the silk token gives up a way to cover a missing good.';
+      const near = remaining.filter(p => shortfall(bonus, p) === 1).sort((a, b) => b.points - a.points)[0];
+      if (near) {
+        const color = colors[near.cost.findIndex((n, i) => n > bonus[i])];
+        return 'One more ' + color + ' discount qualifies you for ' + near.name + ' (' + near.points + ' points).';
+      }
+      const target = reserving && card ? card : goal?.card;
+      if (target) {
+        const excess = route(target, bonus, tokens, bank).price - 10;
+        if (excess > 0) return name(target) + ' needs at least ' + count(excess, 'more discount') + ' to fit the 10-token limit.';
+        const need = target.cost.findIndex((n, i) => n > bonus[i] + tokens[i] + bank[i] + tokens[5]);
+        if (need !== -1) {
+          const remedy = bank[5] && slots < 3 ? 'Reserving for silk could help.' : 'Look for ' + discount(colors[need]) + '.';
+          return 'The bank is short on ' + colors[need] + ' for ' + name(target) + '. ' + remedy;
+        }
+      }
+      if (opened.length > 1) return name(opened[1].card) + ' is also affordable as a backup.';
+      if (reserving && !state.bank[5]) return 'The bank has no silk for this reservation.';
+      if (action.type === 'take' && sum(tokens) === 10) return 'You are at 10 tokens. Another take will require returns.';
+      return '';
+    }
+    let reason = consequence();
+    if (focusId && !focus.points && !buying && (reserving || !opened.length || charter)) {
+      reason += ' ' + discountBenefit(focus);
+    }
+    return { reason, cost: tradeoff(), watch: watch(), focusId };
+  }
+
+  function plan(state, locations) {
+    const best = decide(state, 'expert');
+    return best ? { action: best.action, ...review(best.ctx, best, locations) } : null;
+  }
+
+  function coach(state, action, locations) {
+    const best = decide(state, 'expert');
+    if (!best) return null;
+    const { ctx } = best;
+    const chosen = evaluate(ctx, action);
+    const same = action.type === best.action.type && chosen.card === best.card &&
+      action.tier === best.action.tier && chosen.tokens.every((n, i) => n === best.tokens[i]);
+    const feedback = review(ctx, same ? best : chosen, locations);
+    let alternative = null;
+    const final = !ctx.pending && (chosen.score >= state.target || ctx.leader.score >= state.target);
+    const settled = final && (chosen.score > ctx.leader.score ||
+      (chosen.score === best.score && (chosen.score !== ctx.leader.score || action.type === best.action.type)));
+    if (!same && !settled) {
+      const option = review(ctx, best, locations);
+      if (option.reason !== feedback.reason || option.cost !== feedback.cost || option.watch !== feedback.watch) {
+        alternative = { action: best.action, ...option };
+      }
+    }
+    return { ...feedback, alternative };
+  }
+
+  // Only the market that was on display, public balances and the completed
+  // purchase are fair game. Even a bot's own blind draw stays out of the chat.
+  function react(before, action, after, locations) {
+    const actor = before.turn, you = actor === 0;
+    const prev = before.players[actor], p = after.players[actor];
+    const market = before.rows.flat().filter(Boolean);
+    const card = market.find(c => c.id === action.id);
+    const name = c => locations?.[c.art] || printed(c);
+    const who = you ? 'You' : 'I', whose = you ? 'Your' : 'My';
+    const speak = (rank, line, tip, seat = actor || 1) => ({seat, rank, line, tip});
+    const pick = (...lines) => lines[(before.round + actor) % lines.length];
+    const points = p.score - prev.score;
+    const patron = p.charters.length > prev.charters.length && p.charters.at(-1);
+    if (patron) {
+      return speak(6, you ? patron.name + ' chose you. Ouch!' : patron.name + ' joined my caravan!',
+        patron.name + ' added ' + patron.points + ' points. ' + points + ' in all!');
+    }
+    if (prev.score < before.target && p.score >= before.target) {
+      return speak(6, who + ' hit ' + p.score + '! What a finish.',
+        after.over ? 'That was the last turn of the round.' : 'Only the rest of this round counts!');
+    }
+    // A real block requires a rival who could pay, including silk, before
+    // the card left the public market. Never infer a rival's intended move.
+    if (card) {
+      const blocked = you ? before.players.findIndex((r,i) => i && game.payment(r,card)) : 0;
+      if (blocked >= 0 && game.payment(before.players[blocked],card)) {
+        return speak(5, you ? pick('Hey, I could afford that!', 'One turn too late for me!', 'You beat me to it!') :
+          pick('Just in time!', 'Too slow, my friend.', 'I got there first!'),
+          (you ? 'You blocked me' : 'I blocked you') + ' at ' + name(card) + '!', actor || blocked);
+      }
+    }
+    if (action.type === 'buy') {
+      const bought = p.bought.at(-1), i = bought.bonus;
+      const near = before.charters.find(c => shortfall(prev.bonus,c) === 2 && shortfall(p.bonus,c) === 1);
+      if (near) {
+        const color = colors[near.cost.findIndex((v,k) => v > p.bonus[k])];
+        return speak(5, you ? 'Getting friendly with ' + near.name + '?' : 'Almost there, ' + near.name + '!',
+          who + ' need one more ' + color + ' card for ' + near.name + '.');
+      }
+      const useful = market.filter(c => c !== card && c.cost[i] > prev.bonus[i] && c.points)
+        .sort((a,b) => b.points - a.points);
+      const free = !sum(game.payment(prev,bought));
+      const line = free ? (you ? 'Free? I want that deal.' : 'Keep the change. All zero of it!') :
+        points ? (you ? pick('That one stings!', 'Nice haul!', 'Okay, I felt that.') :
+          pick('Pleasure doing business.', 'I’ll take those points!', 'Worth every coin.')) :
+          (you ? 'That discount adds up.' : 'A little cheaper every time.');
+      return speak(points >= 3 || free ? 4 : 2, line, useful.length ?
+        name(useful[0]) + ' costs ' + (you ? 'you' : 'me') + ' 1 less ' + colors[i] + '.' :
+        free ? whose + ' discounts paid the whole bill.' :
+        whose + ' ' + colors[i] + ' discount is now ' + p.bonus[i] + '.');
+    }
+    if (action.type === 'reserve' || action.type === 'blind') {
+      const blind = action.type === 'blind', kept = p.tokens[5] > prev.tokens[5];
+      const line = blind ? (you ? 'Going in blind? Bold.' : 'No peeking!') :
+        (you ? 'Saving that for later?' : 'Hands off. This one’s mine.');
+      const tip = !kept ? (!before.bank[5] ? 'No silk left for that reserve.' : 'That silk went straight back.') :
+        p.reserved.length === 3 ? whose + ' reserve is full. Buy to free a slot.' :
+        blind ? 'Free silk and the market stays put.' : who + ' got silk and locked in ' + name(card) + '.';
+      return speak(3,line,tip);
+    }
+    if (action.type === 'take') {
+      const last = after.bank.findIndex((v,i) => !v && action.take[i]);
+      if (last >= 0) {
+        const good = colors[last];
+        return speak(4, you ? 'The last ' + good + '? Really?' : 'I took the last ' + good + '!',
+          good + ' sold out. Silk can cover it.');
+      }
+      const ready = market.filter(c => game.payment(p,c) && !game.payment(prev,c))
+        .sort((a,b) => b.points - a.points);
+      if (ready.length) {
+        const shared = ready.find(c => game.payment(before.players[you ? 1 : 0],c));
+        if (shared) return speak(4, 'Race you to ' + name(shared) + '!', 'We can both afford ' + name(shared) + '.');
+        return speak(ready[0].points ? 3 : 2,
+          you ? pick('I see what you can buy!', 'Planning a shopping spree?', 'Got your eye on ' + name(ready[0]) + '?') :
+          pick('Now we’re in business.', 'My purse is ready.', 'Time to go shopping!'),
+          who + ' can now afford ' + name(ready[0]) + '.');
+      }
+      const pair = action.take.indexOf(2);
+      if (pair >= 0) {
+        return speak(1, 'Double ' + colors[pair] + '!', after.bank[pair] < 4 ?
+          colors[pair] + ' fell below 4. No pairs now.' : 'Still enough ' + colors[pair] + ' for a pair.');
+      }
+      const target = market.filter(c => c.points).map(c => ({
+        c, gap:route(c,p.bonus,p.tokens,after.bank).gap, was:route(c,prev.bonus,prev.tokens,before.bank).gap
+      })).filter(t => t.gap && t.gap < t.was).sort((a,b) => a.gap - b.gap)[0];
+      const line = you ? pick('Leaving any for me?', 'Packing light, I see.', 'A little of everything, huh?') :
+        pick('My camels can carry more.', 'I’m just browsing. For now.', 'I like to keep my options open.');
+      return speak(1,line,target ? who + ' need ' + target.gap + ' more for ' + name(target.c) + '.' :
+        who + ' have room for ' + count(10-sum(p.tokens),'more token') + '.');
+    }
+    return speak(1,'A quiet market today.',who + ' had no legal move.');
+  }
+
+  const bot = {
+    react,
+    coach,
+    plan,
+    choose(state, level = 'standard') {
+      return decide(state, level)?.action || null;
+    },
+    hint(state) {
+      const result = decide(state, 'expert');
+      return result ? { action: result.action, reason: explain(result) } : null;
+    }
+  };
+  root.AureliaBot = bot;
+  if (typeof module === 'object' && module.exports) module.exports = bot;
+})(globalThis);

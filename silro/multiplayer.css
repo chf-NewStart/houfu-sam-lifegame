@@ -1,0 +1,191 @@
+/* The two-player table keeps its original layout. Named containers let the same
+   seat adapt to a tall side rail, a half-width phone panel or a full home row. */
+[data-players="3"]{--seats:3;--patrons:4}
+[data-players="4"]{--seats:4;--patrons:5}
+:is([data-players="3"],[data-players="4"]){
+  --gap:clamp(5px,1.12dvh,13px);
+  --space:clamp(9px,1.15vw,19px);
+  height:min(var(--h),1090px);min-height:0;max-width:1480px;padding-bottom:var(--gap)
+}
+:is([data-players="3"],[data-players="4"]) main{
+  --side:clamp(270px,27vw,390px);--log:clamp(42px,6.3dvh,66px);
+  position:relative;grid-template-columns:minmax(0,1fr) var(--side);
+  grid-template-rows:minmax(0,1fr);gap:var(--space)
+}
+:is([data-players="3"],[data-players="4"]) .side{
+  grid-template-rows:repeat(var(--seats),minmax(0,1fr)) var(--log)
+}
+:is([data-players="3"],[data-players="4"]) .side>section:not(#log){container:seat / size}
+:is([data-players="3"],[data-players="4"]) #routes{
+  grid-template-columns:repeat(var(--patrons),minmax(0,1fr));gap:min(var(--gap),1vw)
+}
+:is([data-players="3"],[data-players="4"]) .route{
+  container:patron / size;grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-rows:repeat(2,minmax(0,1fr));padding:4px clamp(3px,.6vw,11px);gap:0 clamp(2px,.6vw,10px)
+}
+:is([data-players="3"],[data-players="4"]) .history{
+  flex-direction:row;align-items:center;gap:9px;padding:0 10px
+}
+:is([data-players="3"],[data-players="4"]) .logHead{width:auto;gap:5px;font-size:17px}
+:is([data-players="3"],[data-players="4"]) .logHead :is(span,.ico:last-child),
+:is([data-players="3"],[data-players="4"]) .entry:not(:first-child){display:none}
+:is([data-players="3"],[data-players="4"]) .logs{min-width:0}
+
+/* Portrait, name and points stay together. Very narrow plaques keep the
+   portrait and points, with the full name a tap away in the patron sheet. */
+@container patron (min-width:0px){
+  .route .seal{grid-area:1/1/3/2;width:min(31cqw,78cqh,70px)}
+  .route .routeName{grid-area:1/2;align-self:center;font-size:clamp(12px,12cqw,22px);line-height:1;overflow:hidden;text-overflow:ellipsis}
+  .routeName small{display:none}
+  .route .award{grid-area:1/3;align-self:center;font-size:clamp(13px,12cqw,22px);gap:2px}
+  .route .requirements{grid-area:2/2/3/4;font-size:min(11.1cqw,24cqh,18px);gap:.39em}
+}
+@container patron (max-width:112px){
+  .route .seal{grid-area:1/1;width:min(30cqw,46cqh)}
+  .route .routeName{font-size:clamp(11px,14cqw,15px)}
+  .route .award{font-size:clamp(12px,15cqw,16px)}
+  .route .award .ico{display:none}
+  .route .requirements{grid-area:2/1/3/4;justify-self:center;font-size:min(18.2cqw,24cqh,16px)}
+}
+@container patron (max-width:86px){
+  .route .routeName{display:none}
+  .route .seal{grid-area:1/1/2/3;justify-self:center;width:min(42cqw,46cqh)}
+  .route .award{justify-self:center}
+  .route .award .ico{display:block}
+  .route .requirements{gap:.32em;font-size:min(19.6cqw,24cqh,15px)}
+}
+
+/* Keep the gem, permanent discount and bank token in one vertical column. */
+@container seat (min-width:0px){
+  .player{
+    --head:clamp(20px,28cqh,43px);
+    grid-template:var(--head) minmax(0,1fr) / minmax(0,1fr) auto;
+    gap:clamp(2px,3.3cqh,8px) 5px;align-items:stretch;
+    padding:clamp(2px,4cqh,11px) clamp(4px,3.2cqw,13px)
+  }
+  .player .who{grid-area:1/1;display:flex;flex-direction:row;justify-content:start;gap:clamp(4px,2cqw,10px);min-width:0}
+  .player .who .portrait{width:var(--head);border-width:1px}
+  .player .identity{min-width:0;align-items:start;gap:0}
+  .player .identity b,.player .identity span{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .player .identity b{font:500 clamp(15px,6.4cqw,23px)/1.08 var(--serif)}
+  .player .identity span{font-size:clamp(11px,3.7cqw,14px);line-height:1.15}
+  .player .score{margin-left:auto;gap:3px}
+  .player .score b{font:600 clamp(16px,7.5cqw,26px)/1.1 var(--serif)}
+  .player .score .ico{font-size:clamp(12px,5cqw,19px)}
+  .player .score span{font-size:12px;margin-bottom:2px}
+  .player .reserves{grid-area:1/2;flex-direction:row;align-items:stretch;border:0;padding:0}
+  .player .reservedBtn{width:auto;min-width:31px;justify-content:center}
+  .player .rCount{display:flex;flex-direction:row;justify-content:center;align-items:center;gap:3px;
+    padding:0 3px;font-size:clamp(12px,4.7cqw,16px);line-height:1;color:var(--gold)}
+  .player .rCount .ico{display:block;font-size:1.13em}
+  .player .rLabel,.player .slots{display:none}
+  .player .inventory{grid-area:2/1/3/3;align-self:stretch;height:100%;min-width:0;
+    container-type:size;grid-template-columns:2.05fr repeat(6,minmax(0,1fr));gap:2px}
+  .player .labels,.player .column{grid-template-rows:56% 44%;min-height:0}
+  .player .labels{font-size:clamp(10px,4.1cqw,15px);line-height:1.15}
+  .player .labels>span:first-child,.player .labels small{display:none}
+  .player .labels>span:last-child{grid-area:1/1}
+  .player .labels>span:nth-child(2){grid-area:2/1}
+  .player .column{--w:min(10cqw,39cqh,41px);--symbol:min(5cqw,18cqh,20px);isolation:isolate;place-items:center}
+  .player .column:after{display:none}
+  .player .column b,.player .column b.none{display:grid;place-items:center;color:#fff;line-height:1;
+    font-size:clamp(10px,min(5cqw,21cqh),20px);font-weight:750;border:1px solid var(--edge);
+    text-shadow:0 1px 1px #0008}
+  .player .column b.none{color:#d3dbe4;opacity:.58}
+  .player .column .discount{grid-area:1/1;width:var(--w);height:calc(1.23 * var(--w));padding-top:4%;
+    border-radius:16%;background:linear-gradient(125deg,var(--mid),var(--sea))}
+  .player .column .coin{grid-area:2/1;width:var(--w);height:var(--w);border-radius:50%;background:radial-gradient(var(--mid),#111928)}
+  .player .column .gem{position:absolute;grid-area:1/1/2/2;right:calc(50% - var(--w) * .5 - var(--symbol) * .22);
+    top:calc(50% - var(--w) * .615 - var(--symbol) * .16);z-index:1;font-size:var(--symbol)}
+  .player .column.color5 .discount{display:none}
+  .player .column.color5 .gem{grid-area:1/1/2/2;align-self:end;justify-self:center;inset:auto auto 1px;transform:none}
+}
+@container seat (min-width:240px) and (min-height:136px){
+  .player{--head:min(22cqh,47px);grid-template:var(--head) minmax(0,1fr) min(20cqh,47px) / 100%}
+  .player .inventory{grid-column:1}
+  .player .reserves{grid-area:3/1;gap:6px}
+  .player .reservedBtn{width:24%;justify-content:start;font-size:clamp(11px,4.1cqw,15px)}
+  .player .rCount{display:none}
+  .player .rLabel{display:block}
+  .player .slots{display:flex;gap:6px;width:auto}
+  .player .slot{height:100%;padding-inline:4px}
+  .player .held .gem{font-size:min(11cqh,20px)}
+}
+@container seat (max-width:265px) or (max-height:120px){
+  .player .identity span,.player .score span{display:none}
+  .player .identity b{font:650 clamp(11px,6.6cqw,16px)/1.16 DM,sans-serif}
+  .player .score b{font:700 clamp(13px,7.5cqw,19px)/1 DM,sans-serif}
+}
+@container seat (max-width:253px){
+  .player .inventory{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .player .labels{display:none}
+  .player .column{--w:min(13cqw,39cqh);--symbol:min(7cqw,20cqh)}
+  .player .column b,.player .column b.none{font-size:clamp(10px,min(7.4cqw,23cqh),16px)}
+}
+@container seat (max-width:169px){
+  .player{column-gap:2px;padding-inline:3px}
+  .player .score{gap:1px}
+  .player .reservedBtn{min-width:25px}
+  .player .rCount{gap:1px;padding:0}
+}
+@container seat (min-width:510px){
+  .player{grid-template:100% / 23% minmax(0,1fr) 19%;padding:6px 2%;column-gap:1.5cqw}
+  .player .who{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;gap:4px 7px}
+  .player .who .portrait{grid-row:1/3;width:clamp(35px,7cqw,66px)}
+  .player .identity b{font-size:clamp(15px,2.85cqw,25px)}
+  .player .identity span{font-size:clamp(11px,1.6cqw,14px)}
+  .player .score{margin-left:0}
+  .player .inventory{grid-area:1/2}
+  .player .reserves{grid-area:1/3;flex-direction:column;justify-content:center;align-items:center;gap:6px}
+  .player .reservedBtn{justify-content:center;gap:6px}
+  .player .rLabel,.player .rCount{display:block}
+  .player .rCount .ico{display:none}
+  .player .slots{display:flex;flex:none;width:100%;height:min(46cqh,65px);gap:4px}
+  .player .slot{height:100%;justify-content:center;padding:0}
+  .player .slot.held b{display:none}
+}
+
+/* Stack the opponents over the market in portrait. The lower row holds
+   the active hand and, if present, the third opponent. */
+@media(max-width:970px) and (min-height:551px), (max-aspect-ratio:999/1000), (max-width:570px){
+  :is([data-players="3"],[data-players="4"]){
+    height:min(var(--h),218vw,1420px);max-width:1030px;--gap:clamp(4px,.8dvh,11px)
+  }
+  :is([data-players="3"],[data-players="4"]) header{margin-bottom:var(--gap)}
+  :is([data-players="3"],[data-players="4"]) :is(.table,.side){display:contents}
+  :is([data-players="3"],[data-players="4"]) main{
+    --hand:clamp(74px,calc(var(--h) * .14),166px);--log:clamp(36px,5.7dvh,60px);
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);
+    grid-template-rows:var(--hand) clamp(53px,calc(var(--h) * .088),96px)
+      minmax(0,1fr) clamp(54px,8.2dvh,88px) var(--hand) var(--log)
+  }
+  :is([data-players="3"],[data-players="4"]) #away{grid-area:1/1/2/2}
+  :is([data-players="3"],[data-players="4"]) #away2{grid-area:1/2/2/-1}
+  :is([data-players="3"],[data-players="4"]) #routes{grid-area:2/1/3/-1}
+  :is([data-players="3"],[data-players="4"]) #market{grid-area:3/1/4/-1}
+  :is([data-players="3"],[data-players="4"]) #bank{grid-area:4/1/5/-1}
+  :is([data-players="3"],[data-players="4"]) #home{grid-area:-3/1/-2/2}
+  [data-players="3"] #home{grid-column-end:-1}
+  [data-players="4"] #away3{grid-area:-3/2/-2/-1}
+  :is([data-players="3"],[data-players="4"]) #log{grid-area:-2/1/-1/-1}
+}
+@media(max-width:570px){
+  :is([data-players="3"],[data-players="4"]) #market .card .cost.n4{width:90%}
+  :is([data-players="3"],[data-players="4"]) #bank:is(.choosing,.finished) .bankControl{bottom:0}
+}
+@media(min-width:741px) and (min-height:630px) and (max-width:970px), (min-width:971px) and (max-aspect-ratio:999/1000){
+  :is([data-players="3"],[data-players="4"]) main{
+    grid-template-columns:calc((100% - var(--gap)) / 2) minmax(0,1fr) clamp(68px,9vw,94px);
+    grid-template-rows:var(--hand) clamp(67px,9dvh,109px) minmax(0,1fr) var(--hand) var(--log)
+  }
+  :is([data-players="3"],[data-players="4"]) #market{grid-column:1/3}
+  :is([data-players="3"],[data-players="4"]) #bank{grid-area:3/3/4/4}
+  :is([data-players="3"],[data-players="4"]) #bank .token{width:min(66%,5.8dvh)}
+}
+@media(max-height:550px) and (min-width:571px){
+  :is([data-players="3"],[data-players="4"]) main{--side:clamp(165px,28vw,265px);--log:33px;gap:6px}
+  :is([data-players="3"],[data-players="4"]) header{height:35px;margin-bottom:5px}
+  :is([data-players="3"],[data-players="4"]) .player{--head:clamp(16px,24cqh,27px);padding:2px 4px;row-gap:2px}
+  :is([data-players="3"],[data-players="4"]) .table{grid-template-rows:49px minmax(0,1fr) 50px}
+  :is([data-players="3"],[data-players="4"]) .route{padding-block:2px}
+}

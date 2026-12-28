@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a1622">
+  <meta name="description" content="Trade goods across the Silk Road, earn discounts and win patrons. Play offline with two to four players, against bots or with friends.">
+  <meta name="apple-mobile-web-app-title" content="SilRo">
+  <title>SilRo · Silk Road Strategy Game</title>
+  <link rel="canonical" href="https://lifegameproject.com/silro/">
+  <meta property="og:title" content="SilRo · Life Game Project">
+  <meta property="og:description" content="Trade goods along the Silk Road. Practice against bots, review key moves with the coach, or invite friends to play.">
+  <meta property="og:image" content="https://lifegameproject.com/assets/arcade/silro.webp">
+  <meta property="og:url" content="https://lifegameproject.com/silro/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="sigil.png">
+  <link rel="apple-touch-icon" href="sigil.png">
+  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="multiplayer.css">
+  <script defer src="engine.js"></script>
+  <script defer src="bot.js"></script>
+  <script defer src="art.js"></script>
+  <script defer src="places.js"></script>
+  <script defer src="faces.js"></script>
+  <script defer src="analysis.js"></script>
+  <script defer src="postgame.js"></script>
+  <script defer src="strategy.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header></header>
+    <main aria-label="Game board">
+      <div class="table">
+        <section id="routes" aria-label="Patrons"></section>
+        <section id="market" aria-label="Market"></section>
+        <section id="bank" aria-label="Token bank"></section>
+      </div>
+      <div class="side">
+        <section id="home"></section>
+        <section id="away"></section>
+        <section id="away2" hidden></section>
+        <section id="away3" hidden></section>
+        <section id="log"></section>
+      </div>
+    </main>
+  </div>
+  <dialog aria-labelledby="dialogTitle" id="sheet"></dialog>
+  <audio data-coin src="coin.wav" preload="auto" hidden></audio>
+  <audio data-coin src="coin-2.wav" preload="auto" hidden></audio>
+  <audio data-coin src="coin-3.wav" preload="auto" hidden></audio>
+  <div class="sr" role="status" aria-live="polite" id="announce"></div>
+  <noscript>Turn on JavaScript to play SilRo.</noscript>
+</body>
+</html>

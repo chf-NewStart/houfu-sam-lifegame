@@ -1,0 +1,962 @@
+(() => {
+  'use strict';
+  const A = window.Aurelia, bot = window.AureliaBot;
+  const online = window.SilRoRoom;
+  const {icon, gem, compass} = Art;
+  const $ = s => document.querySelector(s);
+  const sheet = $('#sheet'), store = 'aurelia-table-v1';
+  // Keep the original storage and replay identifiers so past games still open.
+  const brand = /^zh\b/i.test(navigator.language)
+    ? (/^zh-(Hant|TW|HK|MO)\b/i.test(navigator.language) ? '絲路' : '丝路') : 'SilRo';
+  if(brand!=='SilRo'){
+    document.title=brand+' · SilRo';
+    $('meta[name="apple-mobile-web-app-title"]').content=brand;
+  }
+  const colors = ['Porcelain', 'Glass', 'Tea', 'Spices', 'Gem', 'Silk'];
+  const levels = {easy:'Easy', standard:'Standard', expert:'Expert', local:'Pass & play'};
+  const captains = {easy:'Lin', standard:'Karim', expert:'Soraya', local:'Player 2'};
+  const ports = Art.names;
+  const roman = ['','I','II','III'];
+  const zero = () => [0,0,0,0,0,0];
+  const sum = list => list.reduce((a,b)=>a+b,0);
+  const count = (n,thing) => n+' '+thing+(n === 1 ? '' : 's');
+  const list = amounts => amounts.map((v,i)=>v ? v+' '+colors[i] : '').filter(Boolean).join(', ');
+  const seats = (level,n=2) => Array.from({length:n},(_,i)=>i===0 && level!=='local'?'You':
+    i===1 && n===2?captains[level]:'Player '+(i+1));
+  const randomSeat = players => Math.floor(Math.random()*players);
+  const names = seat => online ? online.names[seat] : seats(mode,state.players.length)[seat];
+  const gameNames = game => game.names || seats(game.mode,game.count);
+  const seatOrder = () => state.players.map((_,i)=>(view()+i)%state.players.length);
+  const local = () => mode === 'local';
+  const view = () => online ? online.seat : local() ? state.turn : 0;
+  const me = () => state.players[view()];
+  const active = () => !state.over && (online ? state.turn===view() && !online.busy : local() || state.turn === 0);
+  const canUndo = () => !local() && (active() || state.over) && history.some(h => h.before.turn === 0);
+  const buzz = type => window.webkit?.messageHandlers?.haptic?.postMessage(type);
+  const portrait = v => `<span class="portrait">${Art.face(({you:15,easy:16,standard:17,expert:18,local:19})[v])}</span>`;
+  const face = seat => portrait(!seat?'you':state.players.length===2&&!online?mode:['you','standard','easy','expert'][seat]);
+  const find = (s,id) => [...s.rows.flat(), ...s.players.flatMap(p => p.reserved)].find(c=>c?.id===id);
+  const join = (array,fn) => array.map(fn).join('');
+  const button = (action,txt,cls='',disabled=false,label='') =>
+    `<button type="button" data-do="${action}" class="${cls}" ${disabled?'disabled':''} ${label?'aria-label="'+label+'"':''}>${txt}</button>`;
+  const line = (a,b) => `<div class="line"><span>${a}</span><strong>${b}</strong></div>`;
+  const price = (cost,one=false) => `<span class="cost n${cost.filter(Boolean).length}" aria-label="${list(cost)}">${join(cost,(v,i)=>v?`<span class="color${i}">${gem(i)}${one && v===1?'':v}</span>`:'')}</span>`;
+  const discountCards = amounts => `<span class="requirements" role="img" aria-label="${amounts.map((v,i)=>v ? count(v,colors[i]+' card') : '').filter(Boolean).join(', ')}">${join(amounts,(v,i)=>v?`<span class="discountCard color${i}">${v}${gem(i)}</span>`:'')}</span>`;
+  const award = n => `<span class="award">${icon('trophy')}${n}</span>`;
+  const goals = () => state.players.some(p => p.score>=state.target);
+  // Practice cues only. Derive them from the position so undo and replay agree.
+  function phase(s){
+    const high=Math.max(...s.players.map(p=>p.score));
+    if(high>=s.target) return 3;
+    if(high>=10) return 2;
+    return s.players.every(p=>p.bought.length>=3) ? 1 : 0;
+  }
+  const phaseNames=['Opening','Midgame','Endgame','Final round'];
+  function phaseFocus(s){
+    const stage=phase(s);
+    const score=s.players[online?view():s.turn].score;
+    const focus=[
+      'Which scoring card does this move bring closer?',
+      'Can you beat a rival to your target, or is it worth reserving?',
+      'You need '+count(s.target-score,'point')+' to reach '+s.target+'. What’s your backup if a rival blocks you?',
+      'You need '+count(Math.max(...s.players.map(p=>p.score))-score,'point')+' to tie the current lead. Count patron points too.'
+    ];
+    return `<div class="phaseFocus"><b>${phaseNames[stage]}</b> · ${focus[stage]}</div>`;
+  }
+  function phaseGuide(){
+    const stage=phase(state);
+    const steps=[
+      ['First purchases','Pick a scoring card. Check if a discount saves you a turn or helps you earn a patron.'],
+      ['Everyone owns 3+ cards','Count the turns to two big buys. Reserve a target if a rival can get there first.'],
+      ['Someone has 10+ points',`Find two ways to reach ${state.target} so a single block can’t stop you.`],
+      [`Someone reaches ${state.target}`,'Count patron points and check who can still reply. Fewer purchases break a tie.']
+    ];
+    modal('Game phases',`<div class="subtitle">Round ${state.round} · Leading score ${Math.max(...state.players.map(p=>p.score))} · Goal ${state.target}</div>
+      <ol class="phaseList">${join(steps,([when,tip],i)=>`
+        <li class="phaseStep${i===stage?' current':''}"${i===stage?' aria-current="step"':''}>
+          <strong>${phaseNames[i]}</strong>${i===stage?'<b>'+(state.over?'Finished':'Now')+'</b>':''}
+          <small>${when}</small><p>${tip}</p>
+        </li>`)}</ol>`,'phaseGuide');
+  }
+  const smallTitle = text => `<h3>${text}</h3>`;
+  let saveWarning=false;
+  let mode='standard', state, history=[], take=zero(), timer, pending, give=zero(), suggestion, settings, cover=false;
+  const coachKey='aurelia-coach';
+  const talkKey='silro-bot-comments';
+  let talkOn=true;
+  try { talkOn=localStorage.getItem(talkKey)!=='off'; } catch {}
+  const soundKey='aurelia-sound';
+  let soundOn=true;
+  try { soundOn=localStorage.getItem(soundKey)!=='off'; } catch {}
+  // Human picks play directly in the touch handler. Bots act later, so
+  // unlock Web Audio on a real tap and reuse the same three coin recordings.
+  const clinks=document.querySelectorAll('audio[data-coin]');
+  const botBuffers=new Map();
+  let nextClink=0, audioContext, botGain, pickTimer;
+  function prepareBotAudio(){
+    if(!soundOn || window.webkit?.messageHandlers?.coinClick || !window.AudioContext) return;
+    try {
+      if(!audioContext){
+        audioContext=new AudioContext();
+        botGain=audioContext.createGain();
+        botGain.gain.value=.40;
+        botGain.connect(audioContext.destination);
+        for(const clip of clinks){
+          if(!clip || clip.src.startsWith('file:')) continue;
+          fetch(clip.src).then(r=>r.arrayBuffer())
+            .then(data=>audioContext.decodeAudioData(data))
+            .then(buffer=>botBuffers.set(clip,buffer))
+            .catch(()=>{}); // Keep the regular audio element as a fallback.
+        }
+      }
+      if(audioContext.state!=='running') audioContext.resume().catch(()=>{});
+    } catch {} // Audio may be unavailable in a restricted browser.
+  }
+  function tokenSound(opponent=false){
+    if(!soundOn) return;
+    const native=window.webkit?.messageHandlers?.coinClick;
+    if(native){native.postMessage(opponent?'bot-coin':'coin');return;}
+    const clip=clinks[nextClink];
+    if(!clip) return;
+    nextClink=(nextClink+1)%clinks.length;
+    if(opponent && audioContext?.state==='running' && botBuffers.has(clip)){
+      const source=audioContext.createBufferSource();
+      source.buffer=botBuffers.get(clip);
+      source.connect(botGain);
+      source.start();
+      return;
+    }
+    clip.volume=opponent ? .40 : .72;
+    clip.currentTime=0;
+    clip.play().catch(()=>{});
+  }
+  function opponentSounds(action,silkChanged){
+    const turn=state;
+    let remaining=(action.type==='take' ? sum(action.take) : 0)+(silkChanged?1:0);
+    function next(){
+      if(!soundOn || document.hidden || state!==turn || !remaining) return;
+      tokenSound(true);
+      remaining--;
+      if(remaining) pickTimer=setTimeout(next,90);
+    }
+    next();
+  }
+  const soundLabel=()=>soundOn?'Mute token sounds':'Enable token sounds';
+  let coaching=false, comparison;
+  try { coaching=localStorage.getItem(coachKey)==='on'; } catch {}
+
+  function setCoach(enabled){
+    coaching=enabled;
+    try { localStorage.setItem(coachKey, enabled?'on':'off'); } catch {}
+  }
+  function coachSwitch(on, action){
+    const label=on?'Turn off coach':'Turn on coach';
+    return button(action,`<span><b>Coach mode</b><small>Check my moves before I play</small></span>
+      <span class="switch">${on?'On':'Off'}</span>`,'coachSwitch'+(on?' on':''),false,label);
+  }
+
+  function save(){
+    try {
+      localStorage.setItem(store, JSON.stringify(record()));
+    } catch { saveWarning=true; }
+  }
+  function loadMoves(game, actions, rules=game.rules===2 ? 2 : A.RULES){
+    state=A.create(game.seed, game.first, rules, game.count);
+    mode=game.mode;
+    history=[];
+    for(const action of actions){
+      if(state.over) break;
+      advance(action);
+    }
+  }
+  function restore(){
+    try{
+      const game = JSON.parse(localStorage.getItem(store));
+      if (!game || !Object.hasOwn(levels,game.mode)) return false;
+      if((game.rules??1)===1 && game.actions.length){
+        // Preserve the old table for analysis before applying the new patron rules.
+        loadMoves(game,game.actions,1);
+        archive();
+        if(state.over){
+          history=[];
+          state=A.create(undefined,randomSeat(2));
+          save();
+          return true;
+        }
+      }
+      // An untouched opening deal can use today's goal. A game in progress
+      // can already have rounds beyond 15, so keep its earlier finish line.
+      loadMoves(game,game.actions,game.actions.length ? undefined : A.RULES);
+      if(game.rules!==state.rules) save();
+      return true;
+    }catch{ return false; }
+  }
+  function advance(action){
+    const before=state;
+    state=A.apply(before,action);
+    const p=state.players[before.turn];
+    const charter=p.charters.length>before.players[before.turn].charters.length ? p.charters.at(-1) : null;
+    const comment=local()?null:bot.react(before,action,state,ports);
+    history.push({before,action,charter,comment});
+  }
+  function moveText(entry,short=false,actor=names(entry.seat??entry.before.turn)){
+    const {before,action:a,charter}=entry;
+    const card=before ? find(before,a.id) : entry.card;
+    let t='';
+    switch(a.type){
+      case 'buy': t='bought '+ports[card.art]+' '+gem(card.bonus)+(card.points?' +'+card.points:'');break;
+      case 'take': t='took '+price(a.take,true);break;
+      case 'reserve': t='reserved '+ports[card.art]+' '+gem(card.bonus);break;
+      case 'blind': t='reserved tier '+roman[a.tier]+' blind';break;
+      default:t='passed';
+    }
+    if(!short && ['reserve','blind'].includes(a.type) && (before?before.bank[5]:entry.gold)) t+=' +'+gem(5);
+    if(!short && a.give?.some(Boolean)) t+=', returned '+price(a.give,true);
+    if(charter) t+=' · '+charter.name+' +'+charter.points;
+    return `<strong>${actor}</strong> ${t}`;
+  }
+  function announce(){
+    const div=document.createElement('div');
+    div.innerHTML=history.length ? moveText(history.at(-1)) : '';
+    div.querySelectorAll('.gem').forEach(g=>g.replaceWith(' '+colors[Number(g.classList[1][1])]+' '));
+    const remark=$('#log .remark');
+    $('#announce').textContent=div.textContent+' · '+turnLabel()+(remark?' · '+remark.textContent:'');
+  }
+  function close(){sheet.close();sheet.innerHTML='';}
+  function modal(title,body,cls='',dismiss=true){
+    sheet.className=cls;
+    sheet.innerHTML=`${dismiss?button('close',icon('close'),'close','','Close'):''}<h2 id="dialogTitle">${title}</h2>${body}`;
+    if(!sheet.open) sheet.showModal();
+    sheet.scrollTop=0;
+  }
+  function turnLabel(){
+    if(state.over) return 'Game over';
+    if(online){
+      if(state.turn!==view()) return names(state.turn)+'’s turn';
+      if(online.busy) return 'Sending move…';
+      return goals()?'Your last turn':'Your turn';
+    }
+    if(!active()) return names(state.turn)+' is thinking…';
+    return (local()?names(view())+'’s':'Your')+(goals()?' last turn':' turn');
+  }
+  function start(level='standard',players=2,first=randomSeat(players)){
+    clearTimeout(timer);
+    archive();
+    close(); history=[]; mode=level; take=zero(); cover=false;
+    state=A.create(undefined,first,A.RULES,players);
+    save(); refresh();
+  }
+  function refresh(dealt){
+    const dealTime=render(cover ? null : dealt);
+    announce();
+    if(state.over) {
+      if(!dealTime) result();
+      else {
+        const last=state;
+        timer=setTimeout(()=>{if(state===last && !sheet.open) result();},dealTime+40);
+      }
+      return;
+    }
+    if(online) return;
+    if(cover){
+      modal('Pass to '+names(view()),`<p>Round ${state.round} · ${names(view())} goes next. Keep your blind reservations private.</p>${button('ready','Show my hand','mainBtn wide')}`,'handoff',false);
+    }else if(!active()){
+      clearTimeout(timer);
+      timer=setTimeout(function reply(){
+        if(sheet.open){timer=setTimeout(reply,300);return;}
+        const a=bot.choose(state,mode);
+        play(a);
+      },Math.max(450,dealTime+70));
+    }
+  }
+  function play(action){
+    if(online){
+      if(active()){
+        close();
+        online.send('move',action);
+      }
+      return;
+    }
+    close();
+    const human=active(), silkBefore=state.bank[5];
+    const autoTake=action.type==='take' && !action.take.every((v,i)=>v===take[i]);
+    advance(action);
+    if(human){
+      if(state.bank[5]!==silkBefore || autoTake) tokenSound();
+    }else opponentSounds(action,state.bank[5]!==silkBefore);
+    cover=local() && !state.over;
+    take=zero();
+    buzz(state.over && (state.winner===0 || local())?'win':'play');
+    save(); refresh(replacement());
+  }
+  // Room snapshots contain public moves and only this device's private cards.
+  // Only a finished game includes the seed needed for a full replay.
+  function showOnlineGame(match){
+    clearTimeout(timer);
+    const before=state;
+    mode='local';
+    state=match.state;
+    history=match.events;
+    const last=history.at(-1);
+    const justPlayed=before && !before.over && state.ply===before.ply+1;
+    let dealt;
+    if(justPlayed){
+      const old=new Set(before.rows.flat().map(c=>c?.id));
+      dealt=state.rows.flat().find(c=>c && !old.has(c.id))?.id;
+      if(last.seat!==view()) opponentSounds(last.action,last.gold);
+      else if(last.gold) tokenSound();
+    }
+    take=zero();
+    if(sheet.open && (!sheet.matches('.roomMenu,.recap,.roomHistory') || state.over || before?.over)) close();
+    if(state.over) archive();
+    refresh(dealt);
+  }
+  // A purchase from a reserve and a blind draw leave every open slot intact.
+  function replacement(){
+    const before=history.at(-1)?.before;
+    if(!before || before.rows===state.rows) return null;
+    return state.rows.flat().find(c=>c && !before.rows[c.tier-1].includes(c))?.id;
+  }
+  function undo(){
+    if(!canUndo()) return;
+    close(); clearTimeout(timer);
+    if(state.over) archive();
+    do { state=history.pop().before; } while(state.turn!==0);
+    take=zero(); save(); refresh();
+  }
+  function submit(action){
+    if(!active()) return;
+    const required=sum(A.discards(state,action)[0]);
+    if(!required) return confirmMove(action);
+    pending=action; give=zero(); returns();
+  }
+  function tradeoff({reason,cost,watch},includeWatch=true){
+    return `<p class="gain"><b>Gain</b> ${reason}</p>
+      <p class="trade"><b>Cost</b> ${cost}</p>
+      ${watch && watch!==cost && includeWatch?`<p class="watch"><b>Watch</b> ${watch}</p>`:''}`;
+  }
+  function coachOption(s,action,feedback,includeWatch){
+    const c=find(s,action.id);
+    const title={
+      buy:'Buy '+ports[c?.art], reserve:'Reserve '+ports[c?.art],
+      blind:'Reserve tier '+roman[action.tier]+' blind', take:'Take goods', pass:'Pass'
+    }[action.type];
+    const gain=action.take || (['reserve','blind'].includes(action.type) && s.bank[5] ? [0,0,0,0,0,1] : null);
+    const payment=action.type==='buy'?A.payment(s.players[s.turn],c):null;
+    return `<div class="option"><strong>${title}${c?gem(c.bonus):''}</strong>
+      ${gain?price(gain):payment&&sum(payment)?price(payment):''}</div>
+      ${action.give?.some(Boolean)?line('Return',price(action.give)):''}
+      ${tradeoff(feedback,includeWatch)}`;
+  }
+  function confirmMove(action){
+    if(!coaching || local() || action.type==='pass') return play(action);
+    showCoach(state,action,mode,false);
+  }
+  function showCoach(s,action,level,review){
+    const feedback=bot.coach(s,action,ports);
+    const {alternative}=feedback;
+    const difference=alternative && window.AureliaCompare(s,action,alternative.action,ports,feedback.focusId,alternative.focusId);
+    if(!review) comparison={action,alternative};
+    const liveControls=`<div class="btns">${alternative?button('usecoach','Use alternative','quiet'):''}${button('usemine','Play my move','mainBtn')}</div>
+      <div class="btns foot">${button('close','Think again','link')}${button('stopcoach','Turn off coach','link')}</div>`;
+    const reviewControls=`<div class="btns">${button('step '+frame,'Back to review','quiet')}${button('retry','Retry move','mainBtn')}</div>`;
+    const scoreline=s.players.length===2?`You ${s.players[0].score} – ${s.players[1].score} ${captains[level]}`:
+      s.players.map((p,i)=>(i?'P'+(i+1):'You')+' '+p.score).join(' · ');
+    modal(review?'Coach · Move '+frame:'Coach',`<div class="subtitle">Round ${s.round} · ${scoreline}</div>
+      ${phaseFocus(s)}
+      <section class="yourPick">${smallTitle('Your move')}${coachOption(s,action,feedback,true)}</section>
+      ${alternative?`<section class="otherPick">${smallTitle('Another option')}${coachOption(s,alternative.action,alternative,alternative.watch!==feedback.watch && !difference)}</section>`:''}
+      ${difference?`<p class="difference">${difference}</p>`:''}
+      ${review?reviewControls:liveControls}`,'coach');
+  }
+  function returns(){
+    const gain=pending.take || [0,0,0,0,0,Number(!!state.bank[5])];
+    const hand=me().tokens.map((v,i)=>v+gain[i]);
+    const extra=sum(hand)-10;
+    modal('Return '+count(extra,'token'),`<p>You can hold 10 tokens. Choose what to put back, including anything you just took.</p>
+      <div class="returns">${join(hand,(v,i)=>v?button('give '+i,gem(i)+`<span>${colors[i]}</span><b>${give[i]} / ${v}</b>`,give[i]?'picked':'',!give[i] && sum(give)>=extra):'')}</div>
+      <div class="btns">${button('resetgive','Reset','quiet')}${button('return','Return & finish','mainBtn',sum(give)!==extra)}</div>`);
+  }
+  function cardLabel(c){
+    return ports[c.art]+', '+colors[c.bonus]+' discount, '+count(c.points,'point')+', costs '+list(c.cost);
+  }
+  function card(c,interactive=true){
+    if(!c) return '<span class="empty slot"></span>';
+    const art=Art.place(c.art);
+    const ready=interactive && active() && A.payment(me(),c);
+    const inner=art+`<span class="details suit${c.bonus}">${c.points?`<span class="flag">${c.points}</span>`:''}<span class="bonus">${gem(c.bonus)}</span>${price(c.cost)}${ready?'<span class="ready">'+icon('check')+'</span>':''}</span>`;
+    if(!interactive) return `<div class="card still" aria-label="${cardLabel(c)}">${inner}</div>`;
+    return button('card '+c.id,inner,'card'+(ready?' can':'')+(suggestion?.id===c.id?' suggested':''),false,cardLabel(c)+(ready?', affordable':''));
+  }
+  const backArt=tier=>`<span class="etch">${compass}<b>${roman[tier]}</b></span>`;
+  function deck(tier){
+    const left=state.decks[tier-1].length;
+    return button('deck '+tier,backArt(tier)+`<span class="left">${icon('stack')}${left}</span>`,
+      'deck cardBack'+(suggestion?.tier===tier?' suggested':''),!left,'Tier '+roman[tier]+', '+left+' cards remaining. Reserve blind');
+  }
+  function marketCard(c,dealt){
+    if(!c || c.id!==dealt || matchMedia('(prefers-reduced-motion: reduce)').matches) return card(c);
+    return `<div class="flip" data-tier="${c.tier}"><span aria-hidden="true" class="cardBack">${backArt(c.tier)}</span>${card(c)}</div>`;
+  }
+  function dealFromDeck(){
+    const flight=$('#market .flip');
+    if(!flight) return 0;
+    // Measure the final slot before moving it. Each responsive layout has its own gap.
+    const deck=$('#market [data-do="deck '+flight.dataset.tier+'"]').getBoundingClientRect();
+    const slot=flight.getBoundingClientRect();
+    const dx=deck.x-slot.x+(deck.width-slot.width)/2;
+    const ms=450+Math.round(38*Math.abs(dx)/slot.width);
+    flight.style.setProperty('--origin',dx+'px');
+    flight.style.setProperty('--travel',ms+'ms');
+    const land=event=>{
+      if(event.target===flight && event.animationName==='dealFromDeck'){
+        flight.replaceWith(flight.querySelector('.card'));
+      }
+    };
+    flight.addEventListener('animationend',land);
+    flight.addEventListener('animationcancel',land);
+    flight.classList.add('dealing');
+    return ms;
+  }
+  function routes(){
+    $('#routes').innerHTML=join(state.charters,(c,i)=>button('route '+i,
+      `<span class="seal">${Art.face(c.art)}</span><span class="routeName"><small>${icon('crown')}<span>Patron</span></small>${c.name}</span>${discountCards(c.cost)}${award(c.points)}`,
+      'route',false,'Patron '+c.name+', '+count(c.points,'point')+' for discounts of '+list(c.cost)));
+  }
+  function player(seat){
+    const p=state.players[seat], now=seat===state.turn && !state.over;
+    const viewer=seat===view();
+    const sub=now?turnLabel():seat&&!local()?levels[mode]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron');
+    const header=button('stats '+seat,`${face(seat)}<span class="identity"><b>${names(seat)}</b><span>${now?'<i></i>':''}${sub}</span></span><span class="score">${icon('trophy')}<b>${p.score}</b><span> / ${state.target}</span></span>`,'who',false,names(seat)+', '+sub+', '+count(p.score,'point')+'. View collection');
+    const slots=join([0,1,2],i=>{
+      const c=p.reserved[i];
+      if(!c) return '<span class="slot">'+icon('reserve')+'</span>';
+      if(c.blind && (!viewer || cover)) return button('stats '+seat,roman[c.tier],'slot blind',false,'Private card');
+      return button('card '+c.id,`${Art.place(c.art)}<b>${c.points||''}</b>${gem(c.bonus)}`,'slot held'+(viewer && A.payment(p,c)?' can':''),false,'Reserved '+cardLabel(c));
+    });
+    const hand=button('stats '+seat,`
+        <span class="labels"><span></span><span>Tokens <small>${sum(p.tokens)}/10</small></span><span>Discounts</span></span>
+        ${join(p.tokens,(v,i)=>`<span class="column color${i}">${gem(i)}<b class="coin ${v?'':'none'}">${v}</b><b class="discount ${p.bonus[i]?'':'none'}">${p.bonus[i]|| (i===5?'–':0)}</b></span>`)}`,
+        'inventory',false,'Tokens '+(list(p.tokens)||'none')+'. Discounts '+(list(p.bonus)||'none')+'. View collection');
+    return `<div class="player panel ${now?'current':''}">${header}${hand}<div class="reserves">
+      ${button('stats '+seat,`<span class="rLabel">Reserved</span><span class="rCount">${icon('reserve')}${p.reserved.length}</span>`,'reservedBtn',false,'View '+names(seat)+' reserved cards, '+p.reserved.length)}
+      <div class="slots">${slots}</div></div></div>`;
+  }
+  function validTake(){
+    return A.moves(state).some(a=>a.type==='take' && a.take.every((n,i)=>n===take[i]));
+  }
+  function choose(i){
+    if(i===5) return silk();
+    if(!active() || !state.bank[i]) return;
+    if(take[i]){
+      take[i] = sum(take)===1 && state.bank[i]>=4 ? 2 : 0;
+    } else {
+      if(validTake()) take=zero();
+      take[i]=1;
+    }
+    if(take[i]) tokenSound();
+    renderBank();
+  }
+  function coinStack(n,i){
+    const left=n-take[i];
+    const tiers=Array.from({length:left},(_,j)=>
+      `<span class="chip" style="--tier:${j}">${j===left-1?gem(i):''}</span>`).join('');
+    const pile=`<span class="pile" aria-hidden="true">${tiers || gem(i)}</span>`;
+    if(i===5) return button('chip 5',pile+'<b>'+n+'</b>','token color5',false,
+      'Silk, wild token, '+n+' available');
+    const label='Take '+colors[i]+', '+left+' available'+(take[i]?', '+take[i]+' selected':'');
+    return button('chip '+i,pile+`<b>${left}</b>`+(take[i]?`<span class="plus">+${take[i]}</span>`:''),
+      'token color'+i+(take[i]?' selected':''),!n || !active(),label);
+  }
+  function renderBank(){
+    const choosing=sum(take)>0;
+    const pass=active() && A.moves(state)[0]?.type==='pass';
+    const bank=$('#bank');
+    bank.className='panel'+(choosing?' choosing':state.over || pass?' finished':'');
+    const base=pass?button('pass','Pass turn','mainBtn'):state.over?button('result','See results','mainBtn'):
+      `<div class="bankTitle"><h2>Token bank</h2><span>${active()?'Take 3 different<br>or 2 alike from 4+':turnLabel()}</span></div>`;
+    const control=choosing ? `<div class="takeButtons">${button('cancel',icon('close'),'cancel',false,'Clear selection')}${button('take',validTake()?'Take goods':sum(take)===1 && take.some((v,i)=>v && state.bank[i]>=4)?'2 alike or 3 different':sum(take)===1?'Pick 2 more colors':'Pick 1 more color','mainBtn',!validTake())}</div>` : base;
+    bank.innerHTML=`<div class="bankControl">${control}</div><div class="pool">${join(state.bank,coinStack)}</div>`;
+  }
+  function quote(comment,sameSpeaker=false){
+    if(!talkOn || !comment) return '';
+    const speaker=sameSpeaker?'':`<b>${names(comment.seat)}</b> `;
+    return `<span class="remark">${speaker}“${coaching?comment.tip:comment.line}”</span>`;
+  }
+  // Bots reply in under a second. Keep one exchange readable until the next
+  // decision instead of flashing each line or making the player wait.
+  function tableComment(){
+    if(!talkOn || online || local() || !active()) return '';
+    const recent=history.slice(-state.players.length);
+    let best;
+    for(const {comment,before,action} of recent){
+      // Don't show an earlier offer if the market or bank has since changed.
+      // The original reaction stays next to that move in the full history.
+      const next=history[before.ply+1]?.before;
+      if(next && comment.rank<5 && next.rows!==state.rows) continue;
+      if(next && action.type==='take' && action.take.some((n,i)=>n &&
+        ((next.bank[i]===0 && state.bank[i]>0) || (next.bank[i]>=4 && state.bank[i]<4)))) continue;
+      if(!best || comment.rank>best.rank || (comment.rank===best.rank && state.round%2===0)) best=comment;
+    }
+    return best?quote(best,best.seat===history.at(-1).before.turn):'';
+  }
+  function renderLog(){
+    const entries=history.slice(-3).reverse();
+    const empty=`<span class="entry"><strong>${local()&&!online?names(view())+' starts':turnLabel()}</strong>${active()?' · Take goods or reserve a card.':''}</span>`;
+    const remark=saveWarning?'':tableComment();
+    const list=saveWarning?'Storage full · New moves saved in memory only':entries.length?join(entries,(e,i)=>`<span class="entry">${moveText(e,true)}</span>${i?'':remark}`):empty;
+    $('#log').innerHTML=button('history',`<span class="logHead">${icon('time')}<span>Move history</span>${icon('next')}</span><span class="logs">${list}</span>`,'panel history'+(remark?' chatting':''),false,'Move history');
+  }
+  function render(dealt){
+    const stage=phaseNames[phase(state)];
+    $('header').innerHTML=`
+      <h1><a class="arcadeHome" href="/#arcade" aria-label="Back to the arcade" title="Back to the arcade">${compass}${brand}</a></h1>
+      <div class="round">${button('phase',`<small>Round ${state.round}</small><b>${stage}${icon('next')}</b>`,'phaseButton',false,'Round '+state.round+', '+stage+'. Show phase tips')}<span>${icon('trophy')} Goal ${state.target}</span></div>
+      <nav>${button('sound',icon(soundOn?'sound':'mute'),'navBtn',false,soundLabel())}
+      ${online?`<span class="onlineTurn ${active()?'mine':''}">${turnLabel()}</span>`:
+        button('undo',icon('undo')+'<span>Undo</span>','navBtn',!canUndo(),'Undo')+
+        button('hint',icon('hint')+'<span>Hint</span>','navBtn hint'+(coaching&&!local()?' coaching':''),!active(),'Hint')}
+      ${button('rules',icon('rules')+'<span>Rules</span>','navBtn',false,'Rules')}
+      ${online ? button('room',icon('person')+'<span>Room</span>','mainBtn') :
+        button('new',icon('plus')+'<span>New game</span>','mainBtn',false,'New game')}</nav>`;
+    routes();
+    $('#market').innerHTML=join([3,2,1],t=>deck(t)+join(state.rows[t-1],c=>marketCard(c,dealt)));
+    $('.shell').dataset.players=state.players.length;
+    const order=seatOrder();
+    ['#home','#away','#away2','#away3'].forEach((selector,index)=>{
+      const section=$(selector);
+      section.hidden=index>=order.length;
+      section.innerHTML=section.hidden?'':player(order[index]);
+    });
+    renderBank(); renderLog();
+    suggestion=null;
+    return dealt ? dealFromDeck() : 0;
+  }
+
+  function reserveLabel(){
+    return state.bank[5] ? 'Reserve + '+gem(5) : 'Reserve';
+  }
+  function inspect(c){
+    const owner=state.players.findIndex(p=>p.reserved.includes(c));
+    if(owner!==-1 && owner!==view() && c.blind) return;
+    const own=owner===view(), ready=A.payment(me(),c);
+    const needed=c.cost.map((v,i)=>Math.max(0,v-me().bonus[i]));
+    const gap=needed.map((v,i)=>Math.max(0,v-me().tokens[i]));
+    const canReserve=me().reserved.length<3;
+    const details=owner===-1 || own;
+    const table=details ? line('After discounts',sum(needed)?price(needed):'Free')+
+      (ready?line('You pay',sum(ready)?price(ready):'Nothing'):line('Missing',price(gap)))+
+      (!ready && me().tokens[5]?`<p>Silk covers ${me().tokens[5]} of the missing tokens.</p>`:''):'';
+    const actions=active() && details ? `<div class="btns">
+      ${own?'':button('reserve '+c.id,canReserve?reserveLabel():'Reserve full','quiet',!canReserve)}
+      ${button('buy '+c.id,ready?'Buy card':count(sum(gap)-me().tokens[5],'token')+' short','mainBtn',!ready)}
+      </div>`:button('close','Back to table','quiet wide');
+    modal(ports[c.art],`<div class="subtitle">Tier ${roman[c.tier]} · ${owner!==-1?'Reserved · ':''}${count(c.points,'point')}</div>
+      ${card(c,false)}
+      ${line('Permanent discount',gem(c.bonus)+' '+colors[c.bonus])}
+      ${line('Card cost',price(c.cost))}
+      ${table}${actions}`);
+  }
+  function blind(tier){
+    modal('Tier '+roman[tier],`<div class="deckPreview">${deck(tier)}</div><p>Reserve the next face-down card from this deck. Only you can see it in your reserve. ${state.bank[5]?'You also get one silk token.':'The bank has no silk left.'}</p>
+      ${button('blind '+tier,me().reserved.length<3?reserveLabel():'Reserve full','mainBtn wide',!active() || me().reserved.length>=3)}`);
+  }
+  function silk(){
+    modal('Silk · Wild',`<div class="bigGold">${gem(5)}</div><p>Reserve a card to collect one silk token while supplies last. Each silk token pays for any one missing good. You can’t take silk directly.</p>
+      ${line('In the bank',state.bank[5])}${line('In your hand',me().tokens[5])}${button('close','Got it','mainBtn wide')}`);
+  }
+  function route(i){
+    const c=state.charters[i];
+    modal(c.name,`<div class="seal patronFace">${Art.face(c.art)}</div><div class="subtitle">Patron · ${count(c.points,'point')}</div>
+      <p>Own ${c.cost.filter(Boolean).length===2?'four cards of each color below':'three cards of each color below'}. Only purchased cards count. You keep them.</p>
+      ${line('Cards required',discountCards(c.cost))}
+      ${join(seatOrder(),s=>{
+        const gap=c.cost.map((n,i)=>Math.max(0,n-state.players[s].bonus[i]));
+        return line(names(s)+(s===0&&!local()?' need':' needs'),sum(gap)?discountCards(gap):'Ready');
+      })}
+      <p>At the end of your turn, the first eligible patron from the left joins you for 3 points. A new patron takes their place.</p>
+      ${button('close','Back to table','mainBtn wide')}`);
+  }
+  function stats(seat){
+    const p=state.players[seat];
+    modal(names(seat),`<div class="subtitle">${seat&&!local()?levels[mode]+' bot · ':''}${count(p.score,'point')}</div>
+      ${line('Tokens · '+sum(p.tokens)+'/10',sum(p.tokens)?price(p.tokens):'None')}
+      ${line('Discounts',sum(p.bonus)?discountCards(p.bonus):'None')}
+      ${smallTitle('Reserved · '+p.reserved.length+'/3')}
+      ${p.reserved.length?`<div class="collection">${join(p.reserved,c=>c.blind&&seat!==view()?`<div class="blind slot">Tier ${roman[c.tier]}</div>`:card(c))}</div>`:'<p>No cards reserved.</p>'}
+      ${smallTitle('Patrons · '+p.charters.length)}
+      ${join(p.charters,c=>line(c.name,award(c.points)))||'<p>No patrons won.</p>'}
+      ${smallTitle('Purchased · '+p.bought.length)}
+      ${p.bought.length?`<div class="collection">${join([...p.bought].reverse(),c=>card(c,false))}</div>`:'<p>No purchases yet.</p>'}`);
+  }
+  // The opening deal and ordered actions are sufficient to reconstruct every
+  // legal position without storing the entire board hundreds of times.
+  const archiveKey='aurelia-records-v1';
+  const record=()=>({rules:state.rules,...(online?{names:online.names}:{}),...(state.players.length>2?{count:state.players.length}:{}),
+    seed:state.seed,first:state.first,mode,actions:history.map(h=>h.action)});
+  let reviewing, frame=0, savedGames=[];
+  try{savedGames=JSON.parse(localStorage.getItem(archiveKey))||[];}catch{}
+  function archive(){
+    if(!history.length) return;
+    saveArchived({...record(),date:Date.now(),scores:state.players.map(p=>p.score),over:state.over});
+  }
+  function saveArchived(entry){
+    if(savedGames.some(last=>(last.rules??1)===entry.rules && last.seed===entry.seed && last.mode===entry.mode &&
+      (last.count??2)===(entry.count??2) && last.first===entry.first &&
+      JSON.stringify(last.actions)===JSON.stringify(entry.actions))) return;
+    savedGames.unshift(entry);
+    try{localStorage.setItem(archiveKey, JSON.stringify(savedGames));}
+    catch{saveWarning=true;}
+  }
+  const copyButton = (source, cls='quiet') => button('copy '+source,icon('copy')+'Copy game',cls);
+  function moves(){
+    const past=join(savedGames,(m,i)=>{
+      const date=new Date(m.date).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+      return button('review '+i,`<span>${date} · ${m.names?'Friends':levels[m.mode]}<small>${m.over?'Finished':'Practice'} · ${count(m.actions.length,'move')}</small></span><b>${m.scores.join(' – ')}</b>${icon('next')}`,'past');
+    });
+    if(online){
+      const recent=state ? join([...history].reverse(),e=>`<div class="logRow"><small>${e.round}</small><div>${moveText(e)}</div></div>`) : '';
+      modal('Game history',`${smallTitle('Saved on this device')}${past || '<p>Completed games will appear here.</p>'}
+        ${recent?smallTitle('Current moves')+recent:''}`,'roomHistory');
+      return;
+    }
+    const now=`<div class="btns copyRow">${history.length?button('review -1','Review this game','mainBtn'):''}${copyButton('now')}</div>
+      <p class="note">Paste into chat for coaching. Includes the table and moves.</p>`;
+    const talk=local()?'':button('talk',`<span><b>Bot comments</b><small>Show reactions to both sides’ moves</small></span>
+      <span class="switch">${talkOn?'On':'Off'}</span>`,'coachSwitch'+(talkOn?' on':''),false,talkOn?'Turn off bot comments':'Turn on bot comments');
+    modal('Game history',`${now}${talk}${smallTitle('Saved on this device')}
+      ${past || '<p>Your previous games will appear here.</p>'}
+      ${history.length?smallTitle('Current moves'):''}
+      ${join([...history].reverse(),e=>`<div class="logRow"><small>${e.before.round}</small><div>${moveText(e)}${quote(e.comment,e.before.turn===e.comment?.seat)}</div></div>`)}`);
+  }
+  function replay(index){
+    const game=index<0?record():savedGames[index];
+    let s=A.create(game.seed,game.first,game.rules??1,game.count);
+    const frames=[s], entries=[];
+    for(const action of game.actions){
+      const before=s;
+      s=A.apply(s,action);
+      const p=s.players[before.turn];
+      const charter=p.charters.length>before.players[before.turn].charters.length?p.charters.at(-1):null;
+      entries.push({action,before,charter});frames.push(s);
+    }
+    return {game,frames,entries,current:index<0};
+  }
+  function review(index){
+    reviewing=replay(index);
+    showFrame(index<0?reviewing.entries.length:0);
+  }
+  const analysisButton=()=>button('analysis',icon('chart')+'Game analysis','quiet wide');
+  const lineColors=['#f2ca83','#75dace','#acb7ff','#ff9891'];
+  function scoreGraph(scores,seat,round,target){
+    const last=scores.length-1, high=Math.max(target,...scores[last]);
+    const x=n=>22+298*n/last, y=v=>86-75*v/high;
+    const order=scores[0].map((_,i)=>i).filter(i=>i!==seat).concat(seat);
+    const ticks=[0,Math.floor(high/2),high];
+    return `<svg class="scoreChart" viewBox="0 0 334 106" role="img" aria-label="Scores by round. Round ${round} highlighted.">
+      ${join(ticks,n=>`<path d="M22 ${y(n)}H320" stroke="#ffffff24"/><text x="16" y="${y(n)+4}" text-anchor="end">${n}</text>`)}
+      <path d="M${x(round)} 4V86" stroke="${lineColors[seat]}" stroke-dasharray="3 3" opacity=".7"/>
+      ${join(order,i=>`<path d="M22 86${join(scores.slice(1),(v,n)=>'H'+x(n+1)+'V'+y(v[i]))}" stroke="${lineColors[i]}" fill="none" opacity="${i===seat?1:.74}" stroke-width="${i===seat?2.7:2}" stroke-linejoin="round"/>
+        <circle cx="${x(round)}" cy="${y(scores[round][i])}" r="${i===seat?4:3}" stroke="#102232" stroke-width="1.4" fill="${lineColors[i]}"/>`)}
+      <text x="22" y="102">Start</text><text x="320" y="102" text-anchor="end">Round ${last}</text>
+      ${x(round)>72&&x(round)<240?`<text x="${x(round)}" y="102" text-anchor="middle">R${round}</text>`:''}
+      </svg>`;
+  }
+  function afterGame(seat=reviewing.focusSeat??0,index=reviewing.focusIndex??0){
+    const {game,frames}=reviewing,final=frames.at(-1);
+    if(!final.over)return;
+    const who=gameNames(game);
+    const {stats,scores,highlights}=window.SilRoReport(reviewing,seat,who,ports,
+      online&&reviewing.current?view():undefined);
+    const h=highlights[index],round=h?.round||final.round;
+    reviewing.focusSeat=seat;reviewing.focusIndex=index;reviewing.decision=h;
+    const names=join(stats,(p,i)=>button('focusseat '+i,
+      `<span style="--seat:${lineColors[i]}">${who[i]}</span><b>${p.score}</b>`,'summarySeat'+(seat===i?' chosen':'')));
+    const picks=join(highlights,(choice,i)=>button('focusmove '+i,'#'+choice.move,i===index?'chosen':''));
+    const comparison=stats.length===2&&stats[0].cards===stats[1].cards ?
+      `${count(stats[0].cards,'card')} each. Cards worth 3+ points<br><b>${who[0]} ${stats[0].big}</b> · <b>${who[1]} ${stats[1].big}</b>` :
+      `${who[seat]} · ${count(stats[seat].cards,'purchase')} · ${stats[seat].big} worth 3+ points · ${stats[seat].patronPoints} patron points`;
+    const notes=h?`
+        <div class="postPicks"><h3>${index===0?'Key move':'Another move'}</h3>${picks}</div>
+        <div class="lesson">
+          <div class="lessonHead">${card(h.card,false)}<div>
+            <small>${who[seat]} · Round ${h.round} · Move #${h.move}</small>
+            ${h.alt?`<p>${h.what}</p>`:''}
+            <strong>${h.alt?'Try · ':''}${h.title}</strong>
+          </div></div>
+          <p><b>Gain</b> ${h.gain}</p>
+          <p><b>Cost</b> ${h.cost}</p>
+          <p><b>Reply</b> ${h.watch}</p>
+          ${h.extra.length?`<details><summary>Where the discount helps</summary>${join(h.extra,t=>'<p>'+t+'</p>')}</details>`:''}
+        </div>
+        <div class="btns">${button('inspectmove','View position','quiet')}
+          ${!online && game.mode!=='local' && seat===0?button('trymove','Retry #'+h.move,'mainBtn'):''}</div>`:
+        '<p>No clear tactical alternative stood out. Review the turns to see how the scoring changed.</p>';
+    modal('Game analysis',`
+      <div class="scoreTabs">${names}</div>
+      ${scoreGraph(scores,seat,round,final.target)}
+      <p class="postSummary">${comparison}</p>
+      ${notes}
+      <div class="postBottom">${button('backanalysis',reviewing.fromResult?'Back to results':'Back to replay','link')}${copyButton('review','link')}</div>`,'postGame');
+  }
+  async function copyGame(b,source){
+    const match=source==='review'?reviewing:replay(-1);
+    const level=match.game.mode;
+    const text=window.AureliaAnalysis(match,ports,gameNames(match.game),match.game.names?'Friends':levels[level],match.frames[0].target);
+    const native=window.webkit?.messageHandlers?.copyGame;
+    try{
+      if(native){
+        if(!await native.postMessage(text)) throw Error('Clipboard unavailable');
+      }else await navigator.clipboard.writeText(text);
+    }catch{
+      // Offline browsers may disable clipboard writes. Leave a selectable copy.
+      if(!b.isConnected) return;
+      modal('Copy game',`<p>Select and copy this text, then paste it into chat for coaching.</p>
+        <textarea class="matchText" aria-label="Game record" readonly></textarea>
+        ${button('selecttext','Select all','mainBtn wide')}`);
+      const box=$('.matchText');
+      box.value=text;
+      box.focus(); box.select();
+      return;
+    }
+    if(!b.isConnected) return;
+    clearTimeout(b.copyTimer);
+    b.innerHTML=icon('check')+'Copied!';
+    $('#announce').textContent='Game copied. Paste it into chat for coaching.';
+    b.copyTimer=setTimeout(()=>{ b.innerHTML=icon('copy')+'Copy game'; },3000);
+  }
+  function showFrame(n,inspect=false){
+    const {game,frames,entries,current}=reviewing;
+    frame=n;
+    const s=frames[n], who=gameNames(game);
+    const text=n?moveText(entries[n-1],false,who[entries[n-1].before.turn]):'Opening deal';
+    const options=join(s.charters,c=>`<div>${c.name} · ${c.points}${discountCards(c.cost)}</div>`);
+    const people=join(s.players,(p,i)=>{
+      const held=p.reserved.map(c=>c.blind && (i!==(online&&current?view():game.mode==='local'?-1:0))?'Private · '+roman[c.tier]:ports[c.art]+gem(c.bonus)).join(', ');
+      return `<div class="recPlayer"><b>${who[i]} · ${p.score}</b><span>Tokens ${sum(p.tokens)?price(p.tokens):'–'}</span><span>Discounts ${sum(p.bonus)?discountCards(p.bonus):'–'}</span>${held?'<small>Reserved · '+held+'</small>':''}</div>`;
+    });
+    const practice=!online && game.mode!=='local' && s.turn===0 && !s.over && (!current || n<entries.length);
+    const analyze=!online && game.mode!=='local' && n>0 && entries[n-1].before.turn===0;
+    modal(inspect?'Before move #'+(n+1):'Round '+(n?frames[n-1].round:s.round),`
+      <div class="steps">${button('step '+(n-1),icon('back'),'quiet',!n,'Previous move')}<b>Move ${n} / ${entries.length}</b>${button('step '+(n+1),icon('next'),'quiet',n===entries.length,'Next move')}</div>
+      <div class="recMove">${s.rules===1?'Earlier patron rules · ':''}${s.target!==A.TARGET?'Goal '+s.target+' · ':''}${text}</div>
+      <div class="recGoals">${options}</div>
+      <div class="recCards">${join([2,1,0],t=>join(s.rows[t],c=>card(c,false)))}</div>
+      <div class="recBank">Bank ${price(s.bank)}</div>
+      ${people}
+      <div class="btns">${button('history','History','link')}${copyButton('review')}${!current || frames.at(-1).over ?button('export','Export','quiet'):''}</div>
+      ${frames.at(-1).over?analysisButton():''}
+      ${practice?button('branch','Play from here','mainBtn wide'):''}
+      ${analyze?button('analyze',icon('hint')+'Coach this move','mainBtn wide'):''}`,'recap');
+  }
+  function branch(){
+    archive();
+    close();
+    const {game}=reviewing;
+    loadMoves(game,game.actions.slice(0,frame));
+    take=zero(); cover=false; clearTimeout(timer);
+    save();refresh();
+  }
+  function exportGame(){
+    const {game,frames,entries,current}=reviewing;
+    if(current && !frames.at(-1).over) return;
+    const report={format:'Aurelia 1',rules:game.rules??1,colors,locations:ports,players:gameNames(game),mode:game.mode,
+      seed:game.seed,firstPlayer:game.first,target:frames[0].target,turns:frames.map((s,n)=>({
+        move:n,playedBy:n?entries[n-1].before.turn:null,action:n?entries[n-1].action:null,
+        round:s.round,bank:s.bank,marketByTier:s.rows,patrons:s.charters,players:s.players,
+        deckSizes:s.decks.map(d=>d.length),next:s.over?null:s.turn,winner:s.winner,winners:s.winners
+      }))};
+    const json=JSON.stringify(report);
+    const share=window.webkit?.messageHandlers?.shareGame;
+    if(share) return share.postMessage(json);
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+    a.download='SilRo-'+game.seed+'.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  }
+  function hint(){
+    if(!active()) return;
+    const plan=bot.plan(state,ports);
+    const {action}=plan;
+    suggestion=action;
+    const c=find(state,action.id);
+    const labels={buy:'Buy '+ports[c?.art],reserve:'Reserve '+ports[c?.art],take:'Take goods',blind:'Reserve tier '+roman[action.tier]+' blind',pass:'Pass this turn'};
+    modal('Move hint',`${phaseFocus(state)}<div class="tip"><h3>${labels[action.type]}</h3>${c?card(c,false):''}
+      ${action.take?line('Take',price(action.take)):''}
+      ${action.give?line('Return',price(action.give)):''}
+      ${action.type==='buy'?line('You pay',sum(A.payment(me(),c))?price(A.payment(me(),c)):'Nothing'):''}
+      ${tradeoff(plan)}</div>
+      <div class="btns">${button('preview','Show on board','quiet')}${button('playhint','Play move','mainBtn')}</div>
+      ${local()?'':coachSwitch(coaching,'togglecoach')}`);
+  }
+  function newGame(){
+    const {level,first,players}=settings;
+    const starters=seats(level,players).map(name=>players>2?name.replace('Player ','P'):name);
+    const scroll=sheet.querySelector('.gameOptions')?.scrollTop || 0;
+    modal('New game',`<div class="gameOptions">
+      <a class="quiet friendLink" href="https://silro.chf702.chatgpt.site/${window.webkit?.messageHandlers?.haptic?'':'#practice'}" rel="noreferrer">${icon('person')}Play with friends</a>
+      ${smallTitle('Players')}<div class="seg">${join([2,3,4],n=>button('players '+n,n+' players',players===n?'picked':''))}</div>
+      ${smallTitle('Play against')}<div class="choices">${join(Object.keys(levels),v=>
+      button('level '+v,`${portrait(v)}<span><b>${v==='local'?'Pass & play':players>2?levels[v]+' · '+(players-1)+' bots':captains[v]+' · '+levels[v]}</b><small>${({easy:'Build your first discounts',standard:'Practice timing your purchases',expert:'Plan around blocks and counterplay',local:players+' people on this device'})[v]}</small></span>${level===v?icon('check'):''}`,level===v?'picked':''))}</div>
+      ${smallTitle('First turn')}<div class="seg starters">${join([...starters,'Random'],(v,i)=>button('first '+i,v,(first??players)===i?'picked':''))}</div>
+      ${level==='local'?'':coachSwitch(settings.coach,'setcoach')}</div>
+      ${history.length&&!state.over?'<p class="note">This match will be saved in History.</p>':''}
+      ${button('start','Start game','mainBtn wide')}`,'setup');
+    sheet.querySelector('.gameOptions').scrollTop=scroll;
+  }
+  function result(){
+    const winner=state.winner;
+    const title=winner===-1?(state.winners.length===state.players.length?'A draw':state.winners.map(names).join(' & ')+' tie'):winner===view()&&(!local()||online)?'You won!':names(winner)+' wins';
+    const high=Math.max(...state.players.map(p=>p.score));
+    modal(title,`<p>Round ${state.round} · ${state.players.filter(p=>p.score===high).length>1?'Ties favor fewer purchased cards.':'Final scores'}</p>
+      ${quote(history.at(-1)?.comment)}
+      ${join(state.players,(p,i)=>line(names(i)+' · '+count(p.bought.length,'card')+' · '+count(p.charters.length,'patron'),award(p.score)))}
+      ${online && view()!==0 ? '<p>The host can start a rematch.</p>' : button('again','Play again','mainBtn wide')}
+      ${analysisButton()}
+      <div class="btns">${button('review -1','Review game','quiet')}${copyButton('now')}</div>
+      ${online?button('room','Room options','link wide'):button('new','New game options','link wide')}`);
+  }
+  function roomMenu(){
+    modal('Your room',`<p>Playing as <b>${names(view())}</b>. Reopen this link in the same browser to return to your seat. Rooms expire after 24 hours without a move.</p>
+      ${join(online.names,(name,i)=>line(name,i===0?'Host':i===view()?'You':'Guest'))}
+      ${button('close','Back to table','mainBtn wide')}
+      ${button('history','Game history','quiet wide')}
+      ${button('roomhome','Back to lobby','link wide')}
+      ${view()===0?button('endroom','Close room for everyone','link wide'):''}`,'roomMenu');
+  }
+  function rules(){
+    modal('How to play',`
+      <h3>Silk Road trade</h3>
+      <p>When anyone reaches <b>${state.target} points</b> or more, finish the round so everyone gets the same number of turns. High score wins. Fewer purchased cards break a tie. Players still tied share the win.</p>
+      <div class="flow"><span>Take goods</span> → <span>Buy cards</span> → <span>Win patrons</span></div>
+      <div class="goodsKey">${join(colors,(label,i)=>`<span>${gem(i)}${i===5?'Silk · wild':label}</span>`)}</div>
+      ${smallTitle('Choose one action per turn')}
+      <p><b>Take goods.</b> Take one token of each of three different colors. If fewer colors remain, take one of each. Or tap one stack twice for a pair when it has at least four tokens. Tap a selected pair to clear it. Return any excess above ten tokens.</p>
+      <p><b>Buy a card.</b> The price is at the bottom. The symbol at the top right gives a permanent discount of one in that color. The top left number is its score. Cards with a green check are affordable.</p>
+      <p><b>Reserve.</b> Set aside a face-up card or draw privately from a tier deck. Take one silk token if available. It can pay for any one good. Hold up to three cards. Tap your reserve to buy one later.</p>
+      ${smallTitle('Patrons')}
+      <p>Every crowned patron is worth <b>3 points</b>. Own 4 cards in each of two shown colors or 3 cards in each of three. Tokens and reservations don’t count.</p>
+      <p>At the end of your turn, claim one eligible patron for free, starting from the left. Keep your cards. A fresh patron takes their place while supplies last.</p>
+      ${online ? smallTitle('With friends')+'<p>The first player is chosen at random. Only you can see your blind draws during play. Tap History to see the moves. Finished matches can be reviewed or copied for analysis.</p>' : `${smallTitle('Practice')}
+      <p>Choose 2, 3 or 4 players under New game. Play against bots or pass the device between friends. Coach mode under Hint compares your move with another option before you play.</p>
+      <p>Tap a player for their collection. In solo games, Undo rewinds your move and all bot replies. Open Game analysis after a match to see key moves. Tap History to review turns, retry a move or copy your game into chat. Games save on this device.</p>`}
+      ${button('close','Back to game','mainBtn wide')}
+      <a class="link wide arcadeExit" href="/#arcade">${icon('back')}Back to the arcade</a>`);
+  }
+  document.addEventListener('click',event=>{
+    // Keep the board visible if Safari restores this page from its back cache.
+    if(event.target.closest('.friendLink')){sheet.close();return;}
+    const b=event.target.closest('button[data-do]');
+    if(!b || b.disabled || cover && b.dataset.do!=='ready') return;
+    const [op,id]=b.dataset.do.split(' '), i=Number(id);
+    if(op!=='sound') prepareBotAudio();
+    buzz('select');
+    switch(op){
+      case 'close': close(); break;
+      case 'phase': phaseGuide(); break;
+      case 'sound':
+        soundOn=!soundOn;
+        try { localStorage.setItem(soundKey,soundOn?'on':'off'); } catch {}
+        b.innerHTML=icon(soundOn?'sound':'mute');
+        b.setAttribute('aria-label',soundLabel());
+        if(soundOn){ prepareBotAudio(); tokenSound(); }
+        else clearTimeout(pickTimer);
+        break;
+      case 'ready': cover=false; close(); render(replacement()); break;
+      case 'chip': choose(i);break;
+      case 'cancel': take=zero(); renderBank(); break;
+      case 'take': if(validTake()) submit({type:'take',take}); break;
+      case 'give': {
+        const total=me().tokens[i]+(pending.take?.[i]||(!pending.take && i===5 && state.bank[5]?1:0));
+        const max=sum(A.discards(state,pending)[0]);
+        give[i]=give[i]===total || sum(give)===max ? 0 : give[i]+1;
+        returns(); break;
+      }
+      case 'resetgive': give=zero(); returns(); break;
+      case 'return': confirmMove({...pending,give});break;
+      case 'card': inspect(find(state,id)); break;
+      case 'buy': case 'reserve': submit({type:op,id});break;
+      case 'deck': blind(i); break;
+      case 'blind': submit({type:'blind',tier:i});break;
+      case 'pass': submit({type:'pass'});break;
+      case 'route': route(i); break;
+      case 'stats': stats(i);break;
+      case 'history': moves();break;
+      case 'talk':
+        talkOn=!talkOn;
+        try { localStorage.setItem(talkKey,talkOn?'on':'off'); } catch {}
+        renderLog(); moves();
+        sheet.querySelector('[data-do=talk]').focus({preventScroll:true});
+        break;
+      case 'review': review(i);break;
+      case 'analysis':
+        if(!sheet.classList.contains('recap')){
+          if(!state?.over)return;
+          reviewing={...replay(-1),fromResult:true,focusSeat:online?view():0};
+        }else if(reviewing.backFrame===undefined)reviewing.backFrame=frame;
+        afterGame();break;
+      case 'focusseat': afterGame(i,0);break;
+      case 'focusmove': afterGame(reviewing.focusSeat,i);break;
+      case 'inspectmove': showFrame(reviewing.decision.move-1,true);break;
+      case 'trymove':
+        if(online||reviewing.game.mode==='local'||reviewing.focusSeat!==0)return;
+        frame=reviewing.decision.move-1;branch();break;
+      case 'backanalysis': if(reviewing.fromResult)result();else showFrame(reviewing.backFrame);break;
+      case 'step': showFrame(i);break;
+      case 'analyze': {
+        const entry=reviewing.entries[frame-1];
+        showCoach(entry.before,entry.action,reviewing.game.mode,true);
+        break;
+      }
+      case 'retry': frame--; branch(); break;
+      case 'copy': copyGame(b,id);break;
+      case 'selecttext': $('.matchText').focus(); $('.matchText').select(); break;
+      case 'branch': branch();break;
+      case 'export': exportGame();break;
+      case 'undo': undo();break;
+      case 'hint': hint();break;
+      case 'togglecoach':
+        setCoach(!coaching); suggestion=null; close(); render();
+        $('#announce').textContent=coaching?'Coach on. Pick a move to compare.':'Coach off.';
+        break;
+      case 'stopcoach':
+        setCoach(false); b.textContent='Coach off'; b.disabled=true;
+        $('.hint').classList.remove('coaching');
+        break;
+      case 'usemine': play(comparison.action); break;
+      case 'usecoach': play(comparison.alternative.action); break;
+      case 'preview': take=suggestion.take?.slice() || zero(); close();render();break;
+      case 'playhint': play(suggestion); suggestion=null;break;
+      case 'new': settings={level:mode,coach:coaching,players:state.players.length}; newGame(); break;
+      case 'players': settings.players=i; settings.first=undefined;newGame();break;
+      case 'setcoach': settings.coach=!settings.coach; newGame(); break;
+      case 'level': settings.level=id;newGame();break;
+      case 'first': settings.first=i===settings.players?undefined:i;newGame();break;
+      case 'start': if(settings.level!=='local') setCoach(settings.coach);
+        start(settings.level,settings.players,settings.first);break;
+      case 'again': if(online) online.send('again'); else start(mode,state.players.length);break;
+      case 'room': roomMenu();break;
+      case 'endroom': online.send('leave');break;
+      case 'roomhome': online.send('home');break;
+      case 'rules': rules();break;
+      case 'result': result();break;
+    }
+  });
+  sheet.addEventListener('cancel',e=>{if(cover) e.preventDefault();});
+  sheet.addEventListener('click',e=>{
+    if(e.target!==sheet || cover) return;
+    const r=sheet.getBoundingClientRect();
+    if(e.clientX<r.left || e.clientY<r.top || e.clientX>r.right || e.clientY>r.bottom) close();
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && !sheet.open && state){take=zero();renderBank();}
+  });
+  if(online){
+    online.mount(showOnlineGame,prepareBotAudio,moves,saveArchived);
+    return;
+  }
+  if(restore()){
+    cover=local() && !!history.length && !state.over;
+    refresh();
+  }else start();
+})();
