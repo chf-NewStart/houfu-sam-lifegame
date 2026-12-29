@@ -255,6 +255,20 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
   #practiceMenu .menuActions>*,#practiceMenu .menuLinks button{min-height:41px;font-size:17px;padding-block:5px}
 }
 
+/* Keep the brush lettering to the Chinese title and short menu choices. */
+:root:lang(zh) [data-brand]{
+  font-family:SilkBrush,"Kaiti SC","Kaiti TC",serif;
+  font-weight:400;font-synthesis:none;letter-spacing:0;white-space:nowrap
+}
+:root:lang(zh) #menuTitle [data-brand]{font-size:1.21em}
+:root:lang(zh) #lobby .roomBrand [data-brand]{font-size:1.14em}
+:root:lang(zh) #practiceMenu :is(.menuActions,.menuLinks)>:is(button,a){
+  font:400 clamp(18px,5vw,21px)/1.12 SilkBrush,Alegreya,"Kaiti SC",serif;
+  letter-spacing:.045em
+}
+:root:lang(zh) #practiceMenu .menuPrimary small{letter-spacing:0;font-size:13px}
+:root:lang(zh) .menuActions .quickGame .botFace{font-size:22px}
+
 /* Both rank marks pair native calligraphy with a localized reading. */
 .rankName{display:grid;justify-items:center;align-content:center;line-height:1.1;gap:2px}
 .rankName strong[lang=zh-Hant]{font:400 22px/1.08 Envoys,"Kaiti TC",serif}

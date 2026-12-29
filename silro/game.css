@@ -1,5 +1,6 @@
 @font-face{font-family:DM;src:url(dm-sans.woff2) format('woff2');font-weight:100 1000;font-display:swap}
 @font-face{font-family:Alegreya;src:url(alegreya.woff) format('woff');font-weight:400 900;font-display:swap}
+@font-face{font-family:SilkBrush;src:url(silro-brush.woff) format('woff');font-display:swap}
 :root{
   color-scheme:dark;
   --gold:#edca86;--cream:#fff3d6;--paper:#e8eff7;--muted:#a1b3c4;

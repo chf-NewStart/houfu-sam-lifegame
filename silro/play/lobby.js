@@ -4,7 +4,7 @@
   const {icon, gem, camel, face, place} = window.Art;
   const shareIcon = '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V2m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/></svg>';
   let fanShown=false;
-  const brand = `<div class="roomBrand">${camel}SilRo</div>`;
+  const brand = () => `<div class="roomBrand">${camel}<span data-brand translate="no">${window.SilRoText.brand}</span></div>`;
   const fan = `<div class="roomFan" dir="ltr" aria-hidden="true">${[[5,2],[0,1],[15,3]].map(([art,suit])=>
     `<span class="roomCard">${place(art)}${gem(suit)}</span>`).join('')}</div>`;
   const feedback = '<div class="roomFeedback" aria-live="polite"></div>';
@@ -105,7 +105,7 @@
     root.hidden=false;
     const back=['create','join','waiting'].includes(model.stage)
       ?button('back',icon('back')+'Back','roomBack'):'';
-    root.innerHTML=`<div class="roomBody"><div class="roomBar">${back}${brand}${window.SilRoText.select()}</div>${content(model)}</div>`;
+    root.innerHTML=`<div class="roomBody"><div class="roomBar">${back}${brand()}${window.SilRoText.select()}</div>${content(model)}</div>`;
     const cards=root.querySelector('.roomFan');
     if(cards)Art.bindFan(cards);
     if(cards && !fanShown){
