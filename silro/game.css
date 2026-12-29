@@ -973,11 +973,20 @@ dialog.postGame{width:min(530px,96vw);padding:clamp(15px,4vw,24px);overflow-wrap
 .scoreChart{display:block;width:100%;margin:9px auto 0;max-height:150px}
 .scoreChart text{fill:#c2d0dd;font:500 12px DM,system-ui,sans-serif}
 .postGame p{font-size:14px;line-height:1.43;margin-top:8px}
-.quickRead{margin:13px 0 15px;padding:10px 13px;border-left:3px solid #80d8b8;background:#70c9ac0d;text-align:left}
+.quickRead{margin:13px 0 15px;padding:10px 13px;border-inline-start:3px solid #80d8b8;background:#70c9ac0d;text-align:start}
 dialog .quickRead p{color:#dfebf2;font-size:14px;line-height:1.38;margin:0}
 dialog .quickRead p+p{margin-top:7px}
 .quickRead b{color:#8ae2c0;margin-right:4px}
 .quickRead p:first-child{color:var(--cream);font-weight:650}
+.scoreRoute{display:block;color:var(--gold);font-weight:650;margin-top:4px}
+.analysisDetails{margin:6px 0 12px;border-block:1px solid var(--line)}
+.analysisDetails>summary{display:flex;align-items:center;justify-content:space-between;min-height:46px;cursor:pointer;list-style:none;color:var(--gold);font-size:15px;font-weight:650}
+.analysisDetails>summary::-webkit-details-marker{display:none}
+.analysisDetails[open]>summary span:first-child,.analysisDetails:not([open])>summary span:nth-child(2){display:none}
+.analysisDetails>summary .ico{transform:rotate(90deg)}
+.analysisDetails[open]>summary .ico{transform:rotate(-90deg)}
+.analysisDetails[open]{padding-bottom:14px}
+.analysisDetails .postPicks{margin-top:0;padding-top:0;border-top:0}
 .postPicks,.postBottom,.lessonHead{display:flex;align-items:center}
 .postPicks{margin:14px 0 10px;gap:6px;padding-top:11px;border-top:1px solid var(--line)}
 .postPicks h3{font-size:12px;margin:0 auto 0 0}

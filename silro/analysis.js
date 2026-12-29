@@ -24,12 +24,14 @@
     const coaching = solo ? 'Coach me' : count === 2 ? 'Coach both players' : 'Coach all ' + count + ' players';
     const opponents = count === 2 ? 'the opponent' : 'each opponent in turn order';
     const request = end.over
-      ? 'Find the most important decision. Cite its move number, suggest a legal alternative and explain why it helps.'
-      : 'Suggest one legal next move and explain why. Mention one earlier decision worth revisiting if relevant.';
+      ? 'Explain the main reason for the win, loss or tie using one key decision. Cite its move number (#) and give one legal alternative with its benefit.'
+      : 'Suggest one legal next move for the player whose turn it is and explain why.';
     const lines = [
       'SilRo | ' + names.join(' vs ') + ' | ' + level + (solo ? (count === 2 ? ' bot' : ' bots') : '') + ' | ' + names[start.first] + ' first',
-      coaching + ' in three short sentences. ' + request + ' Explain what changes for ' + opponents +
-        '. For a discount, compare which visible cards and patrons it helps against the alternative. Use only information visible at each decision. Ignore future draws.',
+      coaching + ' in 1–2 short sentences total. ' + request +
+        ' Identify market cards only by board slot (like 1B). Use only information visible at each decision. Ignore future draws.' +
+        ' Only if I ask for more, explain what changes for ' + opponents +
+        ' and, for a discount, compare which visible cards and patrons it helps against the alternative.',
       'Turn order ' + order.join(' → ') + '. Every player gets one turn per round. Scores follow the player order in the title.',
       'P porcelain, G glass, T tea, S spices, M gem, W silk (wild). 2P1T means two porcelain tokens and one tea token. +G means a permanent glass discount.',
       'Choose one action. Take 3 different goods (one of each available if fewer) or 2 of one good with at least 4 in bank. Or reserve a market card or a blind draw (max 3 reserved, gain 1W if available). Or buy a market card or your own reserved card. Only reservations give silk. Return excess over 10 tokens.',

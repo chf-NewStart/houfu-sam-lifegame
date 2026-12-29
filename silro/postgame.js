@@ -1,4 +1,4 @@
-// One-ply coaching. Rank decisions from their own starting position; only
+// Rank decisions from their own starting position. Only
 // the score chart and totals use the eventual outcome of the match.
 (function(root){
   'use strict';
@@ -54,6 +54,47 @@
     const discount=targets.length?'saves one token on '+targets.join(', '):'helps no other visible scoring card';
     const goal=goals.length?'It counts toward '+goals.map(g=>g.name).join(', '):'It helps no current patron';
     return name+' discount · '+discount+'. '+goal+'.';
+  }
+  // A one-token change can line up two scoring purchases. Check the second
+  // price AFTER paying for the first, including the discount it just added.
+  // This is a conditional plan, never a prediction of the intervening turns.
+  function setup(s,action,market){
+    const seat=s.turn,me=s.players[seat];
+    if(action.type!=='take' || sum(action.take)!==3 || sum(me.tokens)>7 ||
+       s.players.some(p=>p.score>=s.target-4))return null;
+    const targets=market.filter(c=>c.points>=3);
+    const links=market.filter(c=>c.points>0 && c.tier<3);
+    const taken=A.apply(s,action).players[seat];
+    if(targets.some(c=>A.payment(taken,c)))return null;
+    const contested=c=>s.players.some((p,i)=>i!==seat && A.payment(p,c));
+    const slot=c=>c.tier+'ABCD'[s.rows[c.tier-1].indexOf(c)];
+    let best=null;
+    for(const alt of A.moves(s)){
+      if(alt.type!=='take'||sum(alt.take)!==3)continue;
+      const added=alt.take.findIndex((n,i)=>n>action.take[i]);
+      if(added<0 || s.bank[added]!==1 || alt.take.filter((n,i)=>n && action.take[i]).length!==2)continue;
+      const dropped=action.take.findIndex((n,i)=>n>alt.take[i]);
+      const next=A.apply(s,alt),player=next.players[seat];
+      for(const link of links){
+        if(link.bonus!==added || !A.payment(player,link) || contested(link))continue;
+        const after=A.apply({...next,turn:seat},{type:'buy',id:link.id}).players[seat];
+        for(const target of targets){
+          const total=link.points+target.points;
+          if(link===target || total<5 || total<(best?.total||0) ||
+             A.payment(player,target) || !A.payment(after,target) || contested(target))continue;
+          // Require both the new token and the new discount to matter.
+          if(A.payment({...after,bonus:player.bonus},target) ||
+             !after.tokens[added] || A.payment({...after,tokens:after.tokens.map((v,i)=>v-Number(i===added))},target))continue;
+          // Break equal-point ties by keeping the good used on more other
+          // scoring cards. The order of A.moves is unrelated to their value.
+          const lost=market.filter(c=>c!==target && c!==link && c.points && c.cost[dropped]>after.bonus[dropped]).length;
+          if(best?.total===total && lost>=best.lost)continue;
+          best={alt,link,added,dropped,total,lost,route:
+            slot(link)+' (+'+link.points+') → '+slot(target)+' (+'+target.points+')'};
+        }
+      }
+    }
+    return best;
   }
   function decision(entry,move,names,locations,viewer){
     const {before,action}=entry,seat=before.turn,s=visible(before,seat,viewer,action);
@@ -120,6 +161,15 @@
       options.push({rank,alt,card:c,result,title:'Reserve '+name(c),gain,cost,ready,prevents});
     }
     const best=options.sort((a,b)=>b.rank-a.rank)[0];
+    const chain=(!best || best.rank<70) && setup(s,action,market);
+    if(chain){
+      const {alt,link,added,dropped,total,route}=chain;
+      return {...base,alt,card:link,rank:70+total,route,
+        title:'Take '+colors[added]+' instead of '+colors[dropped],
+        gain:route,
+        watch:'The first discount covers the last '+colors[added]+'. A rival could still reserve either card.',
+        extra:[benefits(s,link,null,locations)]};
+    }
     if(best){
       const {result,card:c,ready,alt,rank,title,gain,cost}=best;
       const other=replies(result,seat).find(r=>r.gain>0);
@@ -152,11 +202,16 @@
     const a=names[seat],b=names[other.i];
     const large=i=>sum(final.players[i].bought.map(c=>c.points>=3?c.points:0));
     const big=large(seat),rivalBig=large(other.i);
+    const byCards=mine.score-mine.patronPoints-(other.score-other.patronPoints);
+    const byPatrons=mine.patronPoints-other.patronPoints;
+    const lead=mine.score>other.score?a:b;
+    const direction=Math.sign(mine.score-other.score);
+    const cards=direction*byCards,patrons=direction*byPatrons;
     const amounts=[
       ['cards worth 3+ points',big,rivalBig],
       ['patrons',mine.patronPoints,other.patronPoints],
       ['1- and 2-point cards',mine.score-mine.patronPoints-big,other.score-other.patronPoints-rivalBig]
-    ].sort((x,y)=>Math.abs(y[1]-y[2])-Math.abs(x[1]-x[2]));
+    ].sort((x,y)=>direction*((y[1]-y[2])-(x[1]-x[2])));
     const [source,ours,theirs]=amounts[0];
     let edge;
     if(mine.score===other.score){
@@ -167,6 +222,9 @@
       const equal=mine.cards===other.cards&&stats.length===2?'Both bought '+mine.cards+' cards. ':'';
       edge=equal+(ours>theirs?a:b)+' scored '+Math.max(ours,theirs)+' from '+source+'. '+(ours>theirs?b:a)+' got '+(Math.min(ours,theirs)||'none')+' from them.';
     }
+    const brief=!direction?edge:cards>0 && patrons>0?
+      lead+' scored '+cards+' more from cards and '+patrons+' more from patrons.':
+      lead+' scored '+Math.max(cards,patrons)+' more from '+(cards>0?'cards':'patrons')+'.';
     let moment='',next='Compare two scoring routes before committing to a discount.';
     if(h){
       const s=match.entries[h.move-1].before,p=s.players[seat],c=h.card;
@@ -174,7 +232,10 @@
       const ref=(slot<0?'reserved ':'ABCD'[slot]+'‑'+['I','II','III'][c.tier-1]+' ')+colors[c.bonus];
       const prize=patron(p,s.charters,c),score=worth(p,s.charters,c);
       const actual=h.action.type==='buy'?p.reserved.concat(s.rows.flat()).find(x=>x?.id===h.action.id):null;
-      if(h.alt?.type==='reserve'){
+      if(h.route){
+        moment=h.title+' → '+h.route;
+        next='Look for a discount that unlocks a second scoring card.';
+      }else if(h.alt?.type==='reserve'){
         const gap=c.cost.map((n,i)=>Math.max(0,n-p.bonus[i]-p.tokens[i]));
         const missing=sum(gap)===1?'the missing '+colors[gap.findIndex(Boolean)]:'the gap';
         moment=h.ready?'Reserve '+ref+'. Silk covers '+missing+' for '+pts(c.points)+' next turn.':
@@ -196,7 +257,7 @@
       }
     }
     if(mine.score===other.score)next='In a close finish, an extra zero-point purchase can lose the tiebreak.';
-    return {edge,move:h?.move,moment,next};
+    return {brief,edge,move:h?.move,moment,next};
   }
   function report(match,seat,names,locations,viewer=match.game.mode==='local'?-1:0,labels){
     const {entries,frames}=match,final=frames.at(-1);

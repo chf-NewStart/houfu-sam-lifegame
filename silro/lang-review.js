@@ -53,6 +53,9 @@
   add('Turn on bot comments','开启对手点评|فعال کردن نظر ربات|تفعيل تعليقات الروبوت|เปิดความเห็นบอต|Activar comentarios del bot|Bot yorumlarını aç');
   add('On the table now','当前牌面|اکنون روی میز|على الطاولة الآن|บนโต๊ะตอนนี้|Ahora en la mesa|Şu an masada');
   add('Game analysis','对局分析|تحلیل بازی|تحليل اللعبة|วิเคราะห์เกม|Análisis de partida|Oyun analizi');
+  add('Show details','展开详情|نمایش جزئیات|عرض التفاصيل|ดูรายละเอียด|Ver detalles|Ayrıntıları göster');
+  add('Hide details','收起详情|پنهان کردن جزئیات|إخفاء التفاصيل|ซ่อนรายละเอียด|Ocultar detalles|Ayrıntıları gizle');
+  add('Look for a discount that unlocks a second scoring card.','找一张能让你接着买下一张得分牌的折扣牌。|دنبال تخفیفی باش که خرید دومین کارت امتیازدار را ممکن کند.|ابحث عن خصم يتيح شراء بطاقة نقاط ثانية.|มองหาส่วนลดที่ช่วยให้ซื้อไพ่ทำแต้มใบถัดไปได้|Busca un descuento que te permita comprar otra carta con puntos.|İkinci bir puan kartını almanı sağlayacak bir indirim ara.');
   add('Game summary','对局总结|خلاصه بازی|ملخص اللعبة|สรุปเกม|Resumen de partida|Oyun özeti');
   add('Next game','下局建议|بازی بعدی|اللعبة القادمة|เกมหน้า|Próxima partida|Sonraki oyun');
   add('Key move','关键一步|حرکت کلیدی|الحركة الحاسمة|ตาสำคัญ|Jugada clave|Kritik hamle');
@@ -140,6 +143,19 @@
     const prize=p=>p?' (+'+tr(p)+')':'';
     const points=n=>i===2?({1:'نقطة',2:'نقطتين'}[n]||n+(n>=3&&n<=10?' نقاط':' نقطة')):f('@0分|@0 امتیاز|@0 نقاط|@0 แต้ม|@0 pt|@0 puan',n);
     const late=x=>x.startsWith('the missing ')?goods(x.slice(12)):f('差额|کسری|النقص|ส่วนที่ขาด|lo que falta|eksiği');
+    if((m=s.match(/^(.+) scored (\d+) more from cards and (\d+) more from patrons\.$/))){
+      return f('@0靠卡牌多拿了@1，靠贵族多拿了@2。|@0 از کارت‌ها @1 و از حامیان @2 بیشتر گرفت.|تفوق @0 بفارق @1 من البطاقات و@2 من النبلاء.|@0 ได้แต้มมากกว่าจากไพ่ @1 และจากขุนนาง @2|@0 sacó @1 más con cartas y @2 más con nobles.|@0 kartlardan @1, soylulardan @2 daha fazla kazandı.',tr(m[1]),points(m[2]),points(m[3]));
+    }
+    if((m=s.match(/^(.+) scored (\d+) more from (cards|patrons)\.$/))){
+      const source=m[3]==='cards'?f('卡牌|کارت‌ها|البطاقات|ไพ่|cartas|kartlardan'):f('贵族|حامیان|النبلاء|ขุนนาง|nobles|soylulardan');
+      return f('@0靠@1多拿了@2。|@0 از @1، @2 بیشتر گرفت.|تفوق @0 بفارق @2 من @1.|@0 ได้แต้มจาก@1มากกว่า @2|@0 sacó @2 más con @1.|@0 @1 @2 daha fazla kazandı.',tr(m[1]),source,points(m[2]));
+    }
+    if((m=s.match(/^Take (\w+) instead of (\w+)$/))){
+      return f('把@1换成@0|به‌جای @1، @0 بردار|خذ @0 بدلًا من @1|หยิบ@0แทน@1|Toma @0 en vez de @1|@1 yerine @0 al',goods(m[1]),goods(m[2]));
+    }
+    if((m=s.match(/^The first discount covers the last (\w+)\. A rival could still reserve either card\.$/))){
+      return f('第一张牌的折扣正好补齐最后一枚@0。对手仍可能预留其中一张。|تخفیف کارت اول جای آخرین @0 را می‌گیرد. حریف هنوز می‌تواند یکی از دو کارت را رزرو کند.|خصم البطاقة الأولى يغطي آخر قطعة من @0. ما زال بإمكان الخصم حجز أي من البطاقتين.|ส่วนลดใบแรกช่วยจ่าย@0ที่ขาดอยู่หนึ่งเหรียญ คู่แข่งยังจองใบใดใบหนึ่งได้|El primer descuento cubre la última ficha de @0. Un rival aún podría reservar cualquiera de las dos cartas.|İlk indirim eksik @0 fişini karşılar. Rakibin iki karttan birini hâlâ ayırabilir.',goods(m[1]));
+    }
     if((m=s.match(/^(.+) wins$/)))return f('@0获胜|@0 برنده شد|فاز @0|@0 ชนะ|Gana @0|@0 kazandı',tr(m[1]));
     if((m=s.match(/^(.+ & .+) tie$/)))return f('@0并列获胜|@0 برنده مشترک|فوز مشترك بين @0|@0 ชนะร่วมกัน|Victoria compartida de @0|@0 birlikte kazandı',m[1].split(' & ').map(tr).join(' & '));
     if((m=s.match(/^(\d+) moves?$/)))return f('@0步|@0 حرکت|@0 حركة|@0 ตา|@0 jug.|@0 hamle',m[1]);

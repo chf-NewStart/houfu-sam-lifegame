@@ -1452,10 +1452,10 @@
   }
   const analysisButton=()=>button('analysis',icon('chart')+'Game analysis','quiet wide');
   const rewatchButton=()=>button('rewatch',icon('play')+'Watch replay','quiet');
-  function quickRead({edge,move,moment,next}){
-    return `<div class="quickRead" aria-label="Game summary"><p>${edge}</p>
-      ${move?`<p><b>Move #${move}</b> ${moment}</p>`:''}
-      <p><b>Next game</b> ${next}</p></div>`;
+  function quickRead({brief},h){
+    const move=h && (h.alt && !h.route?'Try · ':'')+h.title;
+    return `<div class="quickRead" aria-label="Game summary"><p>${brief}</p>
+      ${h?`<p><b>Move #${h.move}</b> <span>${move}</span>${h.route?`<bdi class="scoreRoute" dir="ltr">${h.route}</bdi>`:''}</p>`:''}</div>`;
   }
   const lineColors=['#f2ca83','#75dace','#acb7ff','#ff9891'];
   function scoreGraph(frames,seat,move){
@@ -1483,33 +1483,38 @@
     const {stats,highlights,summary}=window.SilRoReport(reviewing,seat,who,ports,
       online&&reviewing.current?view():undefined,boardLabels);
     const h=highlights[index];
+    const expanded=sheet.matches('.postGame') && sheet.querySelector('.analysisDetails')?.open;
     reviewing.focusSeat=seat;reviewing.focusIndex=index;reviewing.decision=h;
     const names=join(stats,(p,i)=>button('focusseat '+i,
       `<span style="--seat:${lineColors[i]}">${who[i]}</span><b>${p.score}</b>`,'summarySeat'+(seat===i?' chosen':'')));
     const picks=join(highlights,(choice,i)=>button('focusmove '+i,'#'+choice.move,i===index?'chosen':''));
     const notes=h?`
+      <details class="analysisDetails"${expanded?' open':''}>
+        <summary><span>Show details</span><span>Hide details</span>${icon('next')}</summary>
         <div class="postPicks"><h3>${index===0?'Key move':'Another move'}</h3>${picks}</div>
         <div class="lesson">
           <div class="lessonHead">${card(h.card,false)}<div>
             <small>${who[seat]} · Round ${h.round} · Move #${h.move}</small>
             ${h.alt?`<p>${h.what}</p>`:''}
-            <strong>${h.alt?'Try · ':''}${h.title}</strong>
+            <strong>${h.route?h.route:(h.alt?'Try · ':'')+h.title}</strong>
           </div></div>
-          <p>${h.gain}</p>
+          ${h.route?line('Take',price(h.alt.take,true)):`<p>${h.gain}</p>`}
           ${h.alt?.give?line('Return',price(h.alt.give)):''}
           <p>${h.watch}</p>
+          ${index===0?`<p><b>Next game</b> <span>${summary.next}</span></p>`:''}
           ${h.extra.length?`<details><summary>Where the discount helps</summary>${join(h.extra,t=>'<p>'+t+'</p>')}</details>`:''}
         </div>
         <div class="btns">${button('inspectmove','View position','quiet')}
-          ${!online && game.mode!=='local' && seat===0?button('trymove','Retry #'+h.move,'mainBtn'):''}</div>`:
+          ${!online && game.mode!=='local' && seat===0?button('trymove','Retry #'+h.move,'mainBtn'):''}</div>
+      </details>`:
         '';
     const back=button('backanalysis',reviewing.fromResult?'Back to results':icon('back')+'Back to replay','link');
     modal('Game analysis',`
       <div class="scoreTabs">${names}</div>
+      ${quickRead(summary,h)}
       ${scoreGraph(frames,seat,reviewing.cursor??h?.move??frames.length-1)}
-      <div class="watchReturn">${reviewing.fromResult?rewatchButton():back}${copyButton('review','link')}</div>
-      ${quickRead(summary)}
       ${notes}
+      <div class="watchReturn">${reviewing.fromResult?rewatchButton():back}${copyButton('review','link')}</div>
       ${reviewing.fromResult?back:''}`,'postGame');
   }
   async function copyGame(b,source){
@@ -1867,11 +1872,11 @@
     const title=winner===-1?(state.winners.length===state.players.length?'A draw':state.winners.map(names).join(' & ')+' tie'):winner===view()&&(!local()||online)?'You won!':names(winner)+' wins';
     const high=Math.max(...state.players.map(p=>p.score));
     const match=local() && !online && replay(-1);
-    const summary=match && window.SilRoReport(match,0,gameNames(match.game),ports,undefined,boardLabels).summary;
+    const report=match && window.SilRoReport(match,0,gameNames(match.game),ports,undefined,boardLabels);
     modal(title,`<p>Round ${state.round} · ${state.players.filter(p=>p.score===high).length>1?'Ties favor fewer purchased cards.':'Final scores'}</p>
       ${join(state.players,(p,i)=>line(names(i)+' · '+count(p.bought.length,'card')+' · '+count(p.charters.length,'patron'),award(p.score)))}
       ${online?'<section aria-live="polite" class="rematch">'+rematchControls()+'</section>':
-        (summary?quickRead(summary):'')+button('again',local()?'Play again':'Rematch','mainBtn wide')}
+        (report?quickRead(report.summary,report.highlights[0]):'')+button('again',local()?'Play again':'Rematch','mainBtn wide')}
       <div class="btns resultWatch">${rewatchButton()}${button('analysis',icon('chart')+'Stats','quiet')}</div>
       <div class="postBottom">${button('review -1','Final board','link')}${copyButton('now','link')}</div>
       <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${online?button('room','Room options','link'):menuReturn('link')}</div>
