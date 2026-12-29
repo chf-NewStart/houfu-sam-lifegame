@@ -56,17 +56,25 @@ header h1:has(.menuBack){flex:none;padding-left:clamp(3px,1vw,12px)}
    a player starts, resumes, or branches from a replay. */
 body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([data-players]){display:none}
 #practiceMenu{
+  --metal-rim:linear-gradient(155deg,#ffe5ac,#ba8045 34%,#eac082 53%,#875028 78%,#e1ad6c);
+  --metal-edge:inset 0 1px 1px #fff1b945,inset 0 -2px 3px #1a080457,0 2px 4px #04070c80;
   width:min(96%,960px);margin:auto;min-height:var(--h);display:flex;flex-direction:column;
   padding:calc(var(--loom) + clamp(9px,2dvh,21px)) clamp(8px,2.6vw,25px);
 }
 #practiceMenu::before{z-index:1}
 .menuTools,.menuFoot,.menuContent h1,.menuActions>*{display:flex;align-items:center}
 .menuTools{gap:8px}
+.menuTools button,.menuTools .languagePicker{
+  border:1px solid transparent;border-radius:24px;color:#f8d79c;
+  box-shadow:var(--metal-edge)
+}
+.menuTools .languagePicker{background:linear-gradient(#243143,#101d2b) padding-box,var(--metal-rim) border-box}
 .menuTools button{
   display:grid;place-items:center;width:44px;height:44px;
-  border:1px solid var(--line);border-radius:10px;color:var(--gold);font-size:22px
+  background:radial-gradient(ellipse at 50% 5%,#675340,#35291e 70%) padding-box,var(--metal-rim) border-box;
+  font-size:22px
 }
-.menuTools button:hover{background:#ffffff0d}
+.menuTools .ico{filter:drop-shadow(0 1px 1px #170b05)}
 .menuTools [data-do=rules]{margin-inline-end:auto}
 .menuFoot{justify-content:center}
 .menuFoot a{
@@ -80,9 +88,16 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
   padding-block:clamp(5px,1.2dvh,16px)}
 .menuContent h1{width:100%;font:500 clamp(44px,min(13.5vw,7.8dvh),76px)/1 var(--serif);
   letter-spacing:.055em;gap:.21em;color:var(--cream);justify-content:center;direction:ltr}
-.menuContent h1:before,.menuContent h1:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#deb06b99)}
+.menuContent h1:before,.menuContent h1:after{
+  content:"";flex:1;max-width:1.28em;height:.42em;opacity:.82;
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 26'>\
+    <path fill='%23d9ab64' d='M0 13 39 12v2zM29 13l4-3 4 3-4 3z'/>\
+    <path fill='none' stroke='%23e8c183' stroke-width='1.55' d='M35 13C49 13 53 4 60 7S72 21 79 19C85 17 78 9 70 13S57 24 52 21C45 17 57 12 64 8S77 0 80 5C83 11 68 14 60 16S44 13 35 13Z'/>\
+  </svg>") right center / contain no-repeat
+}
 .menuContent h1:after{transform:scaleX(-1)}
-.menuContent .caravanMark{display:block;width:1.36em;height:1.36em;border-radius:22%}
+/* Blend away the icon's dark backing on navy without changing the app icon. */
+.menuContent .caravanMark{display:block;width:1.36em;height:1.36em;mix-blend-mode:lighten;filter:contrast(1.05)}
 .menuFan{position:relative;width:100%;height:2.14em;font-size:min(21vw,15.4dvh,144px);
   margin:.32em auto .2em;isolation:isolate}
 .menuFan,.roomFan{touch-action:pan-y pinch-zoom;cursor:grab;-webkit-touch-callout:none}
@@ -163,19 +178,31 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
 }
 .menuActions .quickGame{
   --row:99%;--rim:#df9963;--ground:#732218;
-  flex-direction:column;gap:4px;padding:5px
+  flex-direction:column;gap:5px;padding:6px
 }
 .quickTitle{display:flex;align-items:center;gap:7px}
 .quickTitle .botFace{width:1.25em}
-.quickSizes{display:grid;grid-template-columns:repeat(3,1fr);width:100%;gap:5px}
+.quickSizes{display:grid;grid-template-columns:repeat(3,1fr);width:100%;gap:5px;container-type:inline-size}
 .quickChoice{
-  min-height:44px;border:1px solid #ffcc8d80;border-radius:6px;
-  background:linear-gradient(#66301e99,#210f13ed);color:#ffe4b3;
-  font:700 clamp(15px,4.5vw,17px)/1.2 DM,system-ui,sans-serif;font-variant-numeric:tabular-nums;
-  text-shadow:0 1px 3px #0b0405
+  min-height:44px;border:1px solid transparent;border-radius:24px;
+  background:linear-gradient(#94562c,#632f1b 52%,#4c2315) padding-box,var(--metal-rim) border-box;
+  box-shadow:var(--metal-edge);color:var(--cream);
+  font:700 16px/1.2 DM,system-ui,sans-serif;font-size:clamp(14px,5.8cqw,16px);font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 2px #240b04
+}
+:root:lang(ar) .quickChoice{font-size:clamp(13px,5.8cqw,16px)}
+.menuTools button,.quickChoice{position:relative}
+.menuTools button:before,.quickChoice:before{
+  content:"";position:absolute;inset:2.5px;pointer-events:none;
+  border:1px solid #efc6844f;border-radius:inherit
 }
 .quickChoice:focus-visible{outline-offset:1px}
-.quickChoice:is(:hover,:active){background-color:#b75a2c;border-color:var(--gold);color:white}
+@media(hover:hover){
+  .menuTools button:hover,.quickChoice:hover{filter:brightness(1.15)}
+}
+.menuTools button:active,.quickChoice:active{
+  box-shadow:inset 0 2px 6px #200b0499;filter:brightness(.92)
+}
 #practiceMenu .menuActions [data-do=resume]{
   background:linear-gradient(120deg,#133340,#225a58,#133340);border:1px solid #8fdcc1;color:#ecfff7
 }
