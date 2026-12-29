@@ -1019,7 +1019,7 @@ body:has(.shell[data-players]){
   padding-right:max(calc(var(--selvage) + 2px + env(safe-area-inset-right)),min(2vw,36px));
 }
 body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
-.shell[data-players]::before{
+.shell[data-players]::before,#practiceMenu::before{
   content:"";position:fixed;pointer-events:none;
   inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   /* Leave a little navy between the weave and the table without moving the cards. */
@@ -1043,7 +1043,7 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
 
 /* The six name characters share a small brush-script subset. */
 @font-face{font-family:Envoys;src:url(envoys.woff) format('woff');font-display:swap}
-.choices :is([data-do="level coach"],[data-do="level shah"]) b,.envoy,.shahName,.player .who:is(.coachSeat,.shahSeat) .identity b{color:#ff8784}
+.rankName strong,.envoy,.shahName,.player .who:is(.coachSeat,.shahSeat) .identity b{color:#ff8784}
 .envoy{font:normal 1.27em/1 Envoys,"Kaiti TC",serif;vertical-align:-.065em}
 :root:lang(zh) .lineup .envoy+span{display:none}
 .player .who.coachSeat .identity b{font:400 clamp(17px,2vw,25px)/1.06 Envoys,"Kaiti TC",serif}

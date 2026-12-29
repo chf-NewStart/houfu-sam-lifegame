@@ -7,6 +7,7 @@
     hint:'M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 4-4 7M10 8c0-1 .8-2 2-2',
     rules:'M12 6c-3-2-6-2.5-10-2v15c4-.5 7 0 10 2 3-2 6-2.5 10-2V4c-4-.5-7 0-10 2v15',
     plus:'M12 4v16M4 12h16',
+    menu:'M3 6h18M3 12h18M3 18h18',
     copy:'M9 9h12v12H9zM5 15H3V3h12v2',
     check:'m4 12 5 5L20 6',
     back:'m15 6-6 6 6 6',
@@ -38,6 +39,14 @@
   rider.alt = '';
   rider.draggable = false;
   const camel = rider.outerHTML;
+  // Use the native title above its localized reading. Opponent names are separate.
+  function rank(level,overlay=false){
+    if(level!=='coach' && level!=='shah')return '';
+    const east=level==='coach';
+    return `<span class="rankName"${overlay?' aria-hidden="true"':''}>
+      <strong lang="${east?'zh-Hans':'fa'}" dir="${east?'ltr':'rtl'}" translate="no">${east?'节度使':'شاه'}</strong>
+      <b>${east?'Jiedushi':'Shah'}</b></span>`;
+  }
   // The six goods share a 40-unit drawing grid. Keep their silhouettes legible
   // at price-tag size and their original indices in saved games.
   // Use one silhouette per good. Keep dark interior markings thick enough
@@ -118,5 +127,5 @@
     <circle cx="15.3" cy="15.1" r="5.4" fill="#fff0d6"/>
     <circle cx="13.8" cy="13.5" r="2.1" fill="#fff"/>
   </svg>`;
-  window.Art={icon,gem,compass,camel,patronSeal};
+  window.Art={icon,gem,compass,camel,patronSeal,rank};
 })();

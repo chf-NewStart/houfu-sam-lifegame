@@ -159,6 +159,7 @@
   const smallTitle = text => `<h3>${text}</h3>`;
   let saveWarning=false;
   let mode='standard', botLevels=null, state, history=[], take=zero(), timer, pending, give=zero(), suggestion, settings, cover=false;
+  const practiceMenu=online?null:document.createElement('section');
   let dealing=false, queuedRoomMatch=null, playingRoomTurn=false;
   const coachKey='silro-coach';
   const talkKey='silro-bot-comments';
@@ -336,12 +337,7 @@
         // Preserve the old table for analysis before applying the new patron rules.
         loadMoves(game,game.actions,1);
         archive();
-        if(state.over){
-          history=[];
-          state=A.create(undefined,randomSeat(practiceSeats),A.RULES,practiceSeats);
-          save();
-          return true;
-        }
+        if(state.over)return true;
       }
       // The original patron migration used v3 prices. Never reprice a
       // replay, a game in progress or an opening restored after an undo.
@@ -417,6 +413,11 @@
     save(); refresh(null,true);
   }
   function refresh(dealt,opening=false,payment=null){
+    if(practiceMenu && !practiceMenu.hidden){
+      practiceMenu.hidden=true;
+      practiceMenu.replaceChildren();
+      $('.shell').hidden=false;
+    }
     const dealTime=render(cover ? null : dealt,cover ? null : payment,opening);
     if(opening){
       $('#announce').textContent=lang.tr(turnLabel());
@@ -975,7 +976,7 @@
         button('hint',icon('hint')+'<span>Hint</span>','navBtn hint'+(coaching&&!local()?' coaching':''),!active(),'Hint')}
       ${button('rules',icon('rules')+'<span>Rules</span>','navBtn',false,'Rules')}
       ${online ? button('room',icon('person')+'<span>Room</span>','mainBtn') :
-        button('new',icon('plus')+'<span>New game</span>','mainBtn',false,'New game')}</nav>`;
+        button('new',icon('menu')+'<span>Menu</span>','mainBtn',false,'Menu')}</nav>`;
     const order=seatOrder();
     ['#home','#away','#away2','#away3'].forEach((selector,index)=>{
       const section=$(selector);
@@ -1091,7 +1092,7 @@
     }
   });
   function patronRule(){
-    return state.rules>=6 ? 'Claim one eligible patron for free at the end of your turn. If several qualify, choose one. Claimed patrons are not replaced.' :
+    return (state?.rules??A.RULES)>=6 ? 'Claim one eligible patron for free at the end of your turn. If several qualify, choose one. Claimed patrons are not replaced.' :
       'At the end of your turn, claim one eligible patron for free, starting from the left. A fresh patron takes their place while supplies last.';
   }
   function route(i){
@@ -1597,6 +1598,44 @@
       <div class="btns">${button('preview','Show on board','quiet')}${button('playhint','Play move','mainBtn')}</div>
       ${local()?'':coachSwitch(coaching,'togglecoach')}`);
   }
+  function showPracticeMenu(fromGame=false){
+    // Stop the opening deal and any pending bot turn before leaving the board.
+    clearTimeout(timer);
+    SilRoDeal.clear(); SilRoPay.clear(); silenceAudio();
+    dealing=false;
+    close();
+    const table=$('.shell');
+    table.hidden=true;
+    delete table.dataset.players;
+    for(const part of table.querySelectorAll('header,main section'))part.replaceChildren();
+    $('#announce').textContent='';
+    const running=state && !state.over;
+    const friends='/silro/play/#practice';
+    // This fan is decoration only. It never shuffles or reads a live deck.
+    const cards=[[3,4],[5,2],[0,1],[15,3],[63,0]];
+    practiceMenu.innerHTML=`<div class="menuTools">
+        <a href="/#arcade" aria-label="Back to the arcade">${icon('back')}Arcade</a>
+        ${lang.select()}
+      </div>
+      <div class="menuContent">
+        <h1 id="menuTitle">${Art.camel}<span data-brand translate="no">${lang.brand}</span></h1>
+        <div class="menuFan" aria-hidden="true" dir="ltr">${join(cards,([art,good])=>
+          `<span class="menuCard">${Art.place(art)}<i>${gem(good)}</i></span>`)}</div>
+        <div class="menuActions">
+          ${running?button('resume',icon('play')+'<span>Continue</span><small>Round '+state.round+'</small>','menuPrimary'):''}
+          ${button('new',icon('plus')+'Start new game',running?'menuSecondary':'menuPrimary')}
+          <a class="menuSecondary friendLink" href="${friends}" rel="noreferrer">${icon('person')}Play with friends</a>
+          ${state?.over?button('resume',icon('trophy')+'Last result','menuSecondary'):''}
+        </div>
+        <div class="menuLinks">
+          ${button('matches',icon('time')+'Match history')}
+          ${button('rules',icon('rules')+'How to play')}
+        </div>
+      </div>`;
+    practiceMenu.hidden=false;
+    lang.paint(practiceMenu);
+    if(fromGame)practiceMenu.querySelector('.menuPrimary').focus({preventScroll:true});
+  }
   function lineupOptions(lineup){
     return `<div class="lineup">${join(lineup,(level,j)=>{
       const seat=j+1, envoy=envoyIndex(settings.level,seat,lineup);
@@ -1605,7 +1644,7 @@
         shah?`<span class="shahName">${shahs[shah]}</span>`:'Player '+(seat+1);
       return `<label><b>${label}</b><span class="botLevel"><select data-bot-seat="${seat}" translate="no">
         ${join(difficulties,v=>`<option value="${v}"${level===v?' selected':''}>${lang.tr(levels[v])}</option>`)}
-      </select>${icon('next')}</span></label>`;
+      </select>${Art.rank(level,true)}${icon('next')}</span></label>`;
     })}</div>`;
   }
   document.addEventListener('change',e=>{
@@ -1620,10 +1659,10 @@
   function newGame(){
     const {level,first,players,botLevels:lineup}=settings;
     const starters=seats(level,players,lineup).map(name=>players>2?name.replace('Player ','P'):name);
-    const detail={easy:'Build your first discounts',standard:'Practice timing your purchases',expert:'Plan around blocks and counterplay',
-      coach:'Highest difficulty',shah:'Highest difficulty'};
+    const detail={easy:'Build your first discounts',standard:'Practice timing your purchases',expert:'Plan around blocks and counterplay'};
     function opponent(v){
-      return button('level '+v,`${portrait(v)}<span><b>${levels[v]}</b><small>${detail[v]}</small></span>${level===v?icon('check'):''}`,level===v?'picked':'');
+      const title=Art.rank(v)||`<span><b>${levels[v]}</b><small>${detail[v]}</small></span>`;
+      return button('level '+v,portrait(v)+title+(level===v?icon('check'):''),level===v?'picked':'');
     }
     function starter(name, i){
       const envoy=i<players && envoyIndex(level,i,lineup);
@@ -1633,8 +1672,8 @@
     }
     const scroll=sheet.querySelector('.gameOptions')?.scrollTop || 0;
     modal('New game',`<div class="gameOptions">
-      <div class="setupLink"><a class="quiet friendLink" href="/silro/play/#practice" rel="noreferrer">${icon('person')}Play with friends</a>${button('matches',icon('time')+'Match history','quiet matchLink')}${lang.select()}</div>
-      ${smallTitle('Players')}<div class="seg">${join([2,3,4],n=>button('players '+n,n+' players',players===n?'picked':''))}</div>
+      <div class="setupLink">${smallTitle('Players')}${lang.select()}</div>
+      <div class="seg">${join([2,3,4],n=>button('players '+n,n+' players',players===n?'picked':''))}</div>
       ${players>2?`<div class="botSwitch" role="group" aria-label="Play against">
         <button type="button" data-do="allbots" aria-pressed="${!lineup}">All bots</button>
         <button type="button" data-do="mix" aria-pressed="${!!lineup}">Each bot</button>
@@ -1672,7 +1711,7 @@
         (summary?quickRead(summary):'')+button('again',local()?'Play again':'Rematch','mainBtn wide')}
       <div class="btns resultWatch">${rewatchButton()}${button('analysis',icon('chart')+'Stats','quiet')}</div>
       <div class="postBottom">${button('review -1','Final board','link')}${copyButton('now','link')}</div>
-      <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${online?button('room','Room options','link'):button('new','New game options','link')}</div>
+      <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${online?button('room','Room options','link'):button('new','Menu','link')}</div>
       ${arcadeExit()}`);
   }
   function roomMenu(){
@@ -1686,7 +1725,7 @@
   function rules(){
     modal('How to play',`
       <div class="rulesLanguage"><h3>Silk Road trade</h3>${lang.select()}</div>
-      <p>When anyone reaches <b>${state.target} points</b> or more, finish the round so everyone gets the same number of turns. High score wins. Fewer purchased cards break a tie. Players still tied share the win.</p>
+      <p>When anyone reaches <b>${state?.target??A.TARGET} points</b> or more, finish the round so everyone gets the same number of turns. High score wins. Fewer purchased cards break a tie. Players still tied share the win.</p>
       <div class="flow"><span>Take goods</span> → <span>Buy cards</span> → <span>Win patrons</span></div>
       <div class="goodsKey">${join(colors,(label,i)=>`<span>${gem(i)}${i===5?'Silk · wild':label}</span>`)}</div>
       ${smallTitle('Choose one action per turn')}
@@ -1701,7 +1740,7 @@
       <p>Tap a player for their collection. In solo games, Undo rewinds your move and all bot replies. Open Game analysis after a match to see key moves. Tap History to review turns, retry a move or copy your game into chat. Games save on this device.</p>`}
       ${smallTitle('Why I built SilRo')}
       <p>Splendor inspired SilRo. I suck at it, and I wanted to practice without waiting ten minutes for someone to move on Board Game Arena.</p>
-      ${button('close','Back to game','mainBtn wide')}
+      ${button('close',practiceMenu&&!practiceMenu.hidden?'Back':'Back to game','mainBtn wide')}
       ${arcadeExit()}`);
   }
   document.addEventListener('click',event=>{
@@ -1774,7 +1813,7 @@
         break;
       case 'matches':
         // Older versions stored the final board separately until a rematch.
-        if(!online && state.over)archive();
+        if(!online && state?.over)archive();
         moves(true);break;
       case 'history': {
         const back=sheet.matches('.recap[open]')?reviewing?.returnTo:null;
@@ -1848,10 +1887,14 @@
       case 'usecoach': if(caution?.state===state) submit(caution.fix); break;
       case 'preview': take=suggestion.take?.slice() || zero(); close();render();break;
       case 'playhint': confirmMove(suggestion); suggestion=null;break;
+      case 'resume':
+        cover=local() && !!history.length && !state.over;
+        refresh();break;
       case 'new':
+        if(practiceMenu.hidden){showPracticeMenu(true);break;}
         // Offer a four-seat table on the first new practice deal after upgrading.
         // Keep existing games, pass-and-play and subsequent seat choices intact.
-        settings={level:local()?'standard':mode,botLevels:botLevels?.slice(),coach:coaching,players:!local() && state.rules<6 ? practiceSeats : state.players.length};
+        settings={level:local()?'standard':mode,botLevels:botLevels?.slice(),coach:coaching,players:!state || (!local() && state.rules<6) ? practiceSeats : state.players.length};
         newGame(); break;
       case 'players':
         if(settings.botLevels){
@@ -1892,14 +1935,19 @@
     if(e.clientX<r.left || e.clientY<r.top || e.clientX>r.right || e.clientY>r.bottom) close();
   });
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape' && !sheet.open && state){take=zero();clearSilk();renderBank();}
+    if(e.key==='Escape' && !sheet.open && state && !$('.shell').hidden){take=zero();clearSilk();renderBank();}
   });
   if(online){
     online.mount(showOnlineGame,prepareBotAudio,moves,saveArchived);
     return;
   }
-  if(restore()){
-    cover=local() && !!history.length && !state.over;
-    refresh();
-  }else start();
+  practiceMenu.id='practiceMenu';
+  practiceMenu.setAttribute('role','main');
+  practiceMenu.setAttribute('aria-labelledby','menuTitle');
+  $('.shell').before(practiceMenu);
+  if(!restore()){
+    // A failed replay can leave partial state. Never offer it as a saved match.
+    state=null; history=[]; mode='standard'; botLevels=null;
+  }
+  showPracticeMenu();
 })();

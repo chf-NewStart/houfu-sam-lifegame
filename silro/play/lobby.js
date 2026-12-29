@@ -43,11 +43,11 @@
     const controls=host?`<span class="roomDifficulty">
         <select data-room-bot="${index}" aria-label="Bot difficulty" aria-describedby="${id}">
           ${Object.keys(levels).map(key=>`<option value="${key}"${key===level?' selected':''}>${window.SilRoText.tr(levels[key])}</option>`).join('')}
-        </select>${icon('next')}
+        </select>${Art.rank(level,true)}${icon('next')}
       </span>
       <button type="button" class="roomRemove" data-room-action="remove-bot" data-index="${index}"
         aria-label="Remove bot" aria-describedby="${id}" title="Remove bot">${icon('close')}</button>`:
-      `<span class="roomLevel">${levels[level]}</span>`;
+      `<span class="roomLevel">${Art.rank(level)||levels[level]}</span>`;
     return `<li class="roomBot"><span class="roomFace">${face(portrait)}</span>
       <span class="roomBotIdentity"><bdi id="${id}" class="roomName${style}"></bdi><small>Bot</small></span>
       ${controls}</li>`;
