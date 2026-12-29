@@ -9,8 +9,8 @@
     if (!active) return;
     const {market, timers, piles, flights, clearPatrons} = active;
     active = null;
-    window.removeEventListener('resize', clear);
-    reduced.removeEventListener?.('change', clear);
+    window.removeEventListener('resize', finish);
+    reduced.removeEventListener?.('change', finish);
     timers.forEach(clearTimeout);
     clearPatrons();
     market.classList.remove('openingDeal');
@@ -21,6 +21,15 @@
     }
   }
 
+  // A resize or a switch to reduced motion settles the cards immediately.
+  // A restart uses clear() alone, abandoning the old turn completely.
+  function finish() {
+    if (!active) return;
+    const {onReady} = active;
+    clear();
+    onReady();
+  }
+
   function back(deck) {
     const side = document.createElement('span');
     side.className = 'cardBack';
@@ -29,24 +38,24 @@
     return side;
   }
 
-  function deal(onSound) {
+  function deal(onSound, onReady) {
     clear();
     const market = document.getElementById('market');
-    if (!market || reduced.matches) return 0;
+    if (!market || reduced.matches) return onReady();
     const decks = [...market.querySelectorAll(':scope > .deck')];
     const cards = [...market.querySelectorAll(':scope > .card')];
-    if (decks.length !== 3 || cards.length !== 12) return 0;
+    if (decks.length !== 3 || cards.length !== 12) return onReady();
 
     // Read all positions before inserting any animation layers.
     const origins = decks.map(d => d.getBoundingClientRect());
     const slots = cards.map(c => c.getBoundingClientRect());
-    if (slots.some(r => !r.width || !r.height)) return 0;
+    if (slots.some(r => !r.width || !r.height)) return onReady();
     const timers = [], piles = [], flights = [];
-    active = {market, timers, piles, flights, clearPatrons:SilRoPatrons.reveal()};
+    const opening = active = {market, timers, piles, flights, onReady, clearPatrons:SilRoPatrons.reveal()};
     // One soft card sound for the whole row, just as its first face turns up.
     if (onSound) timers.push(setTimeout(() => onSound('patron'), 255));
-    window.addEventListener('resize', clear);
-    reduced.addEventListener?.('change', clear);
+    window.addEventListener('resize', finish);
+    reduced.addEventListener?.('change', finish);
     market.classList.add('openingDeal');
     decks.forEach((deck, row) => {
       for (let n = 0; n < 3; n++) {
@@ -80,9 +89,19 @@
       duration = Math.max(duration, delay + travel);
       if (row === 0 && onSound) timers.push(setTimeout(() => onSound('deal'), delay));
     });
-    timers.push(setTimeout(clear, duration));
     onSound?.('shuffle');
-    return duration;
+    // Animation start can lag behind the JS clock on an initial load.
+    // Wait for both rows of animations, including their staggered delays.
+    if (market.getAnimations) {
+      const motions = [market, document.getElementById('routes')]
+        .flatMap(row => row.getAnimations({subtree:true}))
+        .filter(a => ['silRoFly','turnFace','turnBack'].includes(a.animationName));
+      Promise.allSettled(motions.map(a => a.finished)).then(() => {
+        if (active === opening) finish();
+      });
+    } else {
+      timers.push(setTimeout(finish, duration));
+    }
   }
   window.SilRoDeal = {deal, clear};
 })();

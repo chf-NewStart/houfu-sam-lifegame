@@ -50,7 +50,7 @@
   const local = () => mode === 'local';
   const view = () => online ? online.seat : local() ? state.turn : 0;
   const me = () => state.players[view()];
-  const active = () => !state.over && (online ? state.turn===view() && !online.busy : local() || state.turn === 0);
+  const active = () => !dealing && !state.over && (online ? state.turn===view() && !online.busy : local() || state.turn === 0);
   const canUndo = () => !local() && (active() || state.over) && history.some(h => h.before.turn === 0);
   const buzz = type => window.webkit?.messageHandlers?.haptic?.postMessage(type);
   const portrait = v => `<span class="portrait">${Art.face(({you:15,easy:16,standard:17,expert:18,coach:19,local:19})[v])}</span>`;
@@ -129,6 +129,7 @@
   const smallTitle = text => `<h3>${text}</h3>`;
   let saveWarning=false;
   let mode='standard', state, history=[], take=zero(), timer, pending, give=zero(), suggestion, settings, cover=false;
+  let dealing=false, queuedRoomMatch=null;
   const coachKey='silro-coach';
   const talkKey='silro-bot-comments';
   let talkOn=true;
@@ -318,6 +319,7 @@
     sheet.scrollTop=0;
   }
   function turnLabel(){
+    if(dealing) return 'Dealing…';
     if(state.over) return 'Game over';
     if(online){
       if(state.turn!==view()) return names(state.turn)+'’s turn';
@@ -336,6 +338,24 @@
   }
   function refresh(dealt,opening=false,payment=null){
     const dealTime=render(cover ? null : dealt,cover ? null : payment,opening);
+    if(opening){
+      $('#announce').textContent=lang.tr(turnLabel());
+      SilRoDeal.deal(effect,()=>{
+        dealing=false;
+        if(queuedRoomMatch){
+          const match=queuedRoomMatch;
+          queuedRoomMatch=null;
+          showOnlineGame(match);
+          return;
+        }
+        renderTurn();
+        beginTurn(0);
+      });
+      return;
+    }
+    beginTurn(dealTime);
+  }
+  function beginTurn(dealTime){
     announce();
     if(state.over) {
       if(!dealTime) result();
@@ -402,6 +422,9 @@
   // Room snapshots contain public moves and only this device's private cards.
   // Only a finished game includes the seed needed for a full replay.
   function showOnlineGame(match){
+    // A friend using reduced motion can move while this device is dealing.
+    // Present the latest server snapshot once our cards have landed.
+    if(dealing){queuedRoomMatch=match;return;}
     clearTimeout(timer);
     const before=state;
     mode='local';
@@ -555,7 +578,7 @@
       '<small class="noPatrons">All patrons claimed</small>';
   }
   function player(seat){
-    const p=state.players[seat], now=seat===state.turn && !state.over;
+    const p=state.players[seat], now=!dealing && seat===state.turn && !state.over;
     const viewer=seat===view();
     const coachSeat=seat>0 && !online && mode==='coach';
     const sub=now?(coachSeat?'Thinking…':turnLabel()):coachSeat?envoyNames[seat]+' · Coach':seat&&!local()?levels[mode]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron');
@@ -595,7 +618,7 @@
     const tiers=Array.from({length:left},(_,j)=>
       `<span class="chip" style="--tier:${j}">${j===left-1?gem(i):''}</span>`).join('');
     const pile=`<span class="pile" aria-hidden="true">${tiers || gem(i)}</span>`;
-    if(i===5) return button('chip 5',pile+'<b>'+n+'</b>','token color5',false,
+    if(i===5) return button('chip 5',pile+'<b>'+n+'</b>','token color5',dealing,
       'Silk, wild token, '+n+' available');
     const label='Take '+colors[i]+', '+left+' available'+(take[i]?', '+take[i]+' selected':'');
     return button('chip '+i,pile+`<b>${left}</b>`+(take[i]?`<span class="plus">+${take[i]}</span>`:''),
@@ -728,7 +751,7 @@
       $('#log').innerHTML=coachingBar(question,entries[0]);
       return;
     }
-    const empty=`<span class="entry"><strong>${local()&&!online?names(view())+' starts':turnLabel()}</strong>${active()?' · Take goods or reserve a card.':''}</span>`;
+    const empty=`<span class="entry"><strong>${!dealing&&local()&&!online?names(view())+' starts':turnLabel()}</strong>${active()?' · Take goods or reserve a card.':''}</span>`;
     const remark=saveWarning?'':tableComment();
     const list=saveWarning?'Storage full · New moves saved in memory only':entries.length?join(entries,(e,i)=>`<span class="entry">${moveText(e,true)}</span>${i?'':remark}`):empty+remark;
     $('#log').innerHTML=button('history',`<span class="logHead">${icon('time')}<span>Move history</span>${icon('next')}</span><span class="logs">${list}</span>`,'panel history'+(remark?' chatting':''),false,'Move history');
@@ -736,7 +759,18 @@
   const marketHeaders=join(['A','B','C','D'],letter=>`<span class="marketLetter">${letter}</span>`);
   function render(dealt,payment,opening){
     SilRoDeal.clear(); SilRoPay.clear(); quietEffects();
+    dealing=!!opening;
     spendingSilk=false;
+    $('.shell').dataset.players=state.players.length;
+    routes();
+    $('#market').innerHTML=marketHeaders+join([3,2,1],t=>deck(t)+join(state.rows[t-1],c=>marketCard(c,dealt)));
+    renderTurn();
+    suggestion=null;
+    const travel=payment ? SilRoPay.fly(payment) : 0;
+    return Math.max(travel,dealt ? dealFromDeck(Math.max(0,travel-300)) : 0);
+  }
+  function renderTurn(){
+    $('.shell main').inert=dealing;
     const stage=phaseNames[phase(state)];
     $('header').innerHTML=`
       <h1><a class="arcadeHome" href="/#arcade" aria-label="Back to the arcade" title="Back to the arcade">${Art.camel}<span data-brand translate="no">${lang.brand}</span></a></h1>
@@ -748,9 +782,6 @@
       ${button('rules',icon('rules')+'<span>Rules</span>','navBtn',false,'Rules')}
       ${online ? button('room',icon('person')+'<span>Room</span>','mainBtn') :
         button('new',icon('plus')+'<span>New game</span>','mainBtn',false,'New game')}</nav>`;
-    routes();
-    $('#market').innerHTML=marketHeaders+join([3,2,1],t=>deck(t)+join(state.rows[t-1],c=>marketCard(c,dealt)));
-    $('.shell').dataset.players=state.players.length;
     const order=seatOrder();
     ['#home','#away','#away2','#away3'].forEach((selector,index)=>{
       const section=$(selector);
@@ -758,10 +789,6 @@
       section.innerHTML=section.hidden?'':player(order[index]);
     });
     renderBank(); renderLog();
-    suggestion=null;
-    if(opening) return SilRoDeal.deal(effect);
-    const travel=payment ? SilRoPay.fly(payment) : 0;
-    return Math.max(travel,dealt ? dealFromDeck(Math.max(0,travel-300)) : 0);
   }
 
   function reserveLabel(){
@@ -1242,12 +1269,11 @@
     // Keep the board visible if Safari restores this page from its back cache.
     if(event.target.closest('.friendLink')){sheet.close();return;}
     const b=event.target.closest('button[data-do]');
-    if(!b || b.disabled || cover && b.dataset.do!=='ready') return;
+    if(!b || b.disabled || (dealing && b.closest('main')) || cover && b.dataset.do!=='ready') return;
     const wallet=event.target.closest('#home .column.color5');
     const [op,id]=(wallet&&active()?'chip 5':b.dataset.do).split(' '), i=Number(id);
     if(op!=='sound') prepareBotAudio();
     buzz('select');
-    if(op!=='sound')SilRoDeal.clear();
     if(spendingSilk && !['cancel','card','chip','sound','close'].includes(op) && !(op==='stats'&&i===view())){
       clearSilk();renderBank();
     }

@@ -1,6 +1,7 @@
 // Board, action sheets, setup and rules. Translation order: zh, fa, ar, th, es, tr.
 (() => {
   const words={
+    'Dealing…':['发牌中…','در حال پخش کارت‌ها…','جارٍ توزيع البطاقات…','กำลังแจกไพ่…','Repartiendo…','Kartlar dağıtılıyor…'],
     'Game board':['棋盘','صفحهٔ بازی','لوحة اللعب','กระดานเกม','Tablero de juego','Oyun tahtası'],
     'Market':['市场','بازار','السوق','ตลาด','Mercado','Pazar'],
     'Language':['语言','زبان','اللغة','ภาษา','Idioma','Dil'],
