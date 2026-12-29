@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  const game = typeof module === 'object' && module.exports ? require('./engine.js') : root.Aurelia;
+  const game = typeof module === 'object' && module.exports ? require('./engine.js') : root.SilRo;
   const colors = ['Porcelain', 'Glass', 'Tea', 'Spices', 'Gem'];
   // Keep a rival's private slot occupied, but never let a simulation buy it.
   const unknown = { blind: true, cost: Array(5).fill(Infinity) };
@@ -1882,6 +1882,6 @@
       return result ? { action: result.action, reason: explain(result) } : null;
     }
   };
-  root.AureliaBot = bot;
+  root.SilRoBot = bot;
   if (typeof module === 'object' && module.exports) module.exports = bot;
 })(globalThis);

@@ -1,11 +1,20 @@
 (() => {
   'use strict';
-  const A = window.Aurelia, bot = window.AureliaBot;
+  const A = window.SilRo, bot = window.SilRoBot;
   const online = window.SilRoRoom;
   const {icon, gem, compass} = Art;
   const $ = s => document.querySelector(s);
-  const sheet = $('#sheet'), store = 'aurelia-table-v1';
-  // Keep the original storage and replay identifiers so past games still open.
+  const sheet = $('#sheet'), store = 'silro-table-v1';
+  // Migrate each local record once. A newer SilRo save always takes precedence.
+  function readSave(key) {
+    const saved = localStorage.getItem(key);
+    if (saved !== null) return saved;
+    const legacy = localStorage.getItem(key.replace(/^silro-/, 'aurelia-'));
+    if (legacy !== null) {
+      try { localStorage.setItem(key, legacy); } catch {} // Still readable when storage is full.
+    }
+    return legacy;
+  }
   const brand = /^zh\b/i.test(navigator.language)
     ? (/^zh-(Hant|TW|HK|MO)\b/i.test(navigator.language) ? '絲路' : '丝路') : 'SilRo';
   if(brand!=='SilRo'){
@@ -122,13 +131,13 @@
   const smallTitle = text => `<h3>${text}</h3>`;
   let saveWarning=false;
   let mode='standard', state, history=[], take=zero(), timer, pending, give=zero(), suggestion, settings, cover=false;
-  const coachKey='aurelia-coach';
+  const coachKey='silro-coach';
   const talkKey='silro-bot-comments';
   let talkOn=true;
   try { talkOn=localStorage.getItem(talkKey)!=='off'; } catch {}
-  const soundKey='aurelia-sound';
+  const soundKey='silro-sound';
   let soundOn=true;
-  try { soundOn=localStorage.getItem(soundKey)!=='off'; } catch {}
+  try { soundOn=readSave(soundKey)!=='off'; } catch {}
   // Human picks play directly in the touch handler. Bots act later, so
   // unlock Web Audio on a real tap and reuse the same three coin recordings.
   const clinks=document.querySelectorAll('audio[data-coin]');
@@ -184,7 +193,7 @@
   }
   const soundLabel=()=>soundOn?'Mute token sounds':'Enable token sounds';
   let coaching=false, caution;
-  try { coaching=localStorage.getItem(coachKey)==='on'; } catch {}
+  try { coaching=readSave(coachKey)==='on'; } catch {}
 
   function setCoach(enabled){
     coaching=enabled;
@@ -216,7 +225,7 @@
   }
   function restore(){
     try{
-      const game = JSON.parse(localStorage.getItem(store));
+      const game = JSON.parse(readSave(store));
       if (!game || !Object.hasOwn(levels,game.mode)) return false;
       if((game.rules??1)===1 && game.actions.length){
         // Preserve the old table for analysis before applying the new patron rules.
@@ -430,7 +439,7 @@
     const cue=currentLesson(s);
     const feedback=bot.coach(s,action,labels,cue?.action);
     const {alternative}=feedback;
-    const difference=alternative && window.AureliaCompare(s,action,alternative.action,labels,feedback.focusId,alternative.focusId);
+    const difference=alternative && window.SilRoCompare(s,action,alternative.action,labels,feedback.focusId,alternative.focusId);
     const reviewControls=`<div class="btns">${button('step '+frame,'Back to review','quiet')}${button('retry','Retry move','mainBtn')}</div>`;
     const scoreline=s.players.length===2?`You ${s.players[0].score} – ${s.players[1].score} ${captains[level]}`:
       s.players.map((p,i)=>(i?'P'+(i+1):'You')+' '+p.score).join(' · ');
@@ -758,11 +767,11 @@
   }
   // The opening deal and ordered actions are sufficient to reconstruct every
   // legal position without storing the entire board hundreds of times.
-  const archiveKey='aurelia-records-v1';
+  const archiveKey='silro-records-v1';
   const record=()=>({rules:state.rules,...(online?{names:online.names}:{}),...(state.players.length>2?{count:state.players.length}:{}),
     seed:state.seed,first:state.first,mode,actions:history.map(h=>h.action)});
   let reviewing, frame=0, savedGames=[];
-  try{savedGames=JSON.parse(localStorage.getItem(archiveKey))||[];}catch{}
+  try{savedGames=JSON.parse(readSave(archiveKey))||[];}catch{}
   function archive(){
     if(!history.length) return;
     saveArchived({...record(),date:Date.now(),scores:state.players.map(p=>p.score),over:state.over});
@@ -873,7 +882,7 @@
   async function copyGame(b,source){
     const match=source==='review'?reviewing:replay(-1);
     const level=match.game.mode;
-    const text=window.AureliaAnalysis(match,ports,gameNames(match.game),match.game.names?'Friends':levels[level],match.frames[0].target);
+    const text=window.SilRoAnalysis(match,ports,gameNames(match.game),match.game.names?'Friends':levels[level],match.frames[0].target);
     const native=window.webkit?.messageHandlers?.copyGame;
     try{
       if(native){
@@ -931,7 +940,7 @@
   function exportGame(){
     const {game,frames,entries,current}=reviewing;
     if(current && !frames.at(-1).over) return;
-    const report={format:'Aurelia 1',rules:game.rules??1,colors,locations:ports,players:gameNames(game),mode:game.mode,
+    const report={format:'SilRo 1',rules:game.rules??1,colors,locations:ports,players:gameNames(game),mode:game.mode,
       seed:game.seed,firstPlayer:game.first,target:frames[0].target,turns:frames.map((s,n)=>({
         move:n,playedBy:n?entries[n-1].before.turn:null,action:n?entries[n-1].action:null,
         round:s.round,bank:s.bank,marketByTier:s.rows,patrons:s.charters,players:s.players,

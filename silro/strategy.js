@@ -2,7 +2,7 @@
 // undealt patrons and the other player's hand before considering either one.
 (function (root) {
   'use strict';
-  const game = typeof module === 'object' && module.exports ? require('./engine.js') : root.Aurelia;
+  const game = typeof module === 'object' && module.exports ? require('./engine.js') : root.SilRo;
   const hidden = {blind:true};
   const points = n => n + (n === 1 ? ' point' : ' points');
   const missing = (card, bonus, tokens) => Math.max(0,
@@ -157,6 +157,6 @@
     return risk;
   }
 
-  root.AureliaCompare = compare;
+  root.SilRoCompare = compare;
   if (typeof module !== 'undefined' && module.exports) module.exports = compare;
 })(globalThis);

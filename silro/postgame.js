@@ -2,7 +2,7 @@
 // the score chart and totals use the eventual outcome of the match.
 (function(root){
   'use strict';
-  const A=typeof module==='object'&&module.exports?require('./engine.js'):root.Aurelia;
+  const A=typeof module==='object'&&module.exports?require('./engine.js'):root.SilRo;
   const colors=['porcelain','glass','tea','spices','gem','silk'];
   const sum=a=>a.reduce((x,y)=>x+y,0);
   const pts=n=>n+(n===1?' point':' points');

@@ -1,4 +1,4 @@
-// Aurelia • deterministic rules shared by the table, bot and practice hints.
+// SilRo • deterministic rules shared by the table, bot and practice hints.
 (function (root) {
   'use strict';
 
@@ -427,6 +427,6 @@
   }
 
   const api = {TARGET, RULES, create, payment, moves, discards, apply, eligiblePatrons};
-  root.Aurelia = api;
+  root.SilRo = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

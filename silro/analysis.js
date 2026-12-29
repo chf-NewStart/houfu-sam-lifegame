@@ -89,6 +89,6 @@
     return lines.join('\n');
   }
 
-  root.AureliaAnalysis = analysisText;
+  root.SilRoAnalysis = analysisText;
   if (typeof module !== 'undefined' && module.exports) module.exports = analysisText;
 })(globalThis);
