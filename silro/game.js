@@ -351,7 +351,10 @@
     const p=state.players[before.turn];
     const charter=p.charters.length>before.players[before.turn].charters.length ? p.charters.at(-1) : null;
     const comment=local()?null:bot.react(before,action,state,boardLabels(before));
-    history.push({before,action,charter,comment});
+    // Keep the actual card taken, including purchases out of a reserve.
+    // A blind draw stays face down until that player buys it.
+    const card=action.type==='buy'?p.bought.at(-1):action.type==='reserve'?p.reserved.at(-1):null;
+    history.push({before,seat:before.turn,action,card,charter,comment,gold:state.bank[5]!==before.bank[5]});
   }
   function moveText(entry,short=false,actor=names(entry.seat??entry.before.turn)){
     const {before,action:a,charter}=entry;
@@ -459,7 +462,7 @@
     const n=A.payment(me(),c)?.[5];
     return n ? SilRoPay.capture(c,n) : null;
   }
-  function play(action){
+  async function play(action){
     if(active() && state.rules>=6 && !action.patron){
       const options=A.eligiblePatrons(state,action);
       if(options.length>1){
@@ -481,28 +484,46 @@
     }
     const payment=purchaseFlight(action);
     close();
-    const human=active(), silkBefore=state.bank[5];
+    const human=active();
     const autoTake=action.type==='take' && !action.take.every((v,i)=>v===take[i]);
     // Playing through a replanning question silently dismisses it.
     if(human && priorities.length && practiceFocus()?.ask) priorities.push({ply:state.ply,kind:'skip'});
     advance(action);
-    if(human){
-      if((action.type!=='buy' && state.bank[5]!==silkBefore) || autoTake) tokenSound();
-    }else opponentSounds(action,state.bank[5]!==silkBefore);
+    const last=history.at(-1);
+    if(human && ((action.type!=='buy' && last.gold) || autoTake)) tokenSound();
     cover=local() && !state.over;
     take=zero();
     buzz(state.over && (state.winner===0 || local())?'win':'play');
     save();
     if(state.over) archive();
-    refresh(replacement(),false,payment);
-    if(human && action.type==='buy' && state.bank[5]!==silkBefore) effect('silk-pay',payment&&!cover?215:0);
+    // Save immediately, but leave the old slots on screen while the play
+    // travels to its owner. The next bot is scheduled only by refresh().
+    if(!local() && (!human || last.charter)){
+      await presentPlay(last,payment,last.before);
+      refresh(replacement());
+    }else{
+      refresh(replacement(),false,payment);
+      if(human && action.type==='buy' && last.gold) effect('silk-pay',payment&&!cover?215:0);
+    }
   }
-  // Room snapshots contain public moves and only this device's private cards.
-  // Only a finished game includes the seed needed for a full replay.
-  async function showRoomPlay(last,payment){
+  async function presentPlay(last,payment,before){
+    const table=$('.shell');
+    table.inert=true;
+    try{
+      await showPlay(last,payment,before);
+    }catch(error){
+      // A failed browser animation must never strand a committed turn.
+      SilRoTurns.clear();
+      console.warn('SilRo skipped a turn animation',error);
+    }finally{
+      table.inert=!!online?.busy;
+    }
+  }
+  async function showPlay(last,payment,before){
     const {seat,action,card:c,charter}=last;
     const kind=action.type;
     if(seat!==view()) opponentSounds(action,last.gold);
+    else if(last.gold && kind==='buy')effect('silk-pay',payment?215:0);
     if(payment){
       // Our silk animation already carries the card. Finish it before
       // awarding a patron so that the two arrivals never overlap.
@@ -517,7 +538,7 @@
       await SilRoTurns.show(seat,kind,source,tile,moveText({...last,charter:null},true));
     }
     if(!charter || $('.shell').hidden)return;
-    const i=state.charters.findIndex(item=>item.id===charter.id);
+    const i=before.charters.findIndex(item=>item.id===charter.id);
     const noble=`<div class="roomNoble"><span class="seal patronFace">${Art.face(charter.art)}</span>
       <b>${charter.name}</b>${award(charter.points)}${discountCards(charter.cost)}</div>`;
     effect('patron');
@@ -554,12 +575,10 @@
       if(last.seat===view()){
         if(sentPayment?.id===last.action.id && sentPayment?.ply===before.ply) payment=sentPayment.flight;
         if(last.gold && last.action.type!=='buy') tokenSound();
-        if(last.charter && last.gold && last.action.type==='buy') effect('silk-pay',payment?215:0);
       }
       if(last.seat!==view() || last.charter){
         playingRoomTurn=true;
-        $('.shell main').inert=true;
-        try{await showRoomPlay(last,payment);}
+        try{await presentPlay(last,payment,before);}
         finally{playingRoomTurn=false;}
         if($('.shell').hidden)return;
         payment=null;
@@ -1220,8 +1239,8 @@
   }
   function logEntry(e){
     // Use the public event itself, never the new occupant of its market slot.
-    const art=online && e.card?`<span class="logArt" aria-hidden="true">${Art.place(e.card.art)}</span>`:'';
-    const patron=online && e.charter?`<span class="logSeal" aria-hidden="true">${Art.face(e.charter.art)}</span>`:'';
+    const art=e.card?`<span class="logArt" aria-hidden="true">${Art.place(e.card.art)}</span>`:'';
+    const patron=e.charter?`<span class="logSeal" aria-hidden="true">${Art.face(e.charter.art)}</span>`:'';
     const comment=online||coaching?'':quote(e.comment,e.before.turn===e.comment?.seat,true);
     return `<div class="logRow"><small>${online?e.round:e.before.round}</small>${art}<div>${moveText(e)}${comment}</div>${patron}</div>`;
   }
@@ -1277,7 +1296,7 @@
     showFrame(index<0?reviewing.entries.length:0);
   }
   const analysisButton=()=>button('analysis',icon('chart')+'Game analysis','quiet wide');
-  const rewatchButton=()=>button('rewatch',icon('play')+(online?'Watch replay':'Rewatch'),'quiet');
+  const rewatchButton=()=>button('rewatch',icon('play')+'Watch replay','quiet');
   function quickRead({edge,move,moment,next}){
     return `<div class="quickRead" aria-label="Game summary"><p>${edge}</p>
       ${move?`<p><b>Move #${move}</b> ${moment}</p>`:''}
@@ -1625,12 +1644,12 @@
     const winner=state.winner;
     const title=winner===-1?(state.winners.length===state.players.length?'A draw':state.winners.map(names).join(' & ')+' tie'):winner===view()&&(!local()||online)?'You won!':names(winner)+' wins';
     const high=Math.max(...state.players.map(p=>p.score));
-    const match=!online && replay(-1);
+    const match=local() && !online && replay(-1);
     const summary=match && window.SilRoReport(match,0,gameNames(match.game),ports,undefined,boardLabels).summary;
     modal(title,`<p>Round ${state.round} · ${state.players.filter(p=>p.score===high).length>1?'Ties favor fewer purchased cards.':'Final scores'}</p>
       ${join(state.players,(p,i)=>line(names(i)+' · '+count(p.bought.length,'card')+' · '+count(p.charters.length,'patron'),award(p.score)))}
       ${online?'<section aria-live="polite" class="rematch">'+rematchControls()+'</section>':
-        quickRead(summary)+button('again','Play again','mainBtn wide')}
+        (summary?quickRead(summary):'')+button('again',local()?'Play again':'Rematch','mainBtn wide')}
       <div class="btns resultWatch">${rewatchButton()}${button('analysis',icon('chart')+'Stats','quiet')}</div>
       <div class="postBottom">${button('review -1','Final board','link')}${copyButton('now','link')}</div>
       <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${online?button('room','Room options','link'):button('new','New game options','link')}</div>

@@ -66,10 +66,12 @@
 }
 #lobby input::placeholder{color:var(--muted)}
 #lobby input:focus{outline:2px solid var(--gold);outline-offset:2px}
-#lobby button{
+#lobby button,#lobby .practiceLink{
   display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;
   width:100%;border-radius:10px;font-weight:700;margin-top:16px;line-height:1.2;text-align:center
 }
+#lobby .practiceLink{text-decoration:none}
+#lobby .practiceLink:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 #lobby button .ico{font-size:19px}
 #lobby .roomPrimary{background:var(--gold);color:#261b0d}
 #lobby .roomSecondary{border:1px solid #eaca8373;color:#f6d492;background:#27303a}

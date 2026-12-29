@@ -48,6 +48,14 @@
   function render(){
     if(stage==='board') return;
     window.SilRoLobby.render({stage,name,error,notice,busy:api.busy,seat:api.seat,names:api.names,bots:api.bots,url:invite()},send);
+    if(['home','create','join','closed'].includes(stage)){
+      const practice=document.createElement('a');
+      practice.className='roomSecondary practiceLink';
+      practice.href=onArcade?'/silro/':'https://lifegameproject.com/silro/';
+      practice.rel='noreferrer';
+      practice.textContent='Practice with bots';
+      lobby.querySelector('.roomBody').append(practice);
+    }
     if(stage==='create'||stage==='home'||stage==='closed'){
       const recent=read('lastRoom');
       const extra=(label,action)=>{

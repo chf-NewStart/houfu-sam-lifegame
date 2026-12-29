@@ -1,0 +1,43 @@
+/* Start the patrons just as the market lands, spacing the original 115ms
+   offsets out to 460ms. The deal waits for the last face before play. */
+@media(prefers-reduced-motion:no-preference){
+  #routes :is(.openingPatron,.nobleBack){
+    animation-duration:680ms;animation-delay:calc(1.56s + var(--reveal-delay) * 4)
+  }
+}
+.roomPlay{
+  position:fixed;inset:0;z-index:14;display:grid;place-items:center;
+  background:rgba(3,12,23,.55);touch-action:manipulation;
+}
+.roomFocus{display:grid;justify-items:center;gap:14px;max-width:94vw}
+.roomLifted{visibility:hidden}
+.roomRecipient .portrait{box-shadow:0 0 0 3px var(--gold),0 0 18px #e7b15e88}
+.roomCaption{
+  border:1px solid #d7ad70a6;border-radius:14px;padding:10px 16px;
+  background:#13283b;color:#f4eee2;text-align:center;font-size:clamp(15px,4.25vw,19px);
+  box-shadow:0 5px 24px #0006;overflow-wrap:anywhere
+}
+.roomCaption strong{color:#ffdb94;unicode-bidi:isolate}
+.roomCaption .gem,.roomCaption .cost{font-size:1.15em;vertical-align:middle}
+.roomFocus>.card,.roomFocus>.cardBack,.roomNoble{
+  box-shadow:0 1px 0 1px #f1cd88,0 10px 34px #030911aa;
+  width:min(57vw,42dvh,255px);aspect-ratio:.92;border-radius:14px;
+}
+.roomFocus>.card.still .details{font-size:10cqw}
+.roomFocus>.card.still .cost.n4{display:flex;gap:.35em;bottom:7%}
+.roomFocus>.cardBack .etch{transform:none}
+.roomNoble{
+  width:min(78vw,336px);aspect-ratio:auto;padding:16px;
+  display:grid;align-items:center;grid-template-columns:auto 1fr auto;gap:8px 14px;
+  background:linear-gradient(145deg,#82384a,#502238);color:var(--cream)
+}
+.roomNoble .seal{grid-row:1/3;width:min(23vw,86px)}
+.roomNoble b{font:500 clamp(19px,6vw,25px)/1.1 var(--serif)}
+.roomNoble .requirements{grid-column:2/4;font-size:clamp(16px,5vw,21px)}
+.roomNoble .award{color:#ffdf9c}
+.logArt,.logSeal{
+  position:relative;flex:none;width:44px;aspect-ratio:1;isolation:isolate;overflow:hidden;
+  border:1px solid #d9a66588;border-radius:7px
+}
+.logSeal{margin-inline-start:auto;width:34px}
+.roomHistory .logRow div{overflow-wrap:anywhere}

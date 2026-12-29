@@ -37,6 +37,7 @@ Waiting for the host to start…|等待房主开始…|در انتظار شرو�
 Close room|关闭房间|بستن اتاق|أغلق الغرفة|ปิดห้อง|Cerrar sala|Odayı kapat
 Leave room|离开房间|ترک اتاق|غادر الغرفة|ออกจากห้อง|Salir de la sala|Odadan çık
 Create a room|创建房间|ساخت اتاق|أنشئ غرفة|สร้างห้อง|Crear una sala|Oda kur
+Practice with bots|和电脑练习|تمرین با ربات‌ها|تدرّب مع الروبوتات|ฝึกเล่นกับบอต|Practicar con bots|Botlarla pratik yap
 To join a table, open your friend’s invite link.|打开朋友发来的邀请链接即可加入。|برای پیوستن به میز، پیوند دعوت دوستت را باز کن.|افتح رابط دعوة صديقك للانضمام.|เปิดลิงก์เชิญจากเพื่อนเพื่อเข้าร่วม|Abre el enlace de invitación de tu amigo para unirte.|Katılmak için arkadaşının davet bağlantısını aç.
 Can’t join this table|无法加入牌桌|ورود به این میز ممکن نیست|تعذر الانضمام للطاولة|เข้าร่วมโต๊ะนี้ไม่ได้|No puedes unirte a la mesa|Bu masaya katılamadın
 Room closed|房间已关闭|اتاق بسته شد|أُغلقت الغرفة|ปิดห้องแล้ว|Sala cerrada|Oda kapandı
