@@ -180,9 +180,19 @@ section{min-width:0;min-height:0}
 .identity b{font:500 clamp(19px,1.7vw,26px)/1.15 var(--serif);color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .identity span{font-size:13px;color:var(--muted)}
 .current .identity span{color:#7fe1ba}.identity i{width:7px;height:7px;border-radius:50%;background:#70ecc1;display:inline-block;margin-right:6px}
-.score{margin-left:auto;gap:7px;color:var(--gold);flex:none;white-space:nowrap}
-.score b{font:normal clamp(25px,3.55dvh,38px) var(--serif)}
-.score .ico{font-size:22px}.score span{align-self:flex-end;margin-bottom:4px;color:var(--muted);font-size:14px}
+.player{--counter-size:clamp(14px,1.5vw,17px)}
+.score,.rCount,.patronCount{
+  display:flex;align-items:center;gap:.13em;white-space:nowrap;color:var(--gold);
+  font:650 var(--counter-size)/1 DM,system-ui,sans-serif;font-variant-numeric:tabular-nums
+}
+.score b,.patronCount b{font:inherit}
+:is(.score,.rCount,.patronCount) .ico{font-size:1.12em}
+/* Each SVG is 24 units wide. Match the trophy's 2-unit side bearings
+   by trimming the bookmark's extra 4 units and the profile's extra 2. */
+.rCount .ico{margin-inline:calc(-4em / 24)}
+.patronCount .ico{margin-inline:calc(-2em / 24)}
+.score{margin-left:auto;flex:none}
+.score span{color:var(--muted);font-size:13px;font-weight:500}
 .inventory{display:grid;grid-template-columns:2.7fr repeat(6,1fr);width:100%;min-height:0}
 .labels,.column{display:grid;grid-template-rows:1.18fr 1fr 1fr;align-items:center}
 .labels,.reservedBtn{color:#bfccdb;font-size:clamp(12px,1.06vw,15px)}
@@ -197,10 +207,6 @@ section{min-width:0;min-height:0}
 /* The bookmark counts reservations and the profile counts claimed patrons. */
 .reservedBtn{gap:.65em;flex:none;padding-right:.6em}
 .rLabel{display:none}
-.rCount,.patronCount{display:flex;align-items:center;gap:.16em;line-height:1;font-weight:650;white-space:nowrap}
-.rCount,.patronCount{color:var(--gold)}
-.patronCount b{font-weight:inherit}
-.rCount .ico,.patronCount .patronSeal{font-size:1.2em}
 .slots{gap:8px;flex:1}
 .slot{border:1px dashed #b7cfe042;height:clamp(32px,4.45dvh,51px);flex:1;display:flex;align-items:center;justify-content:center;color:#778ea174;border-radius:6px;background:#0b18276b}
 .held,.blind{border-style:solid;color:var(--cream);text-shadow:0 1px 3px #000}
@@ -323,7 +329,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .player{grid-template-columns:24% 1fr 18%;grid-template-rows:100%;align-items:center;gap:10px;padding:6px 2%}
   .who{display:grid;grid-template-columns:auto 1fr;gap:0 8px}
   .portrait{width:clamp(35px,6.3vw,62px);grid-row:1/3}
-  .score{margin:0;gap:5px}.score b{font-size:21px}.score .ico{font-size:15px}.score span{font-size:12px;margin-bottom:2px}
+  .score{margin:0}.score span{font-size:12px}
   .identity span{font-size:11px}.identity b{font-size:clamp(17px,2.5vw,23px)}
   .inventory{height:100%;grid-template-columns:2fr repeat(6,1fr)}
   .labels,.column{grid-template-rows:1.2fr 1fr 1fr}
@@ -378,9 +384,8 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .identity span{display:none}
   .current .identity i{position:absolute;top:6px;right:2px}
   .current .identity b{color:var(--gold)}
-  .score{gap:3px;line-height:1}
-  .score b{font:700 14px/1 DM,system-ui,sans-serif}
-  .score .ico{font-size:12px}.score span{margin:0;font-size:10px;align-self:center}
+  .player{--counter-size:13px}
+  .score span{font-size:10px}
   .column .gem{font-size:clamp(16px,4.8vw,23px)}.column b{font-size:clamp(13px,3.8vw,17px)}
   .labels{font-size:clamp(10px,2.7vw,14px)}
   .reservedBtn{font-size:13px}
@@ -456,7 +461,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .who{gap:5px;display:flex;grid-row:1}.portrait{width:28px}
   .identity b{font-size:14px}.identity span{font-size:10px}
   .column .gem{font-size:15px}.column b{font-size:12px}
-  .score{margin-left:auto;gap:3px}.score b{font-size:18px}.score span,.score .ico{font-size:12px}
+  .score{margin-left:auto}.score span{font-size:12px}
   .reserves{grid-column:2;grid-row:1}
   .reservedBtn{flex-direction:row;gap:5px;font-size:12px;padding:0}
   .labels,.entry{font-size:11px}
@@ -726,7 +731,7 @@ dialog:has(.patronFace) p{color:#f0dfd6}
   .labels,.reservedBtn{font-size:clamp(11px,1.02vw,15px)}
   .reserves{padding-top:10px}
   .who{gap:8px}.who .portrait{width:clamp(38px,4.7vw,64px)}
-  .score{gap:4px}.score span{font-size:12px}
+  .score span{font-size:12px}
   .slot{height:clamp(38px,5.9dvh,65px)}
   .slots{gap:6px}
   .history{gap:5px;padding:10px 12px}
