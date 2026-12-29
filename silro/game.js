@@ -77,7 +77,8 @@
     const start=history[last.ply]?.before || state;
     const initial=bot.priority(start,last.kind,boardLabels(start));
     if(start===state || !initial?.focus) return initial;
-    return bot.priority(state,last.kind,boardLabels(state),initial.focus);
+    const next=bot.priority(state,last.kind,boardLabels(state),initial.focus);
+    return next?.ask ? {ask:'What now?',question:'The table changed. What now?'} : next;
   }
   function currentLesson(s=state,focus=s===state?practiceFocus():null){
     if(online || s.over || s.turn!==0 || (s===state && local())) return null;
@@ -191,7 +192,7 @@
   }
   function coachSwitch(on, action){
     const label=on?'Turn off coach':'Turn on coach';
-    return button(action,`<span><b>Coach mode</b><small>Try a question or just play. Hint shows a move.</small></span>
+    return button(action,`<span><b>Coach mode</b><small>Strategy questions first. Tap Hint for specific cards.</small></span>
       <span class="switch">${on?'On':'Off'}</span>`,'coachSwitch'+(on?' on':''),false,label);
   }
 
@@ -412,7 +413,15 @@
     if(!coaching || local() || online || caution?.state===state) return play(action);
     const warning=bot.lastChance(state,action,boardLabels(state),seats(mode,state.players.length));
     if(!warning) return play(action);
-    caution={state,action,fix:warning.fix};
+    caution={state,action,fix:warning.fix,warning};
+    const finish=warning.title==='You can win now', last=warning.title==='Your last turn';
+    const question=finish?'Can you finish this turn?':last?'Can you catch the leader?':'Could someone finish before you?';
+    modal(question,`<p>Count the points from one purchase and any patron it earns. Check who still gets a turn.</p>
+      <div class="btns">${button('usemine','Play anyway','quiet')}${button('cautionhint','Hint','mainBtn')}</div>`,'lastChance');
+  }
+  function cautionHint(){
+    if(caution?.state!==state) return;
+    const {warning}=caution;
     modal(warning.title,`<p>${warning.why}</p>
       <div class="btns">${button('usemine','Play anyway','quiet')}${button('usecoach',warning.label,'mainBtn')}</div>`,'lastChance');
   }
@@ -570,16 +579,16 @@
     }
     return best?quote(best,best.seat===history.at(-1)?.before.turn):'';
   }
-  function practiceQuestion(focus=practiceFocus()){
+  function practiceQuestion(focus=practiceFocus(),example=false){
     if(online || local() || !coaching || !active() || focus?.ask) return null;
     const cue=currentLesson(state,focus);
+    if(!example) return bot.strategyQuestion(state,cue,priorities.at(-1)?.kind);
     const q=bot.question(state,cue);
     if(cue?.kind==='closing' && q) q.plan=cue;
     return q;
   }
   function coachingBar(question,last){
-    const prompt=question.plan && !question.comparePair?
-      'Why '+question.plan.cards.map(c=>c.spot).join(' + ')+' for '+state.target+'?':question.prompt;
+    const prompt=question.prompt;
     const advice=`<strong class="cueText">${prompt}</strong>`;
     const recent=last?`<span class="entry">${moveText(last,true)}</span>`:'';
     return `<div class="panel coachingBar${last?' hasMove':''}">
@@ -599,9 +608,15 @@
       ${saving||contrast?`<p>${[saving,contrast].filter(Boolean).join(' ')}</p>`:''}
     </div>`;
   }
-  function quiz(answer){
+  function strategy(){
     const q=practiceQuestion();
     if(!q) return;
+    modal(q.prompt,`<p>${q.clue}</p>
+      <div class="btns">${button('close','Back to board','quiet')}${button('example','Hint','mainBtn')}</div>`,'quiz');
+  }
+  function quiz(answer){
+    const q=practiceQuestion(practiceFocus(),true);
+    if(!q) return hint();
     const guessed=answer===0 || answer===1;
     const silk=me().tokens[5];
     const missing=q.missing?line('Missing',price(q.missing))+(silk?line('Wild',price([0,0,0,0,0,silk])):''):'';
@@ -681,14 +696,6 @@
     if(due>10) return 'Your hand holds 10. You need at least '+count(due-10,'more discount')+' on this price.';
     const shortage=bot.supplyGap(state,c);
     if(shortage) return shortage.math+' '+shortage.why;
-    const plan=currentLesson();
-    if(plan?.kind!=='closing') return '';
-    if(plan.pair?.otherId===c.id) return plan.comparison;
-    if(plan.cards.some(item=>item.id===c.id)) return [plan.short,plan.saving].filter(Boolean).join(' ');
-    if(!c.points && plan.cards.every(item=>!item.price[c.bonus]) &&
-      !state.charters.some(p=>p.cost[c.bonus]>me().bonus[c.bonus])){
-      return 'This '+colors[c.bonus]+' discount saves nothing on '+plan.cards.map(x=>x.spot).join(' or ')+'.';
-    }
     return '';
   }
   function inspect(c){
@@ -785,7 +792,7 @@
     const talk=local()?'':button('talk',`<span><b>Bot comments</b><small>Show reactions to both sides’ moves</small></span>
       <span class="switch">${talkOn?'On':'Off'}</span>`,'coachSwitch'+(talkOn?' on':''),false,talkOn?'Turn off bot comments':'Turn on bot comments');
     const warning=coaching?null:danger();
-    const recent=join([...history].reverse(),e=>`<div class="logRow"><small>${e.before.round}</small><div>${moveText(e)}${quote(e.comment,e.before.turn===e.comment?.seat,true)}</div></div>`);
+    const recent=join([...history].reverse(),e=>`<div class="logRow"><small>${e.before.round}</small><div>${moveText(e)}${coaching?'':quote(e.comment,e.before.turn===e.comment?.seat,true)}</div></div>`);
     modal('Game history',`${now}${talk}
       ${warning?smallTitle('On the table now')+quote(warning,false,true):''}
       ${past?smallTitle('Saved on this device')+'<div class="savedList">'+past+'</div>':''}
@@ -941,8 +948,12 @@
   function hint(){
     if(!active()) return;
     const refs=boardLabels(state);
-    const cue=currentLesson();
-    const plan=bot.plan(state,refs,cue?.action);
+    // Keep the example a learning exercise. Four-player move advice uses
+    // the reply search even when the lesson explored another route.
+    const lesson=currentLesson();
+    const search=state.rules>=6 && state.players.length===4;
+    const plan=bot.plan(state,refs,search?undefined:lesson?.action);
+    const cue=search || (lesson?.action && JSON.stringify(lesson.action)!==JSON.stringify(plan.action))?null:lesson;
     const {action}=plan;
     suggestion=action;
     const c=find(state,action.id);
@@ -954,7 +965,7 @@
       ? join(cue.steps,(a,i)=>line('Turn '+(i+1),price(a.take))+(a.give?line('Return',price(a.give)):''))+
         line('Turn '+(cue.steps.length+1),'Buy '+(cue.focus?.spot || cue.target))
       : (action.take?line('Take',price(action.take)):'')+(action.give?line('Return',price(action.give)):'');
-    modal('Move hint',`${phaseFocus(state,cue)}<div class="tip"><h3>${cue?.sequence?'One possible route':labels[action.type]}</h3>${c?card(c,false):''}
+    modal('Move hint',`${search?'':phaseFocus(state,cue)}<div class="tip"><h3>${cue?.sequence?'One possible route':labels[action.type]}</h3>${c?card(c,false):''}
       ${route}
       ${action.type==='buy'?line('You pay',sum(A.payment(me(),c))?price(A.payment(me(),c)):'Nothing'):''}
       ${cue?.action?'':explainMove(plan)}</div>
@@ -1095,7 +1106,9 @@
       case 'branch': branch();break;
       case 'export': exportGame();break;
       case 'undo': undo();break;
-      case 'lesson': quiz();break;
+      case 'lesson': strategy();break;
+      case 'example': quiz();break;
+      case 'cautionhint': cautionHint();break;
       case 'answer': quiz(i);break;
       case 'hint': hint();break;
       case 'priority':

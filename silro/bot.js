@@ -609,11 +609,27 @@
     return { reason, cost: tradeoff(), watch: watch(), focusId };
   }
 
+  // Judge an avoidable loss this round before comparing possible outcomes
+  // next round. This guard is for teaching only and never affects bot play.
+  function guardReply(ctx, action, labels) {
+    const s=ctx.state;
+    if(s.turn!==0 || !ctx.reply.some(r=>r.later && r.score>=s.target)) return null;
+    const warning=lastChance(s,action,labels,[],ctx);
+    if (!warning) return null;
+    const fix=warning.fix;
+    // Playing a hint commits it directly. Include any mandatory return.
+    const give=game.discards(s,fix)[0];
+    return {...warning,fix:sum(give)?{...fix,give}:fix};
+  }
+
   // A lesson that names a concrete move should offer that same move on tap.
   function teachingMove(state,action) {
-    if(!action) return decide(state,'expert');
-    const ctx=context(state,'expert');
-    return {...evaluate(ctx,action),ctx};
+    const pick=action?null:decide(state,'expert');
+    if(!pick && !action) return null;
+    const ctx=pick?.ctx || context(state,'expert');
+    const defense=guardReply(ctx,action || pick.action);
+    if(!defense && pick) return pick;
+    return {...evaluate(ctx,defense?.fix || action),ctx};
   }
   function plan(state, locations, suggestion) {
     const best = teachingMove(state, suggestion);
@@ -643,9 +659,9 @@
 
   // Interrupt only for an avoidable loss this round, or a certain win on
   // the last seat. Never inspect a replacement or a rival's blind reserve.
-  function lastChance(s, action, labels=[], names=[]) {
+  function lastChance(s, action, labels=[], names=[], existingContext) {
     if (s.over || s.turn!==0 || action.type==='pass') return null;
-    const ctx=context(s,'standard');
+    const ctx=existingContext || context(s,'standard');
     const {me,leader,pending,available,board}=ctx;
     const name=c=>labels[c.art] || printed(c);
     const who=r=>names[r.seat] || opponent(s,r.seat);
@@ -1369,6 +1385,14 @@
     return result;
   }
 
+  // A seat that has already acted cannot end this round. Treat its scoring
+  // opportunities as urgent only if there is no finish left this round.
+  function finishingReplies(reply,target) {
+    const finishes=reply.filter(r=>r.score>=target);
+    const immediate=finishes.filter(r=>r.later);
+    return (immediate.length?immediate:finishes).sort((a,b)=>margin(b,a));
+  }
+
   // A single teaching point before a decision. All projections use the open
   // table, this player's hand and publicly known opposing reservations.
   function lesson(s,labels=[],changed=false,focus=null) {
@@ -1418,6 +1442,9 @@
       const final=high>=s.target;
       const buy=pick.action.type==='buy', earned=pick.score-me.score;
       const card=buy?name(pick.card):'';
+      const defense=guardReply(ctx,pick.action,labels);
+      if(defense) return say('threat',defense.label,
+        (buy?card+' would put you at '+pick.score+'. ':'')+defense.why,defense.fix);
       const detail=buy?'That adds '+pts(earned)+
         (pick.charter?' including '+pick.charter.name:'')+'. ':
         pick.charter?pick.charter.name+' scores without adding a purchase. ':'';
@@ -1440,16 +1467,21 @@
       return say('finish',buy?card+' takes you to '+pick.score:final?'Last turn. Count points now.':'A patron can get you to '+pick.score,
         detail+rivalsLeft+risk+result,pick.action);
     }
-    const threat=reply.filter(r=>r.score>=s.target).sort((a,b)=>margin(b,a))[0];
+    const finishes=finishingReplies(reply,s.target);
+    const threat=finishes[0];
     if (threat) {
       const c=threat.card, who=opponent(s,threat.seat);
       const block=board.includes(c);
       const ref=replyName(threat);
       const buy=block && game.payment(me,c);
       const why=who+' could reach '+threat.score+' with '+ref+(c && threat.charter?' and '+threat.charter.name:'')+'. ';
-      if (buy) return say('threat','Buy '+ref+' to deny '+pts(threat.gain),why+'Buying it takes that finish off the table.',buyCard(c));
+      if (buy) {
+        const defense=guardReply(ctx,buyCard(c),labels);
+        if(defense) return say('threat',defense.label,defense.why,defense.fix);
+        return say('threat','Buy '+ref+' to deny '+pts(threat.gain),why+'Buying it takes that finish off the table.',buyCard(c));
+      }
       if (block && me.reserved.length<3) {
-        const other=reply.find(r=>r.score>=s.target && r.card!==c);
+        const other=finishes.find(r=>r.card!==c);
         if (other) return say('threat','Two routes to '+s.target,why+'Reserving it costs a turn and still leaves '+replyName(other)+' open. Prioritize scoring.');
         const reserve={type:'reserve',id:c.id};
         const give=game.discards(s,reserve)[0];
@@ -1709,7 +1741,8 @@
         spot(card)+' offers '+count(card.points,'point')+' next turn. A rival is one take from '+spot(rivalCard)+' ('+count(rivalCard.points,'point')+').');
     }
     if(['threat','block','race'].includes(cue?.kind) || cue?.action?.type==='reserve'){
-      const threat=reply.filter(r=>r.gain && board.includes(r.card)).sort((a,b)=>b.score-a.score)[0];
+      const market=reply.filter(r=>r.gain && board.includes(r.card));
+      const threat=finishingReplies(market,s.target)[0] || market.sort((a,b)=>margin(b,a))[0];
       if(threat){
         const rival=s.players[threat.seat];
         return ask('What score can '+(s.players.length===2?'your rival':'P'+(threat.seat+1))+' reach?',
@@ -1777,7 +1810,61 @@
     return null;
   }
 
+  // Coach gives the player one decision to investigate. The specific move,
+  // prices and locations are available separately on request.
+  function strategyQuestion(s,cue,priority) {
+    if(s.over || s.turn!==0) return null;
+    const {me,leader,reply,pending,available,board}=context(s,'standard');
+    const ask=(prompt,clue)=>({prompt,clue});
+    if(leader.score>=s.target) return ask('Can you beat the lead now?',
+      'The lead is '+leader.score+'. Count patron points and check who wins a tie on purchases.');
+    const mine=available.filter(c=>game.payment(me,c));
+    const canFinish=[null,...mine].some(c=>me.score+(c?.points||0)+
+      (award(c?addBonus(me.bonus,c):me.bonus,s.charters)?.points||0)>=s.target);
+    if(canFinish) return ask('Who gets a reply if you finish?',
+      (pending?finalTurns(pending):'You act last.')+' Count possible patron points before comparing scores.');
+    const danger=reply.filter(r=>r.score>=s.target).sort((a,b)=>Number(b.later)-Number(a.later)||b.score-a.score)[0];
+    if(danger){
+      const routes=reply.filter(r=>r.seat===danger.seat && r.score>=s.target);
+      const who=opponent(s,danger.seat), now=s.players[danger.seat].score;
+      const lead=who+' has '+now+'. ';
+      if(routes.some(r=>!r.card || !board.includes(r.card)))return ask('Can a market block stop the finish?',
+        lead+'Check public reservations and patron points. Taking a market card can’t remove a reservation.');
+      if(routes.length>1) return ask('Would one block be enough?',
+        lead+'Count every visible buy that reaches '+s.target+', including patron points.');
+      return ask('Who can finish next?',
+        lead+'Check whether a purchase plus a patron reaches '+s.target+' before your next turn.');
+    }
+    if(cue?.kind==='closing') return ask('How can you close the gap?',
+      'You need '+count(s.target-me.score,'point')+'. Count each purchase as a turn, even when it’s free.');
+    if(leader.score>=10 && leader.score>me.score) {
+      const best=Math.max(...reply.filter(r=>r.seat===leader.seat).map(r=>r.score));
+      const who=opponent(s,leader.seat);
+      return ask('Is it time to block or score?',
+        who+' has '+leader.score+'. Visible buys reach at most '+best+' now. Compare your fastest score before spending a turn blocking.');
+    }
+    if(cue?.fallback || cue?.kind==='backup')return ask('What’s your backup if a card goes?',
+      'Look for two scoring buys the same handful of tokens could cover. You only need one to survive.');
+    if(cue?.bridge || cue?.kind==='silk' || cue?.kind==='supply')return ask('Can the bank cover your plan?',
+      'Add your tokens to the bank. If a color falls short, count discounts and wild tokens.');
+    if(cue?.contested || ['race','block'].includes(cue?.kind))return ask('Who can beat you to a purchase?',
+      'Compare your shortfall with each rival’s. Reserving protects a card but uses a turn.');
+    if(cue?.kind==='priority' && priority==='patron')return ask('How close is a patron?',
+      'Count missing permanent discounts. Check whether those purchases would also score points.');
+    if(cue?.detour || cue?.kind==='priority' && priority==='discount')return ask('Will a discount save a turn?',
+      'Count turns with and without the discount. Include the turn spent buying it.');
+    if(cue?.kind==='saveSilk')return ask('Is the wild token worth spending?',
+      'Compare what you can score now with what the wild token could unlock next turn.');
+    if(cue?.kind==='score' || cue?.kind==='points')return ask('What can you score right now?',
+      'Include a possible patron. Compare those points with the delay of buying another discount.');
+    if(cue?.kind==='setup' || cue?.kind==='midgame')return ask('Which plan is a turn faster?',
+      'Count collections and purchases. A stack below four rules out taking a pair.');
+    return ask('Which plan earns more per turn?',
+      'Compare two scoring options. Count the turns to collect their costs, then add one turn to buy.');
+  }
+
   const bot = {
+    strategyQuestion,
     supplyGap,
     question,
     lastChance,
@@ -1791,7 +1878,7 @@
       return decide(state, level)?.action || null;
     },
     hint(state) {
-      const result = decide(state, 'expert');
+      const result = teachingMove(state);
       return result ? { action: result.action, reason: explain(result) } : null;
     }
   };
