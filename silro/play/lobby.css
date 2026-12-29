@@ -83,7 +83,7 @@
 #lobby .roomSeats{padding:0;list-style:none;border-top:1px solid var(--line);margin:clamp(16px,3.5dvh,32px) 0 0}
 #lobby .roomSeats li{
   display:flex;align-items:center;min-height:clamp(52px,8dvh,68px);gap:12px;
-  border-bottom:1px solid var(--line);padding-inline:4px;text-align:left
+  border-bottom:1px solid var(--line);padding-inline:4px;text-align:start
 }
 #lobby .roomFace{
   flex:none;display:grid;place-items:center;overflow:hidden;width:clamp(36px,5dvh,42px);
@@ -91,9 +91,25 @@
 }
 #lobby .roomName{font-weight:650;min-width:0;overflow-wrap:anywhere}
 #lobby .roomYou,#lobby .roomHost{font-weight:650;font-size:14px;color:#8feac8;flex:none}
-#lobby .roomHost{margin-left:auto;color:var(--gold)}
+#lobby .roomHost{margin-inline-start:auto;color:var(--gold)}
 #lobby .roomOpen{color:var(--muted)}
 #lobby .roomOpen .roomFace{border:1px dashed #718799;color:#8ca0b3;font-size:19px}
+#lobby .roomSeats .roomAdd,#lobby .roomSeats .roomRemove{
+  width:auto;flex:none;min-height:44px;margin:0;color:var(--gold);font-size:14px;gap:4px
+}
+#lobby .roomSeats .roomAdd{margin-inline-start:auto;padding:0 10px;border:1px solid #edca864d;background:#27303a}
+#lobby .roomSeats .roomRemove{width:44px;color:#c3cfdf}
+#lobby .roomBotIdentity{display:grid;min-width:0;line-height:1.2;gap:2px}
+#lobby .roomBotIdentity small{font-size:13px;color:var(--muted)}
+#lobby .roomDifficulty,#lobby .roomLevel{flex:none;margin-inline-start:auto;color:var(--gold)}
+#lobby .roomDifficulty{position:relative;display:flex;align-items:center}
+#lobby .roomDifficulty select{
+  appearance:none;cursor:pointer;min-height:44px;border-radius:9px;border:1px solid #edca864d;
+  font:600 16px DM,system-ui,sans-serif;color:inherit;background:var(--sea);
+  padding-inline:10px 30px
+}
+#lobby .roomDifficulty select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#lobby .roomDifficulty .ico{position:absolute;inset-inline-end:8px;transform:rotate(90deg)}
 #lobby .roomActions{display:flex;gap:10px;margin-top:clamp(16px,3.5dvh,32px)}
 #lobby .roomActions button{margin-top:0;flex:1}
 #lobby .roomWait{margin-top:16px;min-height:48px;display:grid;place-items:center;color:var(--cream)}

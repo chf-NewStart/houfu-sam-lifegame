@@ -62,7 +62,12 @@
   const canUndo = () => !local() && (active() || state.over) && history.some(h => h.before.turn === 0);
   const buzz = type => window.webkit?.messageHandlers?.haptic?.postMessage(type);
   const portrait = v => `<span class="portrait">${Art.face(({you:15,easy:16,standard:17,expert:18,coach:19,local:19})[v])}</span>`;
-  const face = seat => portrait(!seat?'you':!online && (state.players.length===2 || envoyIndex(mode,seat,botLevels)===1)?levelAt(seat):['you','standard','easy','expert'][seat]);
+  const roomLevel = seat => online?.bots?.[seat - (online.names.length - online.bots.length)];
+  const playerEnvoy = seat => online ? (roomLevel(seat)==='coach'?Math.max(1,envoys.indexOf(names(seat))):0) : envoyIndex(mode,seat,botLevels);
+  function face(seat){
+    if(online?.portraits) return `<span class="portrait">${Art.face(online.portraits[seat])}</span>`;
+    return portrait(!seat?'you':!online && (state.players.length===2 || envoyIndex(mode,seat,botLevels)===1)?levelAt(seat):['you','standard','easy','expert'][seat]);
+  }
   const find = (s,id) => [...s.rows.flat(), ...s.players.flatMap(p => p.reserved)].find(c=>c?.id===id);
   const join = (array,fn) => array.map(fn).join('');
   const button = (action,txt,cls='',disabled=false,label='') =>
@@ -500,8 +505,12 @@
     clearTimeout(timer);
     const before=state;
     mode='local'; botLevels=null;
-    state=match.state;
-    history=match.events;
+    // Bot replies arrive atomically. Show each transition once, respecting
+    // the opening deal and catching up directly on a mid-game reload.
+    const nextPly=before && !before.over ? before.ply+1 : 0;
+    const step=match.steps?.find(s=>s.ply===nextPly);
+    state=step || match.state;
+    history=step ? match.events.slice(0,step.ply) : match.events;
     const last=history.at(-1);
     const opening=state.ply===0 && (!before || before.over || before.ply>0);
     const justPlayed=before && !before.over && state.ply===before.ply+1;
@@ -519,7 +528,14 @@
     take=zero();
     if(sheet.open && (!sheet.matches('.roomMenu,.recap,.roomHistory') || state.over || before?.over)) close();
     if(state.over) archive();
+    if(step && opening) queuedRoomMatch=match;
     refresh(dealt,opening,payment);
+    if(step && !opening){
+      const delay=window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:550;
+      timer=setTimeout(()=>{
+        if(state===step && !$('.shell').hidden) showOnlineGame(match);
+      },delay);
+    }
     if(justPlayed && last.seat===view() && last.action.type==='buy' && last.gold) effect('silk-pay',payment?215:0);
   }
   // A purchase from a reserve and a blind draw leave every open slot intact.
@@ -655,8 +671,9 @@
   function player(seat){
     const p=state.players[seat], now=!dealing && seat===state.turn && !state.over;
     const viewer=seat===view();
-    const coachSeat=online?0:envoyIndex(mode,seat,botLevels);
-    const sub=now?(coachSeat?'Thinking…':turnLabel()):coachSeat?envoyNames[coachSeat]:seat&&!local()?levels[levelAt(seat)]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron');
+    const coachSeat=playerEnvoy(seat);
+    const difficulty=roomLevel(seat) || (seat&&!local()?levelAt(seat):null);
+    const sub=now?(coachSeat?'Thinking…':turnLabel()):coachSeat?envoyNames[coachSeat]:difficulty?levels[difficulty]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron');
     const header=button('stats '+seat,`${face(seat)}<span class="identity"><b>${names(seat)}</b><span>${now?'<i></i>':''}${sub}</span></span><span class="score">${icon('trophy')}<b>${p.score}</b><span> / ${state.target}</span></span>`,coachSeat?'who coachSeat':'who',false,names(seat)+', '+sub+', '+count(p.score,'point')+'. View collection');
     const slots=join([0,1,2],i=>{
       const c=p.reserved[i];
@@ -1007,8 +1024,9 @@
   }
   function stats(seat){
     const p=state.players[seat];
-    const envoy=online?0:envoyIndex(mode,seat,botLevels);
-    const opponent=envoy?envoyNames[envoy]:seat&&!local()&&!online?levels[levelAt(seat)]+' bot':'';
+    const envoy=playerEnvoy(seat);
+    const difficulty=roomLevel(seat) || (seat&&!local()?levelAt(seat):null);
+    const opponent=envoy?envoyNames[envoy]:difficulty?levels[difficulty]+' bot':'';
     modal(names(seat),`<div class="subtitle">${opponent?`<span>${opponent}</span> · `:''}${count(p.score,'point')}</div>
       ${line('Tokens · '+sum(p.tokens)+'/10',sum(p.tokens)?price(p.tokens):'None')}
       ${line('Discounts',sum(p.bonus)?discountCards(p.bonus):'None')}
@@ -1556,7 +1574,7 @@
   }
   function roomMenu(){
     modal('Your room',`<p>Playing as <b>${names(view())}</b>. Reopen this link in the same browser to return to your seat. Rooms expire after 24 hours without a move.</p>
-      ${join(online.names,(name,i)=>line(name,i===0?'Host':i===view()?'You':'Guest'))}
+      ${join(online.names,(name,i)=>line(name,roomLevel(i)?levels[roomLevel(i)]+' bot':i===0?'Host':i===view()?'You':'Guest'))}
       ${button('close','Back to table','mainBtn wide')}
       ${button('history','Game history','quiet wide')}
       ${button('roomhome','Back to lobby','link wide')}

@@ -12,6 +12,12 @@ Create room|创建房间|ساخت اتاق|أنشئ غرفة|สร้างห�
 No account needed.|无需注册。|حساب لازم نیست.|لا حاجة لحساب.|ไม่ต้องมีบัญชี|No necesitas cuenta.|Hesap gerekmez.
 Send the invite link to up to three friends.|邀请链接最多可发给三位朋友。|پیوند دعوت را برای حداکثر سه دوست بفرست.|أرسل رابط الدعوة لثلاثة أصدقاء كحد أقصى.|ส่งลิงก์เชิญให้เพื่อนได้สูงสุด 3 คน|Envía el enlace a un máximo de tres amigos.|Davet bağlantısını en fazla üç arkadaşına gönder.
 Open seat|空位|جای خالی|مقعد شاغر|ที่ว่าง|Asiento libre|Boş yer
+Add bot|添加电脑|افزودن ربات|أضف روبوتًا|เพิ่มบอต|Añadir bot|Bot ekle
+Remove bot|移除电脑|حذف ربات|إزالة الروبوت|ลบบอต|Quitar bot|Botu kaldır
+Bot|电脑|ربات|روبوت|บอต|Bot|Bot
+Bot difficulty|电脑难度|درجهٔ سختی ربات|مستوى الروبوت|ระดับความยากของบอต|Dificultad del bot|Bot zorluğu
+Only the host can change bots.|只有房主可以调整电脑。|فقط میزبان می‌تواند ربات‌ها را تغییر دهد.|وحده المضيف يستطيع تغيير الروبوتات.|เฉพาะเจ้าห้องเท่านั้นที่เปลี่ยนบอตได้|Solo el anfitrión puede cambiar los bots.|Botları yalnızca oda sahibi değiştirebilir.
+Invalid bot selection.|请选择有效的电脑难度。|انتخاب ربات نامعتبر است.|اختيار الروبوت غير صالح.|เลือกบอตไม่ถูกต้อง|Selección de bot no válida.|Geçersiz bot seçimi.
 Host|房主|میزبان|المضيف|เจ้าห้อง|Anfitrión|Oda sahibi
 Guest|来宾|مهمان|ضيف|แขก|Invitado|Misafir
 All four seats are taken.|已满四人。|هر چهار جا پر است.|المقاعد الأربعة مشغولة.|ครบสี่คนแล้ว|La mesa está llena.|Dört yer de dolu.

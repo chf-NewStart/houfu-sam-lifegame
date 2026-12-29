@@ -23,7 +23,7 @@
   let rev,stage='loading',name=read('nickname')||'',notice='',error='',timer,delay=1400,epoch=0,failures=0;
   let draw,unlock,showHistory,archiveLast;
   const api=window.SilRoRoom={
-    names:[],seat:-1,busy:false,send,
+    names:[],bots:[],seat:-1,busy:false,send,
     mount(update,onGesture,history,archive){
       draw=update;unlock=onGesture;showHistory=history;archiveLast=archive;
       if(roomFromHash && !room){stage='closed';error='This invitation is incomplete.'}
@@ -47,7 +47,7 @@
   }
   function render(){
     if(stage==='board') return;
-    window.SilRoLobby.render({stage,name,error,notice,busy:api.busy,seat:api.seat,names:api.names,url:invite()},send);
+    window.SilRoLobby.render({stage,name,error,notice,busy:api.busy,seat:api.seat,names:api.names,bots:api.bots,url:invite()},send);
     if(stage==='create'||stage==='home'||stage==='closed'){
       const recent=read('lastRoom');
       const extra=(label,action)=>{
@@ -107,7 +107,8 @@
       save('nickname',name);
     }
     if(data.lastFinished)archiveLast({...data.lastFinished,mySeat:data.seat});
-    rev=data.rev;api.seat=data.seat;api.names=data.names;
+    rev=data.rev;api.seat=data.seat;api.names=data.names;api.bots=data.bots||[];
+    api.portraits=window.SilRoLobby.seatPortraits(api.names.length,api.bots);
     if(data.status==='closed'){closeRoom(data.seat===-1?'You left the table.':'The host closed this room.');return}
     save('lastRoom',room);
     error='';
@@ -169,7 +170,8 @@
       table.inert=true;status(op==='move'?'Sending move…':'Updating room…');
     }else render();
     try{
-      const data=await request(op,op==='move'?{action:value}:op==='create'||op==='join'?{name}:undefined);
+      const extra=op==='move'?{action:value}:op==='bots'?{bots:value}:op==='create'||op==='join'?{name}:undefined;
+      const data=await request(op,extra);
       api.busy=false;update(data);
     }catch(e){
       api.busy=false;failure(e,op);
