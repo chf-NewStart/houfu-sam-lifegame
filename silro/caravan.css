@@ -74,15 +74,18 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
 .menuContent h1:before,.menuContent h1:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#deb06b99)}
 .menuContent h1:after{transform:scaleX(-1)}
 .menuContent .caravanMark{display:block;width:1.36em;height:1.36em;border-radius:22%}
-.menuFan{position:relative;width:100%;height:2.14em;pointer-events:none;font-size:min(21vw,15.4dvh,144px);
-  margin:.23em auto .18em;isolation:isolate}
+.menuFan{position:relative;width:100%;height:2.14em;font-size:min(21vw,15.4dvh,144px);
+  margin:.32em auto .2em;isolation:isolate}
+.menuFan,.roomFan{touch-action:pan-y pinch-zoom;cursor:grab;-webkit-touch-callout:none}
+:is(.menuFan,.roomFan):active{cursor:grabbing}
+:is(.menuFan,.roomFan)>span{pointer-events:none}
 .menuFan:before{content:"";position:absolute;inset:-10% -4% -4%;
   background:radial-gradient(ellipse,#37678877 0%,transparent 70%);z-index:-1}
 .menuCard{
   position:absolute;isolation:isolate;top:5%;left:50%;overflow:hidden;
   width:1.13em;aspect-ratio:.74;border:1px solid #edca86bd;border-radius:.095em;
   background:#203546;box-shadow:0 .06em .13em #0009,0 0 0 2px #101b2699;
-  transform:translate(calc(-50% + var(--x)),var(--y)) rotate(var(--tilt))
+  transform:translate(calc(-50% + var(--x)),var(--y)) rotate(var(--tilt)) var(--flex,translateY(0))
 }
 .menuCard:nth-child(1){--x:-108%;--y:22%;--tilt:-24deg}
 .menuCard:nth-child(2){--x:-57%;--y:7%;--tilt:-12deg;z-index:1}
@@ -91,18 +94,38 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
 .menuCard:nth-child(5){--x:108%;--y:22%;--tilt:24deg}
 .menuCard .artwork{filter:none}
 .menuCard:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 60%,#0914259e)}
-.menuCard:after{content:"";position:absolute;inset:.038em;border-radius:.055em;border:1px solid #ffe5ac77}
+.menuCard:after{content:"";position:absolute;inset:.038em;border-radius:.055em;border:1px solid #ffe5ac77;
+  background:linear-gradient(136deg,rgb(255 244 207 / var(--glint,0)),transparent 55%)}
 .menuCard i{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);display:grid;place-items:center;
   font-size:.23em;width:1.42em;height:1.42em;border-radius:50%;background:#09192d;border:1px solid #e9c687;box-shadow:0 2px 6px #0009}
 .menuCard:nth-child(-n+2) i{left:29%}
 .menuCard:nth-child(n+4) i{left:71%}
 .menuCard .gem{display:block}
 @media(prefers-reduced-motion:no-preference){
-  .menuCard{animation:menuSpread .56s cubic-bezier(.21,.8,.28,1) both}
+  .menuFan{--intro:menuSpread}
   @keyframes menuSpread{from{transform:translate(-50%,8%) rotate(0deg)}}
+  /* The same breeze crosses both fans. No JS loop runs while idle. */
+  :is(.menuFan,.roomFan)>:nth-child(1){--lag:0s}
+  :is(.menuFan,.roomFan)>:nth-child(2){--lag:.09s}
+  :is(.menuFan,.roomFan)>:nth-child(3){--lag:.18s}
+  :is(.menuFan,.roomFan)>:nth-child(4){--lag:.27s}
+  :is(.menuFan,.roomFan)>:nth-child(5){--lag:.36s}
+  :is(.menuFan,.roomFan).handled>span{--intro:none}
+  :is(.menuFan,.roomFan):not(.ruffling)>span{
+    animation-name:var(--intro,none),fanBreeze;animation-duration:.56s,9s;animation-delay:var(--deal-lag,0s),var(--lag);
+    animation-fill-mode:backwards,none;
+    animation-iteration-count:1,infinite;animation-timing-function:cubic-bezier(.21,.8,.28,1),ease-in-out
+  }
+  @keyframes fanBreeze{
+    0%,26%,47%,100%{translate:0 0;rotate:0deg}
+    32%{translate:2% -4.5%;rotate:3.2deg}
+    38%{translate:-.8% -1%;rotate:-1.5deg}
+    43%{translate:.4% -.4%;rotate:.65deg}
+  }
 }
 .menuActions,.menuLinks{width:min(100%,376px);display:grid}
-.menuActions{gap:clamp(8px,1.55dvh,14px)}
+.menuContent{--menu-gap:clamp(8px,1.45dvh,14px)}
+.menuActions,.menuLinks{gap:var(--menu-gap)}
 .menuActions>*,.menuLinks button{justify-content:center;text-align:center;gap:10px;line-height:1.2}
 .menuActions>*{min-height:clamp(48px,7dvh,61px);padding:9px 12px;font-size:clamp(16px,4.4vw,18px);
   border-radius:12px;font-weight:680}
@@ -111,45 +134,110 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
 .menuPrimary small{font-size:.82em;font-weight:550;border-inline-start:1px solid #51371466;padding-inline-start:11px}
 .menuSecondary{border:1px solid #e8c38473;background:#1b2e40}
 .menuSecondary .ico,.menuLinks .ico{color:var(--gold)}
-.menuLinks{grid-template-columns:1fr 1fr;margin-top:clamp(12px,2.3dvh,24px);border-top:1px solid var(--line);padding-top:6px}
-.menuLinks button{min-height:46px;font-size:15px;color:#dde6ed;padding:5px 3px;gap:7px}
+.menuLinks{margin-top:var(--menu-gap)}
+.menuLinks button{border-radius:12px;min-height:clamp(46px,6.5dvh,58px);
+  font-size:clamp(16px,4.4vw,18px);font-weight:660;padding:7px 12px;gap:9px}
 .menuLinks .ico{font-size:19px;flex-shrink:0}
 .menuTools a:hover,.menuLinks button:hover{filter:brightness(1.15)}
 .menuActions>*:hover{filter:brightness(1.08)}
 .menuActions a:active{transform:scale(.98)}
+
+/* Restrict the painted goods to the start menu. The setup dialog and
+   friends lobby share ordinary, solid controls with the board. */
+#practiceMenu{--display:Alegreya,Georgia,"Kaiti TC",serif}
+#practiceMenu .menuContent h1,#lobby .roomBody .roomBrand,#lobby .roomBody .roomTitle{
+  font-family:Alegreya,Georgia,"Kaiti TC",serif;font-weight:560;letter-spacing:.025em
+}
+#practiceMenu .menuActions>*,#practiceMenu .menuLinks button{
+  position:relative;isolation:isolate;font:680 clamp(18px,5.2vw,21px)/1.18 var(--display);
+  transition:transform .16s,filter .16s,box-shadow .16s;
+}
+#practiceMenu .menuActions>:is(.quickGame,.friendLink),#practiceMenu .menuLinks button{
+  background:linear-gradient(90deg,#03081433,#030919d4 31% 69%,#03081433),
+    var(--ground,#123c57) url(market.webp) center var(--row,1%) / 100% 420% no-repeat;
+  color:#fff8e7;border:1px solid var(--rim,#76bad4);
+  text-shadow:0 1px 3px #000,0 0 7px #030816;
+  box-shadow:inset 0 1px 1px #fff5,inset 0 -2px 4px #0005,0 3px 0 #020c16,0 6px 12px #0004
+}
+.menuActions .quickGame{--row:99%;--rim:#df9963;--ground:#732218;padding-block:6px}
+.menuActions .quickGame .botFace{width:1.32em}
+.menuLinks [data-do=matches]{--row:33.6%;--rim:#c99ede;--ground:#4d1a60}
+.menuLinks [data-do=rules]{--row:66.4%;--rim:#a7ca81;--ground:#154438}
+#practiceMenu .menuActions [data-do=resume]{
+  background:linear-gradient(120deg,#133340,#225a58,#133340);border:1px solid #8fdcc1;color:#ecfff7
+}
+#practiceMenu .menuPrimary small{border-color:#afffd580;font:600 .75em DM,sans-serif}
+:is(.menuActions,.menuLinks) .ico{color:inherit;flex:none;font-size:1em}
+
+/* The front of the silk stays pinned to the button. Only the two hanging
+   ends catch the breeze. The text and hit area remain still. */
+#practiceMenu .menuActions [data-do=new]{
+  background:linear-gradient(#f9e4c7,#edcea5) center / 75% 84% no-repeat;
+  border:0;box-shadow:none;overflow:visible;color:#321d12;text-shadow:0 1px 1px #fff9;
+  font-weight:750;padding-inline:13%;margin-bottom:9px
+}
+.menuActions [data-do=new]::before,.menuActions [data-do=new]::after{
+  content:"";position:absolute;z-index:-1;pointer-events:none;inset:-7% -5% -29%;
+  background:url(drape.webp) center / 100% 100% no-repeat;
+}
+.menuActions [data-do=new]::after{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .menuActions [data-do=new]::before{clip-path:inset(0 11%)}
+  .menuActions [data-do=new]::after{
+    display:block;mask-image:linear-gradient(90deg,black 11%,transparent 14% 86%,black 89%);
+    transform-origin:50% 7%;animation:silkHem 9s ease-in-out infinite
+  }
+  @keyframes silkHem{
+    0%,27%,50%,100%{transform:none}
+    33%{transform:skewX(2deg) scaleY(.95)}
+    39%{transform:skewX(-1.4deg) scaleY(1.02)}
+    44%{transform:skewX(.8deg) scaleY(.98)}
+  }
+}
+@media (prefers-reduced-motion:no-preference) and (hover:hover){
+  :is(.menuActions,.menuLinks)>:hover{transform:translateY(-2px);filter:brightness(1.12)}
+}
 .gameOptions .setupLink{margin-bottom:7px}
 .gameOptions .setupLink h3{margin:0}
 @media(max-width:380px){
-  .menuLinks button{font-size:13px;gap:5px}
+  .menuLinks button{gap:6px}
   .menuFan{font-size:min(21vw,14dvh)}
 }
 @media(max-height:660px){
   .menuContent{padding-block:4px}
-  .menuLinks{padding-top:2px;margin-top:8px}
+  .menuContent{--menu-gap:7px}
+  .menuActions>*,.menuLinks button{min-height:44px}
   .menuFan{font-size:min(21vw,13.6dvh)}
+}
+/* Continue and Last result add a sixth row. Keep the actions in reach. */
+@media(min-height:536px) and (max-height:1130px){
+  .menuContent:has([data-do=resume]){padding-block:0 6px;--menu-gap:clamp(7px,1.05dvh,11px)}
+  .menuContent:has([data-do=resume]) .menuFan{font-size:min(21vw,clamp(38px,24dvh - 105px,124px))}
 }
 @media(min-width:630px) and (max-height:535px){
   .menuContent{width:100%;grid-template-columns:1fr 1fr;column-gap:5vw;align-items:center}
   .menuContent h1{font-size:min(10dvh,48px)}
   .menuFan{grid-row:2;font-size:min(23dvh,10vw);margin:0}
-  .menuActions{grid-column:2;grid-row:1/3}
-  .menuLinks{grid-column:2}
+  .menuActions,.menuLinks{grid-column:2}
+  .menuContent h1{grid-column:1;grid-row:1;align-self:end}
+  .menuFan{align-self:start}
+  .menuActions{grid-row:1;align-self:end}
+  .menuLinks{grid-row:2;align-self:start}
 }
 
-/* Compact, two-line rank marks for the highest bot levels. The option list
-   beneath the label stays a native, localized picker on phones and tablets. */
+/* Both rank marks pair native calligraphy with a localized reading. */
 .rankName{display:grid;justify-items:center;align-content:center;line-height:1.1;gap:2px}
-.rankName strong[lang=zh-Hans]{font:600 19px/1.15 "Kaiti SC",STKaiti,KaiTi,serif}
-.rankName strong[lang=fa]{font:600 22px/1 "Geeza Pro","Noto Naskh Arabic",serif}
+.rankName strong[lang=zh-Hant]{font:400 22px/1.08 Envoys,"Kaiti TC",serif}
+.rankName strong[lang=fa]{font:400 17px/1.36 Shahs,serif;letter-spacing:normal;position:relative;top:-.16em}
 .rankName b{font-size:12px;font-weight:550;color:var(--paper);letter-spacing:0}
-:root:lang(zh) .rankName strong[lang=zh-Hans]+b,:root:lang(fa) .rankName strong[lang=fa]+b{display:none}
+:root:lang(zh) .rankName strong[lang=zh-Hant]+b,:root:lang(fa) .rankName strong[lang=fa]+b{display:none}
 :is(.botLevel,.roomDifficulty) select:has(+.rankName){color:transparent;-webkit-text-fill-color:transparent}
 :is(.botLevel,.roomDifficulty) select option{color:var(--paper);-webkit-text-fill-color:var(--paper);background:#102333}
 :is(.botLevel,.roomDifficulty) .rankName{position:absolute;inset:0;pointer-events:none;padding-inline:6px 22px}
-:is(.botLevel,.roomDifficulty) .rankName strong[lang=zh-Hans]{font-size:16px}
-:is(.botLevel,.roomDifficulty) .rankName strong[lang=fa]{font-size:19px}
+:is(.botLevel,.roomDifficulty) .rankName strong[lang=zh-Hant]{font-size:18px}
+:is(.botLevel,.roomDifficulty) .rankName strong[lang=fa]{font-size:17px}
 :is(.botLevel,.roomDifficulty) .rankName b{font-size:11px}
 @media(max-width:360px){
-  .gameOptions .rankName strong[lang=zh-Hans]{font-size:16px}
+  .gameOptions .rankName strong[lang=zh-Hant]{font-size:18px}
   .gameOptions .rankName b{font-size:11px}
 }

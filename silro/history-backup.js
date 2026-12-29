@@ -62,7 +62,7 @@
     savedGames.forEach(add);
     for (const m of backup.matches) {
       validate(m);
-      add(m);
+      if (m.over) add(m);
     }
     return [...merged.values()].sort((a, b) => b.date - a.date);
   }

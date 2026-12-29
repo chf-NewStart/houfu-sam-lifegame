@@ -31,15 +31,15 @@
   width:2.55em;aspect-ratio:.79;background:var(--sea);
   border:1px solid #f4c378a6;box-shadow:0 .12em .3em #0007
 }
-#lobby .roomCard:first-child{transform:translate(.69em,.16em) rotate(-15deg)}
-#lobby .roomCard:last-child{transform:translate(-.69em,.16em) rotate(15deg)}
-#lobby .roomCard:nth-child(2){z-index:1;transform:translateY(-.18em)}
-/* Start in one small stack. The three cards settle into the static fan. */
+#lobby .roomCard:first-child{transform:translate(.69em,.16em) rotate(-15deg) var(--flex,translateY(0))}
+#lobby .roomCard:last-child{transform:translate(-.69em,.16em) rotate(15deg) var(--flex,translateY(0))}
+#lobby .roomCard:nth-child(2){z-index:1;transform:translateY(-.18em) var(--flex,translateY(0))}
+/* The shared fan starts in one small stack on the first visit. */
 @media(prefers-reduced-motion:no-preference){
-  #lobby .dealFan .roomCard{animation:spreadCards 590ms cubic-bezier(.2,.8,.26,1) both}
-  #lobby .dealFan .roomCard:first-child{--stack:2.55em;--spread:.61em;--angle:-16deg;animation-delay:70ms}
-  #lobby .dealFan .roomCard:last-child{--stack:-2.55em;--spread:-.61em;--angle:16deg;animation-delay:120ms}
-  #lobby .dealFan .roomCard:nth-child(2){animation-name:liftCard}
+  .dealFan{--intro:spreadCards}
+  .dealFan .roomCard:first-child{--stack:2.55em;--spread:.61em;--angle:-16deg;--deal-lag:70ms}
+  .dealFan .roomCard:last-child{--stack:-2.55em;--spread:-.61em;--angle:16deg;--deal-lag:120ms}
+  .dealFan .roomCard:nth-child(2){--intro:liftCard}
 }
 @keyframes spreadCards{
   from{transform:translate(var(--stack),.17em) rotate(0deg)}

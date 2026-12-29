@@ -5,7 +5,7 @@
   const shareIcon = '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V2m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/></svg>';
   let fanShown=false;
   const brand = `<div class="roomBrand">${camel}SilRo</div>`;
-  const fan = `<div class="roomFan" aria-hidden="true">${[[5,2],[0,1],[15,3]].map(([art,suit])=>
+  const fan = `<div class="roomFan" dir="ltr" aria-hidden="true">${[[5,2],[0,1],[15,3]].map(([art,suit])=>
     `<span class="roomCard">${place(art)}${gem(suit)}</span>`).join('')}</div>`;
   const feedback = '<div class="roomFeedback" aria-live="polite"></div>';
   const title = text => `<div class="roomTitle" role="heading" aria-level="1">${text}</div>`;
@@ -13,13 +13,16 @@
     `<button type="${action==='create'||action==='join'?'submit':'button'}" data-room-action="${action}"
       class="${style}" ${disabled?'disabled':''}>${content}</button>`;
 
+  const portraitButton=id=>`<button type="button" class="roomFace changePortrait" aria-label="Choose a portrait">${face(id)}</button>`;
   function entry(joining) {
     return `${fan}${title(joining?'You’re invited':'Play with friends')}
       <p class="roomMeta">2–4 players <span>·</span> Random first turn</p>
       <form novalidate>
         <label for="guestName">Your nickname</label>
-        <input id="guestName" name="nickname" enterkeyhint="go" type="text" required dir="auto"
-          autocomplete="nickname" autocorrect="off" spellcheck="false" placeholder="Up to 12 characters">
+        <div class="nameEntry">${portraitButton(SilRoAvatar.preference??(joining?17:15))}
+          <input id="guestName" name="nickname" enterkeyhint="go" type="text" required dir="auto"
+            autocomplete="nickname" autocorrect="off" spellcheck="false" placeholder="Up to 12 characters">
+        </div>
         ${feedback}
         ${joining?button('join','Join room'):button('create','Create room')}
       </form>
@@ -27,16 +30,8 @@
   }
 
   const levels={easy:'Easy',standard:'Standard',expert:'Expert',coach:'Jiedushi',shah:'Shah'};
-  const portraits={easy:16,standard:17,expert:18,coach:19,shah:12};
   // Allocate each portrait once, including when both bots have the same level.
-  function seatPortraits(count,bots=[]) {
-    const people=count-bots.length;
-    const available=[15,17,16,18,19,12,13];
-    const claim=preferred=>available.splice(Math.max(0,available.indexOf(preferred)),1)[0];
-    const host=claim(15);
-    const automated=bots.map(level=>claim(level==='shah' && !available.includes(12) ? 13 : portraits[level]));
-    return [host,...available.slice(0,people-1),...automated];
-  }
+  const seatPortraits=SilRoAvatar.seats;
   function botRow(level,index,host,portrait) {
     const id='roomBotName'+index;
     const style=level==='coach'?' envoy':level==='shah'?' shah':'';
@@ -61,10 +56,10 @@
     });
   });
 
-  function waiting({seat,names,bots=[]}) {
+  function waiting({seat,names,bots=[],portraits}) {
     const humans=names.length-bots.length;
     const host=seat===0, full=names.length===4, ready=humans>=2;
-    const faces=seatPortraits(names.length,bots);
+    const faces=portraits||seatPortraits(names.length,bots);
     const chairs=Array.from({length:4},(_,index)=>{
       const portrait=faces[index];
       if(index>=names.length) {
@@ -73,7 +68,7 @@
         return `<li class="roomOpen"><span class="roomFace">${icon('person')}</span><span>Open seat</span>${add}</li>`;
       }
       if(index>=humans)return botRow(bots[index-humans],index-humans,host,portrait);
-      return `<li><span class="roomFace">${face(portrait)}</span>
+      return `<li>${seat===index?portraitButton(portrait):`<span class="roomFace">${face(portrait)}</span>`}
         <bdi class="roomName"></bdi>${seat===index?'<span class="roomYou">You</span>':''}
         ${index===0?'<span class="roomHost">Host</span>':''}</li>`;
     }).join('');
@@ -112,11 +107,21 @@
       ?button('back',icon('back')+'Back','roomBack'):'';
     root.innerHTML=`<div class="roomBody"><div class="roomBar">${back}${brand}${window.SilRoText.select()}</div>${content(model)}</div>`;
     const cards=root.querySelector('.roomFan');
+    if(cards)Art.bindFan(cards);
     if(cards && !fanShown){
       cards.classList.add('dealFan');
       fanShown=true;
     }
     const input=root.querySelector('#guestName');
+    const edit=root.querySelector('.changePortrait');
+    if(edit)edit.onclick=()=>{
+      const seat=model.seat, current=input?SilRoAvatar.preference??(model.stage==='join'?17:15):model.portraits[seat];
+      const taken=input?[]:model.portraits.filter((_,i)=>i!==seat);
+      SilRoAvatar.choose(current,taken,id=>{
+        if(input){SilRoAvatar.remember(id);edit.innerHTML=face(id);}
+        else dispatch('portrait',id);
+      });
+    };
     const status=root.querySelector('.roomFeedback');
     function message(text,error=false) {
       if(!status) return;
@@ -133,7 +138,11 @@
       }
       input.oninput=()=>message('');
     }
-    root.querySelectorAll('.roomName').forEach((label,i)=>{ label.textContent=model.names[i]; });
+    root.querySelectorAll('.roomName').forEach((label,i)=>{
+      const name=model.names[i];
+      label.textContent=label.classList.contains('shah') && Art.persianNames[name] || name;
+    });
+    SilRoPicker.mount(root);
     message(model.error || model.notice,!!model.error);
     root.onsubmit=event=>{
       event.preventDefault();

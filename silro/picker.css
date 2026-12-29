@@ -1,0 +1,58 @@
+.withFaces select{
+  position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;pointer-events:none
+}
+.botFace{
+  display:block;flex:none;width:27px;aspect-ratio:1;border:1px solid #edca86bf;
+  border-radius:50%;overflow:hidden;background:var(--sea)
+}
+#lobby .roomDifficulty.withFaces{width:clamp(100px,29vw,125px)}
+/* A lobby seat already has its own portrait beside the name. */
+#lobby .withFaces .botPicker .botFace{display:none}
+#lobby .roomDifficulty.withFaces .botPicker{justify-content:center}
+:is(#sheet,#lobby) .withFaces .botPicker{
+  display:flex;align-items:center;justify-content:flex-start;gap:7px;min-height:44px;width:100%;
+  border-radius:9px;border:1px solid var(--line);background:#102333;color:var(--paper);
+  font-size:14px;font-weight:600;line-height:1.15;text-align:start;
+  margin:0;padding-block:2px;padding-inline:7px 22px;overflow-wrap:anywhere
+}
+:is(#sheet,#lobby) .withFaces .botPicker[aria-expanded=true]{border-color:var(--gold)}
+.withFaces .botPicker .rankName{position:static;padding:0}
+.withFaces>.ico{pointer-events:none}
+#lobby .roomDifficulty.withFaces>.ico,.botLevel.withFaces>.ico{inset-inline-end:6px;font-size:14px}
+@media(max-width:385px){
+  :is(#sheet,#lobby) .withFaces .botPicker{padding-inline:5px 17px;font-size:13px;gap:5px}
+  .botPicker .botFace{width:23px}
+  #lobby .roomDifficulty.withFaces>.ico,.botLevel.withFaces>.ico{inset-inline-end:4px}
+}
+dialog.botMenu{
+  --drop-width:min(228px,88vw);
+  position:fixed;inset:auto;margin:0;padding:6px;width:var(--drop-width);
+  max-height:calc(var(--h) - 16px);
+  top:clamp(8px,var(--drop-y,8px),100dvh - var(--drop-height,0px) - 8px);
+  left:clamp(8px,var(--drop-x,8px),100vw - var(--drop-width) - 8px);
+  border-radius:15px;box-shadow:0 12px 40px #0009
+}
+dialog.botMenu::backdrop{background:#020a1280;backdrop-filter:none;-webkit-backdrop-filter:none}
+.botMenuTitle{
+  display:flex;justify-content:space-between;align-items:center;padding-inline-start:12px;
+  font-size:15px;font-weight:660;color:var(--gold);text-align:start
+}
+.botMenuTitle>b:has(.envoy,.shahName){display:grid;justify-items:start;line-height:1.1;font-size:13px}
+:root:lang(zh) .botMenuTitle .envoy+span,:root:lang(fa) .botMenuTitle .shahName+span{display:none}
+:is(#sheet,#lobby) .botMenuTitle button{
+  margin:0;display:grid;place-items:center;width:44px;min-height:44px;font-size:21px;color:var(--muted)
+}
+:is(#sheet,#lobby) .botMenu .botOption{
+  display:flex;align-items:center;justify-content:flex-start;gap:12px;margin:0;
+  min-height:48px;width:100%;padding:4px 10px;border-radius:10px;
+  font-weight:600;font-size:16px;border:1px solid transparent
+}
+:is(#sheet,#lobby) .botMenu .botOption[aria-pressed=true]{background:#f6d79b19;border-color:#edca86a8}
+.botOption:focus-visible{outline-offset:-2px}
+.botOption .botFace{width:32px}
+.botOption .rankName{justify-items:start}
+.botOption .ico{margin-inline-start:auto;color:var(--gold);font-size:20px}
+@media(hover:hover){
+  :is(#sheet,#lobby) .botMenu .botOption:hover{background:#afdefc1f}
+}
+@media(prefers-reduced-motion:reduce){dialog.botMenu[open]{animation:none}}

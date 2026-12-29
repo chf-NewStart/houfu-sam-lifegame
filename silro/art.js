@@ -44,7 +44,7 @@
     if(level!=='coach' && level!=='shah')return '';
     const east=level==='coach';
     return `<span class="rankName"${overlay?' aria-hidden="true"':''}>
-      <strong lang="${east?'zh-Hans':'fa'}" dir="${east?'ltr':'rtl'}" translate="no">${east?'节度使':'شاه'}</strong>
+      <strong lang="${east?'zh-Hant':'fa'}" dir="${east?'ltr':'rtl'}" translate="no">${east?'節度使':'شاه'}</strong>
       <b>${east?'Jiedushi':'Shah'}</b></span>`;
   }
   // The six goods share a 40-unit drawing grid. Keep their silhouettes legible
@@ -127,5 +127,83 @@
     <circle cx="15.3" cy="15.1" r="5.4" fill="#fff0d6"/>
     <circle cx="13.8" cy="13.5" r="2.1" fill="#fff"/>
   </svg>`;
-  window.Art={icon,gem,compass,camel,patronSeal,rank};
+  // A hand of decorative cards. Keep the pointer's track tied to the resting
+  // fan, so lifting a card out from under a finger can't change the hit test.
+  function bindFan(fan){
+    const cards=[...fan.children], mid=(cards.length-1)/2;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    const springs=cards.map(()=>({lift:0,splay:0,vy:0,vx:0,y:0,x:0}));
+    let pointer=null, frame=0, last=0, center, stride, width, originY;
+    const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi));
+    function paint(now){
+      frame=0;
+      if(!fan.isConnected)return;
+      const dt=clamp((now-last)/1000,.001,.032);
+      last=now;
+      let moving=false;
+      springs.forEach((s,i)=>{
+        // Damped springs leave the preceding card a little way up on a fast sweep.
+        const decay=Math.exp(-22*dt);
+        s.vy=s.vy*decay+(s.lift-s.y)*850*dt;
+        s.vx=s.vx*decay+(s.splay-s.x)*620*dt;
+        s.y+=s.vy*dt;
+        s.x+=s.vx*dt;
+        if(reduced.matches || Math.abs(s.y-s.lift)+Math.abs(s.x-s.splay)+.04*(Math.abs(s.vx)+Math.abs(s.vy))<.003){
+          s.y=s.lift; s.x=s.splay; s.vx=s.vy=0;
+        }else moving=true;
+        const style=cards[i].style;
+        if(!s.y && !s.x){
+          style.removeProperty('--flex');
+          style.removeProperty('--glint');
+          return;
+        }
+        // Pivot at the lower edge as if the pack were held under a thumb.
+        const tilt=s.x*9-(i-mid)*s.y*2.2;
+        style.setProperty('--flex',`translateY(${50-18*s.y}%) rotate(${tilt}deg) translateY(-50%)
+          perspective(${width*6}px) rotateX(${-7*s.y}deg) rotateY(${s.x*12}deg) scale(${1+.046*s.y})`);
+        style.setProperty('--glint',.22*s.y);
+      });
+      if(moving)frame=requestAnimationFrame(paint);
+      else if(pointer===null)fan.classList.remove('ruffling');
+    }
+    function follow(e){
+      if(e.pointerId!==pointer)return;
+      const pos=clamp((e.clientX-center)/stride,-mid,mid);
+      const pull=clamp((originY-e.clientY)/width,-.4,.45);
+      springs.forEach((s,i)=>{
+        const d=i-mid-pos;
+        // Thumb pressure opens a gap on either side, with less give at the ends.
+        s.lift=Math.exp(-2.4*d*d)*(1+pull);
+        s.splay=d*Math.exp(-.69*d*d)*(Math.abs(i-mid)===mid ? .55 : 1.5);
+      });
+      if(!frame)frame=requestAnimationFrame(paint);
+    }
+    function begin(e){
+      if(!e.isPrimary || (e.type==='pointerdown' && e.button!==0))return;
+      if(pointer!==null && e.pointerId!==pointer)return;
+      const bounds=fan.getBoundingClientRect();
+      width=cards[mid].offsetWidth;
+      if(!width)return;
+      center=bounds.left+bounds.width/2;
+      stride=width*(cards.length===3 ? .73 : .55);
+      originY=e.clientY;
+      pointer=e.pointerId;
+      fan.classList.add('handled','ruffling');
+      if(e.type==='pointerdown')fan.setPointerCapture(pointer);
+      follow(e);
+    }
+    function release(e){
+      if(e.pointerId!==pointer)return;
+      pointer=null;
+      springs.forEach(s=>{s.lift=s.splay=0;});
+      if(!frame)frame=requestAnimationFrame(paint);
+    }
+    fan.addEventListener('pointerdown',begin);
+    fan.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!e.buttons)begin(e);});
+    fan.addEventListener('pointermove',follow);
+    fan.addEventListener('pointerleave',e=>{if(!fan.hasPointerCapture(e.pointerId))release(e);});
+    for(const event of ['pointerup','pointercancel','lostpointercapture'])fan.addEventListener(event,release);
+  }
+  const persianNames={Ardashir:'اردشیر',Shapur:'شاپور',Khosrow:'خسرو'};
+  window.Art={icon,gem,compass,camel,patronSeal,rank,bindFan,persianNames};
 })();

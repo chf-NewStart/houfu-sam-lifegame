@@ -1,4 +1,5 @@
 @font-face{font-family:DM;src:url(dm-sans.woff2) format('woff2');font-weight:100 1000;font-display:swap}
+@font-face{font-family:Alegreya;src:url(alegreya.woff) format('woff');font-weight:400 900;font-display:swap}
 :root{
   color-scheme:dark;
   --gold:#edca86;--cream:#fff3d6;--paper:#e8eff7;--muted:#a1b3c4;
@@ -572,7 +573,9 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 }
 .player .column.color5 .coin{background:none;border:none;box-shadow:none}
 
-.avatar{width:100%;height:100%;display:block;background:url(portraits.webp) no-repeat;background-size:500% 400%;transform:scale(1.045)}.seal.patronFace{float:right;width:72px;margin:0 0 10px 14px}
+.avatar{width:100%;height:100%;display:block;background:url(portraits.webp) no-repeat;background-size:500% 400%;transform:scale(1.045)}
+.avatar.extraFace{background-image:url(rivals.webp);background-size:300% 300%}
+.seal.patronFace{float:right;width:72px;margin:0 0 10px 14px}
 
 .recMove{min-height:38px}
 .recPlayer .cost{flex-wrap:wrap}
@@ -742,11 +745,13 @@ dialog:has(.patronFace) p{color:#f0dfd6}
 }
 .seg button{padding-inline:6px}
 .starters button{padding-inline:3px}
-.starters:has(.shahName){gap:4px;flex-wrap:nowrap}
-.starters:has(.shahName) button{flex:1 1 auto;min-width:0;font-size:clamp(10px,3.05vw,14px);padding-inline:2px}
-.gameOptions .choices{grid-template-columns:repeat(2,minmax(0,1fr))}
-.gameOptions .choices [data-do="level expert"]{grid-column:1/-1}
-.gameOptions .choices button{gap:7px;min-width:0;padding-inline:8px}
+.starters:has(.shahName,.envoy){gap:4px;flex-wrap:nowrap}
+.starters:has(.shahName,.envoy) button{flex:1 1 auto;min-width:0;font-size:clamp(11px,3.35vw,14px);padding-inline:2px}
+.gameOptions .choices{grid-template-columns:repeat(6,minmax(0,1fr))}
+.gameOptions .choices button{position:relative;grid-column:span 3;gap:7px;min-width:0;padding-inline:6px;justify-content:center}
+.gameOptions .choices button:nth-child(-n+3){grid-column:span 2;flex-direction:column;gap:4px}
+.gameOptions .choices button>.ico{position:absolute;inset-block-start:4px;inset-inline-end:4px;font-size:15px}
+.gameOptions .choices button.picked{background:#d09f4d20;box-shadow:inset 0 0 0 .5px var(--gold)}
 .gameOptions .choices .portrait{width:33px}
 /* Keep Start game in reach even when Safari leaves little height for setup. */
 .setup[open]{display:flex;flex-direction:column}
@@ -1041,15 +1046,22 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
   opacity:.65;
 }
 
-/* The six name characters share a small brush-script subset. */
-@font-face{font-family:Envoys;src:url(envoys.woff) format('woff');font-display:swap}
+/* Small local calligraphy subsets for ranks and the six rivals. */
+@font-face{font-family:Envoys;src:url(rivals.woff) format('woff');font-display:swap}
+@font-face{font-family:Shahs;src:url(shahs.woff) format('woff');font-display:swap}
 .rankName strong,.envoy,.shahName,.player .who:is(.coachSeat,.shahSeat) .identity b{color:#ff8784}
 .envoy{font:normal 1.27em/1 Envoys,"Kaiti TC",serif;vertical-align:-.065em}
-:root:lang(zh) .lineup .envoy+span{display:none}
+.shahName,#lobby .roomName.shah{font:400 1.11em/1.55 Shahs,serif;direction:rtl;letter-spacing:normal;position:relative;top:-.17em}
+.lineup b:has(.envoy,.shahName){display:grid;justify-items:start;font-size:13px;line-height:1.1;gap:2px}
+.lineup .envoy{font-size:18px}
+.lineup .shahName,#lobby .roomName.shah{font-size:14px;line-height:1.75;top:-.2em;padding-inline-end:.3em}
+:root:lang(zh) .lineup .envoy+span,:root:lang(fa) .lineup .shahName+span{display:none}
 .player .who.coachSeat .identity b{font:400 clamp(17px,2vw,25px)/1.06 Envoys,"Kaiti TC",serif}
+.player .who.shahSeat .identity b{font:400 clamp(14px,1.5vw,18px)/1.65 Shahs,serif;direction:rtl;letter-spacing:normal;text-align:inherit;
+  padding:0 3px .3em;margin-block:-.24em;box-sizing:border-box}
 @container seat (max-width:235px){
   .player .who.coachSeat .identity b{font-size:clamp(15px,9cqw,20px)}
-  .player .who.shahSeat .identity b{font-size:clamp(10px,6.3cqw,14px)}
+  .player .who.shahSeat .identity b{font-size:clamp(12px,7.4cqw,15px)}
 }
 @media(max-width:570px){
   .player .who.coachSeat .identity b{font-size:16px}

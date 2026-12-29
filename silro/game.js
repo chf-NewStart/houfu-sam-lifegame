@@ -16,12 +16,14 @@
     return legacy;
   }
   const lang = window.SilRoText;
+  lang.add({'Quick game':['快速对局','بازی سریع','لعبة سريعة','เกมด่วน','Partida rápida','Hızlı oyun']});
   lang.start();
   const colors = ['Porcelain', 'Glass', 'Tea', 'Spices', 'Gem', 'Silk'];
   const levels = {easy:'Easy', standard:'Standard', expert:'Expert', coach:'Jiedushi', shah:'Shah', local:'Pass & play'};
   const envoys = [null, '張騫', '班超', '甘英'];
   const envoyNames = [null, 'Zhang Qian', 'Ban Chao', 'Gan Ying'];
-  const shahs = [null, 'Ardashir', 'Shapur', 'Khosrow'];
+  const shahs = [null, ...Object.values(Art.persianNames)];
+  const shahNames = [null, ...Object.keys(Art.persianNames)];
   const captains = {easy:'Lin', standard:'Karim', expert:'Soraya', coach:envoys[1], shah:shahs[1], local:'Player 2'};
   const ports = Art.names;
   const roman = ['','I','II','III'];
@@ -55,7 +57,8 @@
     (i===1 && n===2?captains[level]:'Player '+(i+1)));
   const randomSeat = players => Math.floor(Math.random()*players);
   const practiceSeats = 4;
-  const names = seat => online ? online.names[seat] : seats(mode,state.players.length,botLevels)[seat];
+  const names = seat => online ? (roomLevel(seat)==='shah' && Art.persianNames[online.names[seat]] || online.names[seat])
+    : seats(mode,state.players.length,botLevels)[seat];
   const gameNames = game => game.names || seats(game.mode,game.count,game.botLevels);
   const seatOrder = () => state.players.map((_,i)=>(view()+i)%state.players.length);
   const local = () => mode === 'local';
@@ -64,14 +67,34 @@
   const active = () => !dealing && !state.over && (online ? state.turn===view() && !online.busy : local() || state.turn === 0);
   const canUndo = () => !local() && (active() || state.over) && history.some(h => h.before.turn === 0);
   const buzz = type => window.webkit?.messageHandlers?.haptic?.postMessage(type);
-  const portrait = v => `<span class="portrait">${Art.face(({you:15,easy:16,standard:17,expert:18,coach:19,shah:12,local:19})[v])}</span>`;
+  const portrait = i => `<span class="portrait">${Art.face(i)}</span>`;
   const roomLevel = seat => online?.bots?.[seat - (online.names.length - online.bots.length)];
   const playerEnvoy = seat => online ? (roomLevel(seat)==='coach'?Math.max(1,envoys.indexOf(names(seat))):0) : envoyIndex(mode,seat,botLevels);
+  const playerShah = seat => online ? (roomLevel(seat)==='shah'?shahs.indexOf(names(seat)):0) : rivalIndex(mode,seat,botLevels,'shah');
+  function tableFaces(){
+    if(online)return online.portraits;
+    const count=state.players.length;
+    if(local())return [15,17,16,18].slice(0,count);
+    return SilRoAvatar.seats(count,botLevels||Array(count-1).fill(mode),[SilRoAvatar.preference]);
+  }
   function face(seat){
-    if(online?.portraits) return `<span class="portrait">${Art.face(online.portraits[seat])}</span>`;
-    const shah=rivalIndex(mode,seat,botLevels,'shah');
-    if(shah)return `<span class="portrait">${Art.face([null,12,13,17][shah])}</span>`;
-    return portrait(!seat?'you':!online && (state.players.length===2 || envoyIndex(mode,seat,botLevels)===1)?levelAt(seat):['you','standard','easy','expert'][seat]);
+    const id=tableFaces()[seat];
+    return seat===view()&&(online||!local()) ?
+      `<span class="portrait editableFace" title="Choose a portrait">${Art.face(id)}</span>` : portrait(id);
+  }
+  function refreshFaces(){
+    const ids=tableFaces();
+    for(const node of document.querySelectorAll('.who .portrait,.avatarLink .portrait')){
+      const seat=node.closest('.who')?.dataset.do.split(' ')[1]??view();
+      node.innerHTML=Art.face(ids[seat]);
+    }
+  }
+  function changePortrait(){
+    const ids=tableFaces();
+    SilRoAvatar.choose(ids[view()],ids.filter((_,i)=>i!==view()),id=>{
+      if(online)online.send('portrait',id);
+      else{SilRoAvatar.remember(id);refreshFaces();}
+    });
   }
   const find = (s,id) => [...s.rows.flat(), ...s.players.flatMap(p => p.reserved)].find(c=>c?.id===id);
   const join = (array,fn) => array.map(fn).join('');
@@ -159,6 +182,13 @@
   const smallTitle = text => `<h3>${text}</h3>`;
   let saveWarning=false;
   let mode='standard', botLevels=null, state, history=[], take=zero(), timer, pending, give=zero(), suggestion, settings, cover=false;
+  // A quick table is playable and resumable like any other deal, but it
+  // shouldn't reset the lineup offered by the regular New game dialog.
+  let quickDefaults=null;
+  function practiceDefaults(){
+    return {level:local()?'standard':mode,botLevels,
+      players:!state || (!local() && state.rules<6) ? practiceSeats : state.players.length};
+  }
   const practiceMenu=online?null:document.createElement('section');
   let dealing=false, queuedRoomMatch=null, playingRoomTurn=false;
   const coachKey='silro-coach';
@@ -313,6 +343,7 @@
   function save(){
     try {
       const game=record();
+      if(quickDefaults) game.quickDefaults=quickDefaults;
       if(priorities.length && !local()) game.priorities=priorities;
       localStorage.setItem(store, JSON.stringify(game));
     } catch { saveWarning=true; }
@@ -334,7 +365,7 @@
       const game = JSON.parse(readSave(store));
       if (!game || !Object.hasOwn(levels,game.mode)) return false;
       if((game.rules??1)===1 && game.actions.length){
-        // Preserve the old table for analysis before applying the new patron rules.
+        // Recover any completed match under its original patron rules.
         loadMoves(game,game.actions,1);
         archive();
         if(state.over)return true;
@@ -342,6 +373,9 @@
       // The original patron migration used v3 prices. Never reprice a
       // replay, a game in progress or an opening restored after an undo.
       loadMoves(game,game.actions);
+      const prior=game.quickDefaults;
+      if(prior && difficulties.includes(prior.level) && [2,3,4].includes(prior.players) &&
+         (prior.botLevels==null || validLineup(prior.botLevels,prior.players))) quickDefaults=prior;
       if(game.rules!==state.rules) save();
       return true;
     }catch{ return false; }
@@ -563,6 +597,11 @@
     // public boards, so we can resume at exactly the next unseen move.
     if(dealing || playingRoomTurn){queuedRoomMatch=match;return;}
     const before=state;
+    // Updating a portrait must leave a partially selected move and its dialog intact.
+    if(before && before.ply===match.state.ply && before.over===match.state.over){
+      refreshFaces();
+      if(!before.over)return;
+    }
     if(before?.over && match.state.over && before.seed===match.state.seed){
       const panel=sheet.querySelector('.rematch');
       if(panel)panel.innerHTML=rematchControls();
@@ -757,7 +796,8 @@
     const viewer=seat===view();
     const coachSeat=playerEnvoy(seat);
     const difficulty=roomLevel(seat) || (seat&&!local()?levelAt(seat):null);
-    const sub=now?(coachSeat?'Thinking…':turnLabel()):coachSeat?envoyNames[coachSeat]:difficulty?levels[difficulty]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron');
+    const reading=envoyNames[coachSeat] || shahNames[playerShah(seat)];
+    const sub=now?(reading?'Thinking…':turnLabel()):reading || (difficulty?levels[difficulty]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron'));
     const heading=coachSeat?'who coachSeat':difficulty==='shah'?'who shahSeat':'who';
     const header=button('stats '+seat,`${face(seat)}<span class="identity"><b>${names(seat)}</b><span>${now?'<i></i>':''}${sub}</span></span><span class="score">${icon('trophy')}<b>${p.score}</b><span> / ${state.target}</span></span>`,heading,false,names(seat)+', '+sub+', '+count(p.score,'point')+'. View collection');
     const slots=join([0,1,2],i=>{
@@ -1111,8 +1151,9 @@
     const p=state.players[seat];
     const envoy=playerEnvoy(seat);
     const difficulty=roomLevel(seat) || (seat&&!local()?levelAt(seat):null);
-    const opponent=envoy?envoyNames[envoy]:difficulty?levels[difficulty]+' bot':'';
+    const opponent=envoyNames[envoy] || shahNames[playerShah(seat)] || (difficulty?levels[difficulty]+' bot':'');
     modal(names(seat),`<div class="subtitle">${opponent?`<span>${opponent}</span> · `:''}${count(p.score,'point')}</div>
+      ${seat===view()&&(online||!local())?button('portrait',face(seat)+'Choose a portrait','avatarLink'):''}
       ${line('Tokens · '+sum(p.tokens)+'/10',sum(p.tokens)?price(p.tokens):'None')}
       ${line('Discounts',sum(p.bonus)?discountCards(p.bonus):'None')}
       ${smallTitle('Reserved · '+p.reserved.length+'/3')}
@@ -1138,10 +1179,12 @@
     }catch{} // Retain any records already loaded if storage becomes unavailable.
   }
   readArchive();
+  // Preserve legacy unfinished entries in place, outside History and its backups.
+  const finishedGames=()=>savedGames.filter(game=>game?.over===true);
   const archiveRecord=()=>({...record(),date:Date.now(),scores:state.players.map(p=>p.score),over:state.over,
     ...(online?{mySeat:view()}:{})});
   function archive(){
-    if(history.length)saveArchived(archiveRecord());
+    if(state?.over && history.length)saveArchived(archiveRecord());
   }
   const {sameMatch}=window.SilRoBackup;
   function writeArchive(){
@@ -1149,6 +1192,7 @@
     catch{archiveDirty=true;saveWarning=true;}
   }
   function saveArchived(entry){
+    if(entry?.over!==true)return;
     readArchive();
     if(savedGames.some(last=>sameMatch(last,entry)))return;
     savedGames.unshift(entry);
@@ -1160,7 +1204,7 @@
     readArchive();
     const status=$('#backupStatus');
     status.textContent='';
-    const json=JSON.stringify({format:'silro-history',version:1,matches:savedGames});
+    const json=JSON.stringify({format:'silro-history',version:1,matches:finishedGames()});
     const name='SilRo-history-'+new Date().toISOString().slice(0,10)+'.json';
     const native=window.webkit?.messageHandlers?.shareGame;
     if(native)return native.postMessage(json);
@@ -1214,7 +1258,6 @@
   let matches=[], matchFilter='all', matchLimit=20, matchOnly=false;
   const starIcon='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3 6.4 7 .9-5.1 5 1.3 7L12 18l-6.2 3.3 1.3-7-5.1-5 7-.9z"/></svg>';
   function matchResult(m){
-    if(!m.over)return 'Unfinished';
     const result=window.SilRoReport.outcome(m);
     const seat=m.mode==='local'?m.mySeat:0;
     if(!result || !(Number.isInteger(seat) && seat>=0 && seat<m.scores.length))return 'Finished';
@@ -1267,13 +1310,13 @@
   function moves(only=false,back=null){
     readArchive();
     matchFilter=back?.filter??'all';matchLimit=back?.limit??20;matchOnly=only===true;
-    matches=savedGames.map((game,index)=>{
+    matches=finishedGames().map((game,index)=>{
       const result=matchResult(game);
       return {game,index,result,won:result==='Won'||result==='Shared win'};
     });
     const past=`<div class="matchList">${matchList()}</div>
       <div class="backupRow">
-        ${button('backup','Back up','link',!savedGames.length)}${button('restore','Restore','link')}
+        ${button('backup','Back up','link',!matches.length)}${button('restore','Restore','link')}
         <input type="file" accept=".json,application/json" hidden id="restoreFile">
       </div>
       <p id="backupStatus" role="status" class="note"></p>`;
@@ -1611,7 +1654,7 @@
     $('#announce').textContent='';
     const running=state && !state.over;
     const friends='/silro/play/#practice';
-    // This fan is decoration only. It never shuffles or reads a live deck.
+    // Browsing the fan never shuffles or reads a live deck.
     const cards=[[3,4],[5,2],[0,1],[15,3],[63,0]];
     practiceMenu.innerHTML=`<div class="menuTools">
         <a href="/#arcade" aria-label="Back to the arcade">${icon('back')}Arcade</a>
@@ -1624,6 +1667,7 @@
         <div class="menuActions">
           ${running?button('resume',icon('play')+'<span>Continue</span><small>Round '+state.round+'</small>','menuPrimary'):''}
           ${button('new',icon('plus')+'Start new game',running?'menuSecondary':'menuPrimary')}
+          ${button('quick',`<span class="botFace">${Art.face(Art.botFace('standard'))}</span>Quick game · 1v1`,'quickGame',false,'Quick game · 1v1 · Standard bot')}
           <a class="menuSecondary friendLink" href="${friends}" rel="noreferrer">${icon('person')}Play with friends</a>
           ${state?.over?button('resume',icon('trophy')+'Last result','menuSecondary'):''}
         </div>
@@ -1633,6 +1677,7 @@
         </div>
       </div>`;
     practiceMenu.hidden=false;
+    Art.bindFan(practiceMenu.querySelector('.menuFan'));
     lang.paint(practiceMenu);
     if(fromGame)practiceMenu.querySelector('.menuPrimary').focus({preventScroll:true});
   }
@@ -1641,7 +1686,7 @@
       const seat=j+1, envoy=envoyIndex(settings.level,seat,lineup);
       const shah=rivalIndex(settings.level,seat,lineup,'shah');
       const label=envoy?`<span class="envoy" lang="zh-Hant">${envoys[envoy]}</span> <span>${envoyNames[envoy]}</span>`:
-        shah?`<span class="shahName">${shahs[shah]}</span>`:'Player '+(seat+1);
+        shah?`<span class="shahName" lang="fa" dir="rtl" translate="no">${shahs[shah]}</span> <span>${shahNames[shah]}</span>`:'Player '+(seat+1);
       return `<label><b>${label}</b><span class="botLevel"><select data-bot-seat="${seat}" translate="no">
         ${join(difficulties,v=>`<option value="${v}"${level===v?' selected':''}>${lang.tr(levels[v])}</option>`)}
       </select>${Art.rank(level,true)}${icon('next')}</span></label>`;
@@ -1659,16 +1704,16 @@
   function newGame(){
     const {level,first,players,botLevels:lineup}=settings;
     const starters=seats(level,players,lineup).map(name=>players>2?name.replace('Player ','P'):name);
-    const detail={easy:'Build your first discounts',standard:'Practice timing your purchases',expert:'Plan around blocks and counterplay'};
     function opponent(v){
-      const title=Art.rank(v)||`<span><b>${levels[v]}</b><small>${detail[v]}</small></span>`;
-      return button('level '+v,portrait(v)+title+(level===v?icon('check'):''),level===v?'picked':'');
+      const title=Art.rank(v)||`<b>${levels[v]}</b>`;
+      return button('level '+v,portrait(Art.botFace(v))+title+(level===v?icon('check'):''),level===v?'picked':'');
     }
     function starter(name, i){
       const envoy=i<players && envoyIndex(level,i,lineup);
       const shah=i<players && rivalIndex(level,i,lineup,'shah');
-      return button('first '+i,envoy?`<em class="envoy" lang="zh-Hant">${name}</em>`:shah?`<span class="shahName">${name}</span>`:name,
-        (first??players)===i?'picked':'',false,envoy?name+' · '+envoyNames[envoy]:undefined);
+      const reading=envoyNames[envoy] || shahNames[shah];
+      return button('first '+i,envoy?`<em class="envoy" lang="zh-Hant">${name}</em>`:shah?`<span class="shahName" lang="fa" dir="rtl" translate="no">${name}</span>`:name,
+        (first??players)===i?'picked':'',false,reading?name+' · '+lang.tr(reading):undefined);
     }
     const scroll=sheet.querySelector('.gameOptions')?.scrollTop || 0;
     modal('New game',`<div class="gameOptions">
@@ -1681,8 +1726,8 @@
       ${lineup?lineupOptions(lineup):`<div class="choices">${join(difficulties,opponent)}</div>`}
       ${smallTitle('First turn')}<div class="seg starters">${join([...starters,'Random'],starter)}</div>
       ${coachSwitch(settings.coach,'setcoach',level)}</div>
-      ${history.length&&!state.over?'<p class="note">This match will be saved in History.</p>':''}
       ${button('start','Start game','mainBtn wide')}`,'setup');
+    SilRoPicker.mount(sheet);
     sheet.querySelector('.gameOptions').scrollTop=scroll;
   }
   function arcadeExit(){
@@ -1748,6 +1793,7 @@
     if(event.target.closest('.friendLink')){sheet.close();return;}
     const b=event.target.closest('button[data-do]');
     if(!b || b.disabled || (dealing && b.closest('main')) || cover && b.dataset.do!=='ready') return;
+    if(b.dataset.do==='portrait'||event.target.closest('#home .editableFace')){changePortrait();return;}
     const wallet=event.target.closest('#home .column.color5');
     const [op,id]=(wallet&&active()?'wallet':b.dataset.do).split(' '), i=Number(id);
     buzz('select');
@@ -1890,12 +1936,15 @@
       case 'resume':
         cover=local() && !!history.length && !state.over;
         refresh();break;
-      case 'new':
+      case 'quick':
+        quickDefaults??=practiceDefaults();
+        start('standard',2);break;
+      case 'new': {
         if(practiceMenu.hidden){showPracticeMenu(true);break;}
-        // Offer a four-seat table on the first new practice deal after upgrading.
-        // Keep existing games, pass-and-play and subsequent seat choices intact.
-        settings={level:local()?'standard':mode,botLevels:botLevels?.slice(),coach:coaching,players:!state || (!local() && state.rules<6) ? practiceSeats : state.players.length};
+        const prior=quickDefaults??practiceDefaults();
+        settings={level:prior.level,botLevels:prior.botLevels?.slice(),coach:coaching,players:prior.players};
         newGame(); break;
+      }
       case 'players':
         if(settings.botLevels){
           settings.custom={...settings.custom,...settings.botLevels};
@@ -1917,7 +1966,8 @@
       case 'setcoach': settings.coach=!settings.coach; newGame(); break;
       case 'level': settings.custom=null;settings.botLevels=null;settings.level=id;newGame();break;
       case 'first': settings.first=i===settings.players?undefined:i;newGame();break;
-      case 'start': if(settings.level!=='local') setCoach(settings.coach);
+      case 'start': quickDefaults=null;
+        if(settings.level!=='local') setCoach(settings.coach);
         start(settings.level,settings.players,settings.first,settings.botLevels);break;
       case 'again': if(online) online.send('again',true); else start(mode,state.players.length,undefined,botLevels);break;
       case 'cancelAgain': online.send('again',false);break;

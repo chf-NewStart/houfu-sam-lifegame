@@ -47,7 +47,7 @@
   }
   function render(){
     if(stage==='board') return;
-    window.SilRoLobby.render({stage,name,error,notice,busy:api.busy,seat:api.seat,names:api.names,bots:api.bots,url:invite()},send);
+    window.SilRoLobby.render({stage,name,error,notice,busy:api.busy,seat:api.seat,names:api.names,bots:api.bots,portraits:api.portraits,url:invite()},send);
     if(['home','create','join','closed'].includes(stage)){
       const practice=document.createElement('a');
       practice.className='roomSecondary practiceLink';
@@ -117,7 +117,7 @@
     if(data.lastFinished)archiveLast({...data.lastFinished,mySeat:data.seat});
     rev=data.rev;api.seat=data.seat;api.names=data.names;api.bots=data.bots||[];
     api.ready=data.ready||[];
-    api.portraits=window.SilRoLobby.seatPortraits(api.names.length,api.bots);
+    api.portraits=window.SilRoLobby.seatPortraits(api.names.length,api.bots,data.portraits);
     if(data.status==='closed'){closeRoom(data.seat===-1?'You left the table.':'The host closed this room.');return}
     save('lastRoom',room);
     error='';
@@ -181,8 +181,10 @@
     }else render();
     try{
       const extra=op==='move'?{action:value}:op==='again'?{ready:value!==false}:
-        op==='bots'?{bots:value}:op==='create'||op==='join'?{name}:undefined;
+        op==='bots'?{bots:value}:op==='portrait'?{portrait:value}:
+        op==='create'||op==='join'?{name,portrait:SilRoAvatar.preference}:undefined;
       const data=await request(op,extra);
+      if(op==='portrait')SilRoAvatar.remember(value);
       api.busy=false;update(data);
     }catch(e){
       api.busy=false;failure(e,op);
