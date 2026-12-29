@@ -74,11 +74,9 @@
   .player .score .ico{font-size:clamp(12px,5cqw,19px)}
   .player .score span{font-size:12px;margin-bottom:2px}
   .player .reserves{grid-area:1/2;flex-direction:row;align-items:stretch;border:0;padding:0}
-  .player .reservedBtn{width:auto;min-width:31px;justify-content:center}
-  .player .rCount{display:flex;flex-direction:row;justify-content:center;align-items:center;gap:3px;
-    padding:0 3px;font-size:clamp(12px,4.7cqw,16px);line-height:1;color:var(--gold)}
-  .player .rCount .ico{display:block;font-size:1.13em}
-  .player .rLabel,.player .slots{display:none}
+  .player .reservedBtn{flex-direction:row;justify-content:center;gap:clamp(4px,2cqw,10px);
+    padding:0;font-size:clamp(12px,4.7cqw,16px)}
+  .player .slots{display:none}
   .player .inventory{grid-area:2/1/3/3;align-self:stretch;height:100%;min-width:0;
     container-type:size;grid-template-columns:2.05fr repeat(6,minmax(0,1fr));gap:2px}
   .player .labels,.player .column{grid-template-rows:56% 44%;min-height:0}
@@ -104,9 +102,7 @@
   .player{--head:min(22cqh,47px);grid-template:var(--head) minmax(0,1fr) min(20cqh,47px) / 100%}
   .player .inventory{grid-column:1}
   .player .reserves{grid-area:3/1;gap:6px}
-  .player .reservedBtn{width:24%;justify-content:start;font-size:clamp(11px,4.1cqw,15px)}
-  .player .rCount{display:none}
-  .player .rLabel{display:block}
+  .player .reservedBtn{font-size:clamp(12px,4.1cqw,15px)}
   .player .slots{display:flex;gap:6px;width:auto}
   .player .slot{height:100%;padding-inline:4px}
   .player .held .gem{font-size:min(11cqh,20px)}
@@ -122,11 +118,18 @@
   .player .column{--w:min(13cqw,39cqh);--symbol:min(7cqw,20cqh)}
   .player .column b,.player .column b.none{font-size:clamp(10px,min(7.4cqw,23cqh),16px)}
 }
-@container seat (max-width:169px){
+@container seat (max-width:202px){
   .player{column-gap:2px;padding-inline:3px}
   .player .score{gap:1px}
-  .player .reservedBtn{min-width:25px}
-  .player .rCount{gap:1px;padding:0}
+  .player .rCount,.player .patronCount{gap:1px}
+  .player .who{gap:3px}
+  .player .who .portrait{width:min(var(--head),15cqw)}
+}
+@container seat (max-width:159px){
+  .player .who{gap:2px}
+  .player .reservedBtn{font-size:11px;gap:2px}
+  .player .identity b{font-size:10.5px}
+  .player .score .ico{font-size:11px}
 }
 @container seat (min-width:510px){
   .player{grid-template:100% / 23% minmax(0,1fr) 19%;padding:6px 2%;column-gap:1.5cqw}
@@ -137,9 +140,7 @@
   .player .score{margin-left:0}
   .player .inventory{grid-area:1/2}
   .player .reserves{grid-area:1/3;flex-direction:column;justify-content:center;align-items:center;gap:6px}
-  .player .reservedBtn{justify-content:center;gap:6px}
-  .player .rLabel,.player .rCount{display:block}
-  .player .rCount .ico{display:none}
+  .player .reservedBtn{gap:8px}
   .player .slots{display:flex;flex:none;width:100%;height:min(46cqh,65px);gap:4px}
   .player .slot{height:100%;justify-content:center;padding:0}
   .player .slot.held b{display:none}

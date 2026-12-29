@@ -219,37 +219,43 @@
   }
   // The archive is newest first. A retry can finish differently, but only the
   // original completed attempt at a deal belongs in the practice record.
-  function winStats(savedGames,current){
+  function winStats(savedGames,current,seat=0,lineup=null){
     const seen=new Set();
+    const levels=['easy','standard','expert','coach'];
     let wins=0,shared=0;
     function countGame(game){
-      if(!game?.over || game.names || !['easy','standard','expert','coach'].includes(game.mode))return;
-      const {seed,mode,scores,actions}=game;
+      if(!game?.over || game.names || !levels.includes(game.mode))return;
+      const {seed,mode,scores,actions,botLevels}=game;
       if(!Number.isInteger(seed) || !Array.isArray(scores))return;
       const count=game.count??scores.length,first=game.first??0;
       if(count!==scores.length || count<2 || count>4 || !Number.isInteger(first) ||
           first<0 || first>=count || !scores.every(n=>Number.isInteger(n) && n>=0))return;
-      const key=[game.rules??1,seed,mode,count,first].join(':');
+      if(!Number.isInteger(seat) || seat<0 || seat>=count)return;
+      // Older saves contribute to overall results only. A lineup starts at
+      // seat 1, in seat order regardless of who took the first turn.
+      if(botLevels!=null && (!Array.isArray(botLevels) || botLevels.length!==count-1 ||
+          !botLevels.every(level=>levels.includes(level))))return;
+      if(lineup!==null && (!Array.isArray(lineup) || lineup.length!==botLevels?.length ||
+          !botLevels.every((level,i)=>level===lineup[i])))return;
+      const key=[game.rules??1,seed,mode,count,first,...(botLevels??[])].join(':');
       if(seen.has(key))return;
       const high=Math.max(...scores);
-      if(scores[0]===high){
-        const tied=scores.flatMap((score,i)=>score===high?[i]:[]);
-        if(tied.length===1)wins++;
-        else{
-          // Seats rotate after every action, including a pass or blind draw.
-          // Only a tie for first needs the move log. No deck replay is needed.
-          if(!Array.isArray(actions) || !actions.length)return;
-          const buys=Array(count).fill(0);
-          for(let i=0;i<actions.length;i++){
-            if(!actions[i]?.type)return;
-            if(actions[i].type==='buy')buys[(first+i)%count]++;
-          }
-          const fewest=Math.min(...tied.map(i=>buys[i]));
-          if(buys[0]===fewest){
-            wins++;
-            if(tied.some(i=>i!==0 && buys[i]===fewest))shared++;
-          }
+      let winners=scores.flatMap((score,i)=>score===high?[i]:[]);
+      if(winners.length>1){
+        // Resolve ties even for a losing seat so an unreadable game is
+        // excluded for everyone. Every action rotates the seat, even a pass.
+        if(!Array.isArray(actions) || !actions.length)return;
+        const buys=Array(count).fill(0);
+        for(let i=0;i<actions.length;i++){
+          if(!actions[i]?.type)return;
+          if(actions[i].type==='buy')buys[(first+i)%count]++;
         }
+        const fewest=Math.min(...winners.map(i=>buys[i]));
+        winners=winners.filter(i=>buys[i]===fewest);
+      }
+      if(winners.includes(seat)){
+        wins++;
+        if(winners.length>1)shared++;
       }
       seen.add(key);
     }

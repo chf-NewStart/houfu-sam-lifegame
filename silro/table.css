@@ -38,6 +38,12 @@
   font-weight:650;flex:1;height:100%;min-height:32px;border-radius:8px}
 #bank .silkPrompt .gem{font-size:1.35em}
 #bank .silkAction{gap:5px}
+#bank .dragSilk{cursor:grab;touch-action:none;-webkit-touch-callout:none}
+#bank .liftingSilk{cursor:grabbing}
+#bank .liftingSilk .chip:last-child{visibility:hidden}
+#market .reserveTarget:after{border:1.5px solid #ffda84}
+#market .reserveTarget.silkHover{box-shadow:0 0 0 2px #ffda84,0 0 13px #ffce6eaa}
+#market .reserveTarget.silkHover:after{background:#ffcf6c25}
 .flip.dealing,.flip.dealing>*{animation-delay:var(--deal-wait,0ms)}
 #lobby .roomBrand .caravanMark{width:1.72em;height:auto}
 header .arcadeHome{flex-direction:inherit}

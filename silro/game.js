@@ -40,12 +40,20 @@
   const sum = list => list.reduce((a,b)=>a+b,0);
   const count = (n,thing) => n+' '+thing+(n === 1 ? '' : 's');
   const list = amounts => amounts.map((v,i)=>v ? v+' '+colors[i] : '').filter(Boolean).join(', ');
-  const seats = (level,n=2) => Array.from({length:n},(_,i)=>i===0 && level!=='local'?'You':
-    level==='coach'?envoys[i]:i===1 && n===2?captains[level]:'Player '+(i+1));
+  // Only a mixed table needs extra save data. The first Coach is always Zhang Qian.
+  const difficulties=Object.keys(levels).filter(k=>k!=='local');
+  const validLineup=(list,n)=>Array.isArray(list) && list.length===n-1 && list.every(v=>difficulties.includes(v));
+  const levelAt=seat=>botLevels?.[seat-1]??mode;
+  function envoyIndex(level,i,lineup){
+    if(i<1 || (lineup?.[i-1]??level)!=='coach')return 0;
+    return lineup?lineup.slice(0,i).filter(l=>l==='coach').length:i;
+  }
+  const seats = (level,n=2,lineup=null) => Array.from({length:n},(_,i)=>i===0 && level!=='local'?'You':
+    envoys[envoyIndex(level,i,lineup)] || (i===1 && n===2?captains[level]:'Player '+(i+1)));
   const randomSeat = players => Math.floor(Math.random()*players);
   const practiceSeats = 4;
-  const names = seat => online ? online.names[seat] : seats(mode,state.players.length)[seat];
-  const gameNames = game => game.names || seats(game.mode,game.count);
+  const names = seat => online ? online.names[seat] : seats(mode,state.players.length,botLevels)[seat];
+  const gameNames = game => game.names || seats(game.mode,game.count,game.botLevels);
   const seatOrder = () => state.players.map((_,i)=>(view()+i)%state.players.length);
   const local = () => mode === 'local';
   const view = () => online ? online.seat : local() ? state.turn : 0;
@@ -54,7 +62,7 @@
   const canUndo = () => !local() && (active() || state.over) && history.some(h => h.before.turn === 0);
   const buzz = type => window.webkit?.messageHandlers?.haptic?.postMessage(type);
   const portrait = v => `<span class="portrait">${Art.face(({you:15,easy:16,standard:17,expert:18,coach:19,local:19})[v])}</span>`;
-  const face = seat => portrait(!seat?'you':!online && (state.players.length===2 || (mode==='coach' && seat===1))?mode:['you','standard','easy','expert'][seat]);
+  const face = seat => portrait(!seat?'you':!online && (state.players.length===2 || envoyIndex(mode,seat,botLevels)===1)?levelAt(seat):['you','standard','easy','expert'][seat]);
   const find = (s,id) => [...s.rows.flat(), ...s.players.flatMap(p => p.reserved)].find(c=>c?.id===id);
   const join = (array,fn) => array.map(fn).join('');
   const button = (action,txt,cls='',disabled=false,label='') =>
@@ -128,7 +136,7 @@
   }
   const smallTitle = text => `<h3>${text}</h3>`;
   let saveWarning=false;
-  let mode='standard', state, history=[], take=zero(), timer, pending, give=zero(), suggestion, settings, cover=false;
+  let mode='standard', botLevels=null, state, history=[], take=zero(), timer, pending, give=zero(), suggestion, settings, cover=false;
   let dealing=false, queuedRoomMatch=null;
   const coachKey='silro-coach';
   const talkKey='silro-bot-comments';
@@ -137,32 +145,86 @@
   const soundKey='silro-sound';
   let soundOn=true;
   try { soundOn=readSave(soundKey)!=='off'; } catch {}
-  // Human picks play directly in the touch handler. Bots act later, so
-  // unlock Web Audio on a real tap and reuse the same three coin recordings.
+  // A first touch can land on an inactive card during the deal, outside a
+  // button or in the rooms lobby. Unlock silently before action handlers run.
   const clinks=document.querySelectorAll('audio[data-coin]');
   const effects=new Map(Array.from(document.querySelectorAll('audio[data-effect]'),el=>[el.dataset.effect,el]));
   const playing=new Set(), cues=new Set();
-  let spendingSilk=false, sentPayment;
-  const botBuffers=new Map();
+  let silkMode=null, silkDrop=null, sentPayment;
+  const botBuffers=new Map(), pendingAudio=new Map(), coinSources=new Set();
   let nextClink=0, audioContext, botGain, pickTimer;
   function prepareBotAudio(){
-    if(!soundOn || window.webkit?.messageHandlers?.coinClick || !window.AudioContext) return;
+    const Context=window.AudioContext || window.webkitAudioContext;
+    if(!soundOn || document.hidden || window.webkit?.messageHandlers?.coinClick || !Context) return;
     try {
-      if(!audioContext){
-        audioContext=new AudioContext();
+      if(!audioContext || audioContext.state==='closed'){
+        const context=audioContext=new Context();
         botGain=audioContext.createGain();
         botGain.gain.value=.40;
         botGain.connect(audioContext.destination);
+        context.onstatechange=()=>{
+          if(context===audioContext && context.state==='running') pendingAudio.forEach(retryAudio);
+        };
         for(const clip of [...clinks,...effects.values()]){
-          if(!clip || clip.src.startsWith('file:')) continue;
+          if(!clip || clip.src.startsWith('file:') || botBuffers.has(clip)) continue;
           fetch(clip.src).then(r=>r.arrayBuffer())
-            .then(data=>audioContext.decodeAudioData(data))
-            .then(buffer=>botBuffers.set(clip,buffer))
+            .then(data=>context.decodeAudioData(data))
+            .then(buffer=>{botBuffers.set(clip,buffer);retryAudio(pendingAudio.get(clip),clip);})
             .catch(()=>{}); // Keep the regular audio element as a fallback.
         }
       }
       if(audioContext.state!=='running') audioContext.resume().catch(()=>{});
     } catch {} // Audio may be unavailable in a restricted browser.
+  }
+  function unlockAudio(e){
+    if(!e.target.closest?.('[data-do="sound"]')) prepareBotAudio();
+  }
+  for(const event of ['pointerdown','touchend','click','keydown']){
+    document.addEventListener(event,unlockAudio,{capture:true,passive:true});
+  }
+  function restoreAudio(){
+    if(document.hidden) silenceAudio();
+    else if(audioContext) prepareBotAudio();
+  }
+  document.addEventListener('visibilitychange',restoreAudio);
+  window.addEventListener('pageshow',restoreAudio);
+  window.addEventListener('pagehide',silenceAudio);
+
+  function bufferedAudio(clip,volume){
+    if(audioContext?.state!=='running' || !botBuffers.has(clip)) return false;
+    const source=audioContext.createBufferSource();
+    source.buffer=botBuffers.get(clip);
+    const sources=volume===1?playing:coinSources;
+    if(volume===.72){
+      const gain=audioContext.createGain();
+      gain.gain.value=volume;
+      gain.connect(audioContext.destination);
+      source.connect(gain);
+    }else source.connect(volume===1?audioContext.destination:botGain);
+    source.onended=()=>sources.delete(source);
+    sources.add(source);
+    source.start();
+    return true;
+  }
+  function retryAudio(request,clip){
+    // Retry only a rejected cue while it still belongs to the current
+    // animation or tap. Never replay a backlog on resume or unmute.
+    if(!request?.denied || pendingAudio.get(clip)!==request) return;
+    if(!soundOn || document.hidden || performance.now()-request.time>250 ||
+       bufferedAudio(clip,request.volume)) pendingAudio.delete(clip);
+  }
+  function playClip(clip,volume=1){
+    pendingAudio.delete(clip);
+    // Preserve direct media playback on a human coin pick. Web Audio also
+    // covers browsers that reject that element while its clip is decoding.
+    if(volume!==.72 && bufferedAudio(clip,volume)) return;
+    const request={volume,time:performance.now()};
+    pendingAudio.set(clip,request);
+    clip.volume=volume;
+    clip.currentTime=0;
+    clip.play().then(()=>{
+      if(pendingAudio.get(clip)===request) pendingAudio.delete(clip);
+    },()=>{request.denied=true;retryAudio(request,clip);});
   }
   function effect(name,wait=0){
     if(!soundOn || document.hidden) return;
@@ -175,41 +237,30 @@
     if(!clip) return;
     const native=window.webkit?.messageHandlers?.coinClick;
     if(native){native.postMessage(name);return;}
-    if(audioContext?.state==='running' && botBuffers.has(clip)){
-      const player=audioContext.createBufferSource();
-      player.buffer=botBuffers.get(clip);
-      player.connect(audioContext.destination);
-      player.onended=()=>playing.delete(player);
-      playing.add(player);
-      player.start();
-      return;
-    }
-    clip.currentTime=0;
-    clip.play().catch(()=>{});
+    playClip(clip);
   }
   function quietEffects(){
     cues.forEach(clearTimeout);cues.clear();
     for(const src of playing) src.stop();
     playing.clear();
-    for(const clip of effects.values()) clip.pause();
+    for(const clip of effects.values()){pendingAudio.delete(clip);clip.pause();}
+  }
+  function silenceAudio(){
+    clearTimeout(pickTimer);
+    pendingAudio.clear();
+    quietEffects();
+    for(const source of coinSources) source.stop();
+    coinSources.clear();
+    clinks.forEach(clip=>clip.pause());
   }
   function tokenSound(opponent=false){
-    if(!soundOn) return;
+    if(!soundOn || document.hidden) return;
     const native=window.webkit?.messageHandlers?.coinClick;
     if(native){native.postMessage(opponent?'bot-coin':'coin');return;}
     const clip=clinks[nextClink];
     if(!clip) return;
     nextClink=(nextClink+1)%clinks.length;
-    if(opponent && audioContext?.state==='running' && botBuffers.has(clip)){
-      const source=audioContext.createBufferSource();
-      source.buffer=botBuffers.get(clip);
-      source.connect(botGain);
-      source.start();
-      return;
-    }
-    clip.volume=opponent ? .40 : .72;
-    clip.currentTime=0;
-    clip.play().catch(()=>{});
+    playClip(clip,opponent ? .40 : .72);
   }
   function opponentSounds(action,silkChanged){
     const turn=state;
@@ -246,6 +297,7 @@
   function loadMoves(game, actions, rules=(game.rules??1)===1 ? 3 : game.rules){
     state=A.create(game.seed, game.first, rules, game.count);
     mode=game.mode;
+    botLevels=!local() && validLineup(game.botLevels,state.players.length)?game.botLevels.slice():null;
     history=[];
     for(const action of actions){
       if(state.over) break;
@@ -329,10 +381,13 @@
     if(!active()) return names(state.turn)+' is thinking…';
     return (local()?names(view())+'’s':'Your')+(goals()?' last turn':' turn');
   }
-  function start(level='standard',players=practiceSeats,first=randomSeat(players)){
+  function start(level='standard',players=practiceSeats,first=randomSeat(players),lineup=null){
     clearTimeout(timer);
     archive();
-    close(); history=[]; priorities=[]; mode=level; take=zero(); cover=false;
+    close(); history=[]; priorities=[]; take=zero(); cover=false;
+    if(level==='local'||!validLineup(lineup,players))lineup=null;
+    botLevels=lineup?.some(v=>v!==lineup[0])?lineup.slice():null;
+    mode=botLevels?'standard':(lineup?.[0]??level);
     state=A.create(undefined,first,A.RULES,players);
     save(); refresh(null,true);
   }
@@ -372,15 +427,17 @@
       clearTimeout(timer);
       timer=setTimeout(function reply(){
         if(sheet.open){timer=setTimeout(reply,300);return;}
-        const a=bot.choose(state,mode);
+        const a=bot.choose(state,levelAt(state.turn));
         play(a);
       },Math.max(450,dealTime+70));
     }
   }
   let patronTurn;
   function purchaseFlight(action){
-    if(action.type!=='buy' || !active()) return null;
+    if(!active() || !['buy','reserve'].includes(action.type)) return null;
     const c=find(state,action.id);
+    if(action.type==='reserve') return state.bank[5] ?
+      SilRoPay.captureReserve(c,silkDrop,!!action.give?.[5]) : null;
     const n=A.payment(me(),c)?.[5];
     return n ? SilRoPay.capture(c,n) : null;
   }
@@ -427,7 +484,7 @@
     if(dealing){queuedRoomMatch=match;return;}
     clearTimeout(timer);
     const before=state;
-    mode='local';
+    mode='local'; botLevels=null;
     state=match.state;
     history=match.events;
     const last=history.at(-1);
@@ -438,8 +495,9 @@
       const old=new Set(before.rows.flat().map(c=>c?.id));
       dealt=state.rows.flat().find(c=>c && !old.has(c.id))?.id;
       if(last.seat!==view()) opponentSounds(last.action,last.gold);
-      else if(last.action.type==='buy' && last.gold){
+      else if(['buy','reserve'].includes(last.action.type) && last.gold){
         if(sentPayment?.id===last.action.id && sentPayment.ply===before.ply) payment=sentPayment.flight;
+        if(last.action.type==='reserve') tokenSound();
       }else if(last.gold) tokenSound();
     }
     sentPayment=null;
@@ -489,7 +547,7 @@
   }
   function confirmMove(action){
     if(!coaching || local() || online || caution?.state===state) return play(action);
-    const warning=bot.lastChance(state,action,boardLabels(state),seats(mode,state.players.length));
+    const warning=bot.lastChance(state,action,boardLabels(state),seats(mode,state.players.length,botLevels));
     if(!warning) return play(action);
     caution={state,action,fix:warning.fix,warning};
     const finish=warning.title==='You can win now', last=warning.title==='Your last turn';
@@ -511,7 +569,7 @@
     const difference=alternative && window.SilRoCompare(s,action,alternative.action,labels,feedback.focusId,alternative.focusId);
     const reviewControls=`<div class="btns">${button('step '+frame,'Back to review','quiet')}${button('retry','Retry move','mainBtn')}</div>`;
     const scoreline=s.players.length===2?`You ${s.players[0].score} – ${s.players[1].score} ${captains[level]}`:
-      s.players.map((p,i)=>(level==='coach'&&i?envoys[i]:i?'P'+(i+1):'You')+' '+p.score).join(' · ');
+      s.players.map((p,i)=>gameNames(reviewing.game)[i].replace('Player ','P')+' '+p.score).join(' · ');
     modal('Coach · Move '+frame,`<div class="subtitle">Round ${s.round} · ${scoreline}</div>
       ${phaseFocus(s,cue)}
       <section class="yourPick">${smallTitle('Your move')}${coachOption(s,action,feedback,true)}</section>
@@ -580,8 +638,8 @@
   function player(seat){
     const p=state.players[seat], now=!dealing && seat===state.turn && !state.over;
     const viewer=seat===view();
-    const coachSeat=seat>0 && !online && mode==='coach';
-    const sub=now?(coachSeat?'Thinking…':turnLabel()):coachSeat?envoyNames[seat]+' · Coach':seat&&!local()?levels[mode]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron');
+    const coachSeat=online?0:envoyIndex(mode,seat,botLevels);
+    const sub=now?(coachSeat?'Thinking…':turnLabel()):coachSeat?envoyNames[coachSeat]+' · Coach':seat&&!local()?levels[levelAt(seat)]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron');
     const header=button('stats '+seat,`${face(seat)}<span class="identity"><b>${names(seat)}</b><span>${now?'<i></i>':''}${sub}</span></span><span class="score">${icon('trophy')}<b>${p.score}</b><span> / ${state.target}</span></span>`,coachSeat?'who coachSeat':'who',false,names(seat)+', '+sub+', '+count(p.score,'point')+'. View collection');
     const slots=join([0,1,2],i=>{
       const c=p.reserved[i];
@@ -594,16 +652,16 @@
         ${join(p.tokens,(v,i)=>`<span class="column color${i}${viewer&&i===5&&v?' hasSilk':''}">${gem(i)}<b class="coin ${v?'':'none'}">${v}</b><b class="discount ${p.bonus[i]?'':'none'}">${p.bonus[i]|| (i===5?'–':0)}</b></span>`)}`,
         'inventory',false,'Tokens '+(list(p.tokens)||'none')+'. Discounts '+(list(p.bonus)||'none')+'. View collection');
     return `<div class="player panel ${now?'current':''}">${header}${hand}<div class="reserves">
-      ${button('stats '+seat,`<span class="rLabel">Reserved</span><span class="rCount">${icon('reserve')}${p.reserved.length}</span>`,'reservedBtn',false,'View '+names(seat)+' reserved cards, '+p.reserved.length)}
+      ${button('stats '+seat,`<span class="rLabel">Reserved</span><span class="rCount">${icon('reserve')}${p.reserved.length}</span><span class="patronCount">${Art.patronSeal}<b>${p.charters.length}</b></span>`,'reservedBtn',false,'View '+names(seat)+' reserved cards, '+p.reserved.length+' · '+count(p.charters.length,'patron'))}
       <div class="slots">${slots}</div></div></div>`;
   }
   function validTake(){
     return A.moves(state).some(a=>a.type==='take' && a.take.every((n,i)=>n===take[i]));
   }
   function choose(i){
-    if(i===5) return silk();
+    if(i===5) return silk('reserve');
     if(!active() || !state.bank[i]) return;
-    if(spendingSilk) clearSilk();
+    if(silkMode) clearSilk();
     if(take[i]){
       take[i] = sum(take)===1 && state.bank[i]>=4 ? 2 : 0;
     } else {
@@ -618,14 +676,14 @@
     const tiers=Array.from({length:left},(_,j)=>
       `<span class="chip" style="--tier:${j}">${j===left-1?gem(i):''}</span>`).join('');
     const pile=`<span class="pile" aria-hidden="true">${tiers || gem(i)}</span>`;
-    if(i===5) return button('chip 5',pile+'<b>'+n+'</b>','token color5',dealing,
-      'Silk, wild token, '+n+' available');
+    if(i===5) return button('chip 5',pile+'<b>'+n+'</b>','token color5'+(canReserveSilk()?' dragSilk':''),dealing,
+      'Silk, wild token, '+n+' available'+(canReserveSilk()?' · Tap or drag silk to reserve':''));
     const label='Take '+colors[i]+', '+left+' available'+(take[i]?', '+take[i]+' selected':'');
     return button('chip '+i,pile+`<b>${left}</b>`+(take[i]?`<span class="plus">+${take[i]}</span>`:''),
       'token color'+i+(take[i]?' selected':''),!n || !active(),label);
   }
   function renderBank(){
-    const choosing=sum(take)>0 || spendingSilk;
+    const choosing=sum(take)>0 || silkMode;
     const pass=active() && A.moves(state)[0]?.type==='pass';
     const bank=$('#bank');
     bank.className='panel'+(choosing?' choosing':state.over || pass?' finished':'');
@@ -634,11 +692,13 @@
     const control=choosing ? `<div class="takeButtons">${button('cancel',icon('close'),'cancel',false,'Clear selection')}${button('take',validTake()?'Take goods':sum(take)===1 && take.some((v,i)=>v && state.bank[i]>=4)?'2 alike or 3 different':sum(take)===1?'Pick 2 more colors':'Pick 1 more color','mainBtn',!validTake())}</div>` : base;
     bank.innerHTML=`<div class="bankControl">${control}</div><div class="pool">${join(state.bank,coinStack)}</div>`;
     const silkButton=bank.querySelector('[data-do="chip 5"]');
-    silkButton.setAttribute('aria-pressed',String(spendingSilk));
-    if(spendingSilk){
-      silkButton.classList.add('silkArmed');
-      const inReserve=me().reserved.some(canSpendSilk);
-      const prompt=!me().tokens[5] ? state.bank[5]?'Reserve a card to get silk':'No silk left in the bank' :
+    silkButton.setAttribute('aria-pressed',String(silkMode==='reserve'));
+    if(silkMode){
+      const reserve=silkMode==='reserve';
+      if(reserve) silkButton.classList.add('silkArmed');
+      const inReserve=!reserve && me().reserved.some(canSpendSilk);
+      const prompt=reserve ? (!state.bank[5]?'No silk left in the bank':me().reserved.length>=3?'Reserve full':'Reserve a card to get silk') :
+        !me().tokens[5] ? state.bank[5]?'Tap bank silk to reserve':'No silk left in the bank' :
         state.rows.flat().some(canSpendSilk)?'Tap a gold outline to buy':
         inReserve?'Buy from reserve':'No card needs your silk yet';
       bank.querySelector('.bankControl').innerHTML=`<div class="takeButtons silkAction">
@@ -678,7 +738,8 @@
   function practiceQuestion(focus=practiceFocus(),example=false){
     if(online || local() || !coaching || !active() || focus?.ask) return null;
     const cue=currentLesson(state,focus);
-    if(!example) return bot.strategyQuestion(state,cue,priorities.at(-1)?.kind);
+    const strategy=bot.strategyQuestion(state,cue,priorities.at(-1)?.kind,example);
+    if(!example || strategy?.silkTarget)return strategy;
     const q=bot.question(state,cue);
     if(cue?.kind==='closing' && q) q.plan=cue;
     return q;
@@ -712,6 +773,17 @@
   }
   function quiz(answer){
     const q=practiceQuestion(practiceFocus(),true);
+    if(q?.silkTarget){
+      const c=find(state,q.silkTarget), ref=boardLabels(state)[c.art];
+      const tokens=me().tokens.slice();
+      tokens[5]++;
+      const paid=A.payment({...me(),tokens},c);
+      modal('Hint',`<div class="tip"><h3>${ref}</h3>${card(c,false)}
+        ${line('Turn 1','<span>Reserve</span> + '+gem(5))}
+        ${line('Turn 2','<span>Buy card</span> '+price(paid))}</div>
+        ${button('close','Back to board','mainBtn wide')}`,'quiz');
+      return;
+    }
     if(!q) return hint();
     const guessed=answer===0 || answer===1;
     const silk=me().tokens[5];
@@ -760,7 +832,7 @@
   function render(dealt,payment,opening){
     SilRoDeal.clear(); SilRoPay.clear(); quietEffects();
     dealing=!!opening;
-    spendingSilk=false;
+    silkMode=null;
     $('.shell').dataset.players=state.players.length;
     routes();
     $('#market').innerHTML=marketHeaders+join([3,2,1],t=>deck(t)+join(state.rows[t-1],c=>marketCard(c,dealt)));
@@ -832,10 +904,13 @@
     return !!(c && active() && A.payment(me(),c)?.[5] &&
       (state.rows[c.tier-1].includes(c) || me().reserved.includes(c)));
   }
+  function canReserveSilk(){
+    return active() && !cover && state.bank[5]>0 && me().reserved.length<3;
+  }
   function clearSilk(){
-    spendingSilk=false;
-    document.querySelectorAll('.silkTarget,.silkArmed').forEach(el=>{
-      el.classList.remove('silkTarget','silkArmed');
+    silkMode=null;
+    document.querySelectorAll('.silkTarget,.silkArmed,.reserveTarget').forEach(el=>{
+      el.classList.remove('silkTarget','silkArmed','reserveTarget');
       const check=el.querySelector('.ready');
       if(check) check.innerHTML=icon('check');
     });
@@ -852,18 +927,47 @@
       }
     }
   }
-  function silk(){
+  function markReserve(){
+    if(canReserveSilk()) $('#market').querySelectorAll('[data-do^="card "]').forEach(el=>el.classList.add('reserveTarget'));
+  }
+  function silk(kind){
     if(!active())return;
     take=zero();
-    if(spendingSilk) clearSilk();
-    else{
-      spendingSilk=true;
+    const cancel=silkMode===kind;
+    clearSilk();
+    if(!cancel) silkMode=kind;
+    if(silkMode==='reserve') markReserve();
+    if(silkMode==='buy'){
       if(me().tokens[5])$('#home .column.color5').classList.add('silkArmed');
       markSilk($('#market'));markSilk($('#home'));
       if(me().reserved.some(canSpendSilk))$('#home .reservedBtn').classList.add('silkTarget');
     }
     renderBank();
   }
+  // Bank silk reserves a card. Owned silk pays for one. Neither shortcut
+  // grants an extra action or bypasses the usual token return and patron UI.
+  SilRoPay.bindBank({
+    start(){
+      if(!canReserveSilk() || sheet.open)return false;
+      prepareBotAudio();
+      clearSilk();
+      markReserve();
+      return true;
+    },
+    finish(id,point){
+      clearSilk();
+      const c=id && find(state,id);
+      if(!c || !canReserveSilk() || !state.rows[c.tier-1].includes(c)){
+        renderBank();
+        return;
+      }
+      take=zero();
+      renderBank();
+      // A delayed confirmation will play the complete animation.
+      silkDrop=point;
+      try{submit({type:'reserve',id});}finally{silkDrop=null;}
+    }
+  });
   function patronRule(){
     return state.rules>=6 ? 'Claim one eligible patron for free at the end of your turn. If several qualify, choose one. Claimed patrons are not replaced.' :
       'At the end of your turn, claim one eligible patron for free, starting from the left. A fresh patron takes their place while supplies last.';
@@ -882,7 +986,7 @@
   }
   function stats(seat){
     const p=state.players[seat];
-    modal(names(seat),`<div class="subtitle">${seat&&!local()?levels[mode]+' bot · ':''}${count(p.score,'point')}</div>
+    modal(names(seat),`<div class="subtitle">${seat&&!local()?levels[levelAt(seat)]+' bot · ':''}${count(p.score,'point')}</div>
       ${line('Tokens · '+sum(p.tokens)+'/10',sum(p.tokens)?price(p.tokens):'None')}
       ${line('Discounts',sum(p.bonus)?discountCards(p.bonus):'None')}
       ${smallTitle('Reserved · '+p.reserved.length+'/3')}
@@ -891,13 +995,13 @@
       ${join(p.charters,c=>line(c.name,award(c.points)))||'<p>No patrons won.</p>'}
       ${smallTitle('Purchased · '+p.bought.length)}
       ${p.bought.length?`<div class="collection">${join([...p.bought].reverse(),c=>card(c,false))}</div>`:'<p>No purchases yet.</p>'}`);
-    if(spendingSilk && seat===view())markSilk(sheet);
+    if(silkMode==='buy' && seat===view())markSilk(sheet);
   }
   // The opening deal and ordered actions are sufficient to reconstruct every
   // legal position without storing the entire board hundreds of times.
   const archiveKey='silro-records-v1';
   const record=()=>({rules:state.rules,...(online?{names:online.names}:{}),...(state.players.length>2?{count:state.players.length}:{}),
-    seed:state.seed,first:state.first,mode,actions:history.map(h=>h.action)});
+    seed:state.seed,first:state.first,mode,...(botLevels?{botLevels:botLevels.slice()}:{}),actions:history.map(h=>h.action)});
   let reviewing, frame=0, savedGames=[], watchTimer=null, watchSpeed=1;
   try{savedGames=JSON.parse(readSave(archiveKey))||[];}catch{}
   const archiveRecord=()=>({...record(),date:Date.now(),scores:state.players.map(p=>p.score),over:state.over});
@@ -907,6 +1011,7 @@
   }
   function saveArchived(entry){
     if(savedGames.some(last=>(last.rules??1)===entry.rules && last.seed===entry.seed && last.mode===entry.mode &&
+      last.botLevels?.join()===entry.botLevels?.join() &&
       (last.count??2)===(entry.count??2) && last.first===entry.first &&
       JSON.stringify(last.actions)===JSON.stringify(entry.actions))) return;
     savedGames.unshift(entry);
@@ -914,6 +1019,18 @@
     catch{saveWarning=true;}
   }
   const copyButton = (source, cls='quiet') => button('copy '+source,icon('copy')+'Copy game',cls);
+  function lineupStats(game){
+    if(online||!validLineup(game.botLevels,game.count))return '';
+    const current=state.over?archiveRecord():null;
+    const rows=gameNames(game).map((name,seat)=>{
+      const {games,wins,rate}=window.SilRoReport.winStats(savedGames,current,seat,game.botLevels);
+      const level=game.botLevels[seat-1];
+      return `<div><span class="${level==='coach'?'envoy':''}">${name}</span>
+        <span>${levels[level]??''}</span><bdi>${wins}/${games}</bdi><strong>${rate??0}%</strong></div>`;
+    }).join('');
+    return `<details class="winRate lineupStats"><summary><span>Wins by player</span><span>Same lineup</span></summary>
+      ${rows}<small>Shared wins count. Only the first result per deal counts.</small></details>`;
+  }
   function winRate(){
     if(online)return '';
     const {games,wins,rate}=window.SilRoReport.winStats(savedGames,state.over?archiveRecord():null);
@@ -926,7 +1043,7 @@
   function moves(){
     const past=join(savedGames,(m,i)=>{
       const date=new Date(m.date).toLocaleDateString(undefined,{month:'short',day:'numeric'});
-      return button('review '+i,`<span>${date} · ${m.names?'Friends':levels[m.mode]}<small>${m.over?'Finished':'Practice'} · ${count(m.actions.length,'move')}</small></span><b>${m.scores.join(' – ')}</b>${icon('next')}`,'past');
+      return button('review '+i,`<span>${date} · ${m.names?'Friends':m.botLevels?'Mixed bots':levels[m.mode]}<small>${m.over?'Finished':'Practice'} · ${count(m.actions.length,'move')}</small></span><b>${m.scores.join(' – ')}</b>${icon('next')}`,'past');
     });
     if(online){
       const recent=state ? join([...history].reverse(),e=>`<div class="logRow"><small>${e.round}</small><div>${moveText(e)}</div></div>`) : '';
@@ -1020,7 +1137,7 @@
       <div class="scoreTabs">${names}</div>
       ${scoreGraph(frames,seat,reviewing.cursor??h?.move??frames.length-1)}
       <div class="watchReturn">${reviewing.fromResult?rewatchButton():back}${copyButton('review','link')}</div>
-      ${game.mode!=='local'?winRate():''}
+      ${lineupStats(game)}${game.mode!=='local'?winRate():''}
       ${quickRead(summary)}
       ${notes}
       ${reviewing.fromResult?back:''}`,'postGame');
@@ -1028,7 +1145,8 @@
   async function copyGame(b,source){
     const match=source==='review'?reviewing:replay(-1);
     const level=match.game.mode;
-    const text=window.SilRoAnalysis(match,ports,gameNames(match.game),match.game.names?'Friends':levels[level],match.frames[0].target);
+    const difficulty=match.game.botLevels?.map((v,i)=>gameNames(match.game)[i+1]+' '+levels[v]).join(', ')??levels[level];
+    const text=window.SilRoAnalysis(match,ports,gameNames(match.game),match.game.names?'Friends':difficulty,match.frames[0].target);
     const native=window.webkit?.messageHandlers?.copyGame;
     try{
       if(native){
@@ -1155,7 +1273,7 @@
   function exportGame(){
     const {game,frames,entries,current}=reviewing;
     if(current && !frames.at(-1).over) return;
-    const report={format:'SilRo 1',rules:game.rules??1,colors,locations:ports,players:gameNames(game),mode:game.mode,
+    const report={format:'SilRo 1',rules:game.rules??1,colors,locations:ports,players:gameNames(game),mode:game.mode,botLevels:game.botLevels,
       seed:game.seed,firstPlayer:game.first,target:frames[0].target,turns:frames.map((s,n)=>({
         move:n,playedBy:n?entries[n-1].before.turn:null,action:n?entries[n-1].action:null,
         round:s.round,bank:s.bank,marketByTier:s.rows,patrons:s.charters,players:s.players,
@@ -1196,9 +1314,27 @@
       <div class="btns">${button('preview','Show on board','quiet')}${button('playhint','Play move','mainBtn')}</div>
       ${local()?'':coachSwitch(coaching,'togglecoach')}`);
   }
+  function lineupOptions(lineup){
+    return `<div class="lineup">${join(lineup,(level,j)=>{
+      const seat=j+1, envoy=envoyIndex(settings.level,seat,lineup);
+      const label=envoy?`<span class="envoy" lang="zh-Hant">${envoys[envoy]}</span> <span>${envoyNames[envoy]}</span>`:'Player '+(seat+1);
+      return `<label><b>${label}</b><select data-bot-seat="${seat}" translate="no">
+        ${join(difficulties,v=>`<option value="${v}"${level===v?' selected':''}>${lang.tr(levels[v])}</option>`)}
+      </select></label>`;
+    })}</div>`;
+  }
+  document.addEventListener('change',e=>{
+    if(!e.target.closest('.gameOptions') || !settings?.botLevels)return;
+    if(e.target.matches('select[data-bot-seat]')){
+      const seat=Number(e.target.dataset.botSeat);
+      settings.botLevels[seat-1]=e.target.value;
+      newGame();
+      sheet.querySelector(`[data-bot-seat="${seat}"]`)?.focus({preventScroll:true});
+    }else if(e.target.matches('[data-locale]'))newGame();
+  });
   function newGame(){
-    const {level,first,players}=settings;
-    const starters=seats(level,players).map(name=>players>2?name.replace('Player ','P'):name);
+    const {level,first,players,botLevels:lineup}=settings;
+    const starters=seats(level,players,lineup).map(name=>players>2?name.replace('Player ','P'):name);
     const detail={easy:'Build your first discounts',standard:'Practice timing your purchases',expert:'Plan around blocks and counterplay',
       coach:'Zhang Qian · Highest difficulty',local:players+' people on this device'};
     function opponent(v){
@@ -1209,15 +1345,16 @@
       return button('level '+v,`${avatar}<span><b>${title}</b><small>${detail[v]}</small></span>${level===v?icon('check'):''}`,level===v?'picked':'');
     }
     function starter(name, i){
-      const envoy=level==='coach' && i>0 && i<players;
+      const envoy=i<players && envoyIndex(level,i,lineup);
       return button('first '+i,envoy?`<em class="envoy" lang="zh-Hant">${name}</em>`:name,
-        (first??players)===i?'picked':'',false,envoy?name+' · '+envoyNames[i]:undefined);
+        (first??players)===i?'picked':'',false,envoy?name+' · '+envoyNames[envoy]:undefined);
     }
     const scroll=sheet.querySelector('.gameOptions')?.scrollTop || 0;
     modal('New game',`<div class="gameOptions">
       <div class="setupLink"><a class="quiet friendLink" href="https://silro.chf702.chatgpt.site/${window.webkit?.messageHandlers?.haptic?'':'#practice'}" rel="noreferrer">${icon('person')}Play with friends</a>${lang.select()}</div>
       ${smallTitle('Players')}<div class="seg">${join([2,3,4],n=>button('players '+n,n+' players',players===n?'picked':''))}</div>
-      ${smallTitle('Play against')}<div class="choices">${join(Object.keys(levels),opponent)}</div>
+      <div class="lineupTitle">${smallTitle('Play against')}${players>2&&level!=='local'?button('mix',lineup?'All bots':'Set each bot','mixBtn'):''}</div>
+      ${lineup?lineupOptions(lineup):`<div class="choices">${join(Object.keys(levels),opponent)}</div>`}
       ${smallTitle('First turn')}<div class="seg starters">${join([...starters,'Random'],starter)}</div>
       ${level==='local'?'':coachSwitch(settings.coach,'setcoach',level)}</div>
       ${history.length&&!state.over?'<p class="note">This match will be saved in History.</p>':''}
@@ -1262,6 +1399,8 @@
       ${online ? smallTitle('With friends')+'<p>The first player is chosen at random. Only you can see your blind draws during play. Tap History to see the moves. Finished matches can be reviewed or copied for analysis.</p>' : `${smallTitle('Practice')}
       <p>Choose 2, 3 or 4 players under New game. Play against bots or pass the device between friends. Coach is the highest bot difficulty. Practice hints work with any bot. Turn them on under Hint for strategy questions and warnings about a missed win or an avoidable loss this round.</p>
       <p>Tap a player for their collection. In solo games, Undo rewinds your move and all bot replies. Open Game analysis after a match to see key moves. Tap History to review turns, retry a move or copy your game into chat. Games save on this device.</p>`}
+      ${smallTitle('Why I built SilRo')}
+      <p>Splendor inspired SilRo. I suck at it, and I wanted to practice without waiting ten minutes for someone to move on Board Game Arena.</p>
       ${button('close','Back to game','mainBtn wide')}
       <a class="link wide arcadeExit" href="/#arcade">${icon('back')}Back to the arcade</a>`);
   }
@@ -1271,10 +1410,9 @@
     const b=event.target.closest('button[data-do]');
     if(!b || b.disabled || (dealing && b.closest('main')) || cover && b.dataset.do!=='ready') return;
     const wallet=event.target.closest('#home .column.color5');
-    const [op,id]=(wallet&&active()?'chip 5':b.dataset.do).split(' '), i=Number(id);
-    if(op!=='sound') prepareBotAudio();
+    const [op,id]=(wallet&&active()?'wallet':b.dataset.do).split(' '), i=Number(id);
     buzz('select');
-    if(spendingSilk && !['cancel','card','chip','sound','close'].includes(op) && !(op==='stats'&&i===view())){
+    if(silkMode && !['cancel','card','chip','wallet','sound','close'].includes(op) && !(op==='stats'&&i===view()&&silkMode==='buy')){
       clearSilk();renderBank();
     }
     switch(op){
@@ -1287,12 +1425,13 @@
         b.setAttribute('aria-label',soundLabel());
         if(soundOn){ prepareBotAudio(); tokenSound(); }
         else {
-          clearTimeout(pickTimer);quietEffects();clinks.forEach(clip=>clip.pause());
+          silenceAudio();
           window.webkit?.messageHandlers?.coinClick?.postMessage('mute');
         }
         break;
       case 'ready': cover=false; close(); render(replacement()); break;
       case 'chip': choose(i);break;
+      case 'wallet': silk('buy');break;
       case 'cancel': take=zero(); clearSilk(); renderBank(); break;
       case 'take': if(validTake()) submit({type:'take',take}); break;
       case 'give': {
@@ -1306,9 +1445,10 @@
       case 'card': {
         const c=find(state,id);
         if(!c)break;
-        const buy=spendingSilk && canSpendSilk(c);
-        if(spendingSilk){clearSilk();renderBank();}
-        if(buy)submit({type:'buy',id});else inspect(c);
+        const buy=silkMode==='buy' && canSpendSilk(c);
+        const reserve=silkMode==='reserve' && canReserveSilk() && state.rows[c.tier-1].includes(c);
+        if(silkMode){clearSilk();renderBank();}
+        if(buy || reserve)submit({type:buy?'buy':'reserve',id});else inspect(c);
         break;
       }
       case 'buy': case 'reserve': submit({type:op,id});break;
@@ -1394,15 +1534,29 @@
       case 'new':
         // Offer a four-seat table on the first new practice deal after upgrading.
         // Keep existing games, pass-and-play and subsequent seat choices intact.
-        settings={level:mode,coach:coaching,players:!local() && state.rules<6 ? practiceSeats : state.players.length};
+        settings={level:mode,botLevels:botLevels?.slice(),coach:coaching,players:!local() && state.rules<6 ? practiceSeats : state.players.length};
         newGame(); break;
-      case 'players': settings.players=i; settings.first=undefined;newGame();break;
+      case 'players':
+        if(settings.botLevels && i===2){
+          settings.level=settings.botLevels[0];
+          settings.botLevels=null;
+        }else if(settings.botLevels){
+          settings.botLevels=Array.from({length:i-1},(_,j)=>settings.botLevels[j]??'standard');
+        }
+        settings.players=i; settings.first=undefined;newGame();break;
+      case 'mix':
+        if(settings.botLevels)settings.botLevels=null;
+        else{
+          settings.botLevels=Array(settings.players-1).fill(settings.level);
+          if(settings.level==='standard')settings.botLevels[0]='coach';
+        }
+        newGame();break;
       case 'setcoach': settings.coach=!settings.coach; newGame(); break;
-      case 'level': settings.level=id;newGame();break;
+      case 'level': settings.botLevels=null;settings.level=id;newGame();break;
       case 'first': settings.first=i===settings.players?undefined:i;newGame();break;
       case 'start': if(settings.level!=='local') setCoach(settings.coach);
-        start(settings.level,settings.players,settings.first);break;
-      case 'again': if(online) online.send('again'); else start(mode,state.players.length);break;
+        start(settings.level,settings.players,settings.first,settings.botLevels);break;
+      case 'again': if(online) online.send('again'); else start(mode,state.players.length,undefined,botLevels);break;
       case 'room': roomMenu();break;
       case 'endroom': online.send('leave');break;
       case 'roomhome': online.send('home');break;

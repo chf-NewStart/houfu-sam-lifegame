@@ -3,6 +3,14 @@
   'use strict';
   const rows = {};
   const add = (en, labels) => { rows[en] = labels.split('|'); };
+  add('Set each bot','分别设置难度|تنظیم هر ربات|ضبط كل روبوت|ตั้งค่าบอตแต่ละตัว|Ajustar cada bot|Her botu ayarla');
+  add('All bots','统一难度|همهٔ ربات‌ها|كل الروبوتات|บอตทั้งหมด|Todos los bots|Tüm botlar');
+  add('Mixed bots','混合难度|ربات‌های مختلف|مستويات مختلفة|บอตหลายระดับ|Bots de distintos niveles|Farklı seviyeler');
+  add('Wins by player','各玩家胜率|برد هر بازیکن|انتصارات كل لاعب|ชัยชนะของแต่ละคน|Victorias por jugador|Oyuncu galibiyetleri');
+  add('Same lineup','相同阵容|همین ترکیب|نفس التشكيلة|ผู้เล่นชุดเดิม|Misma alineación|Aynı kadro');
+  add('Why I built SilRo','为什么做丝路|چرا SilRo را ساختم|لماذا صمّمت SilRo|ทำไมถึงทำ SilRo|Por qué hice SilRo|SilRo’yu neden yaptım');
+  add('Splendor inspired SilRo. I suck at it, and I wanted to practice without waiting ten minutes for someone to move on Board Game Arena.',
+    '《丝路》的灵感来自《璀璨宝石》。我玩得太菜，想多练练，又不想在 Board Game Arena 上等别人十分钟才走一步。|برای ساخت SilRo از Splendor الهام گرفتم. توی این بازی افتضاحم و می‌خواستم بدون اینکه در Board Game Arena ده دقیقه منتظر حرکت یکی بمانم، تمرین کنم.|استلهمت SilRo من لعبة Splendor. أنا سيئ فيها وأردت أن أتدرّب من دون أن أنتظر عشر دقائق في Board Game Arena ليلعب أحدهم دوره.|SilRo ได้แรงบันดาลใจจาก Splendor ผมเล่นไม่เก่งเลยอยากฝึกโดยไม่ต้องรอคนอื่นเล่นทีละสิบนาทีใน Board Game Arena|Me inspiré en Splendor para crear SilRo. Se me da fatal y quería practicar sin esperar diez minutos a que alguien jugara en Board Game Arena.|SilRo’yu yaparken Splendor’dan ilham aldım. Çok kötü oynuyorum ve Board Game Arena’da birinin hamlesini on dakika beklemeden pratik yapmak istedim.');
   add('Copy game','复制棋局|کپی بازی|نسخ اللعبة|คัดลอกเกม|Copiar partida|Oyunu kopyala');
   add('Game history','对局记录|تاریخچه بازی|سجل اللعب|ประวัติเกม|Historial|Oyun geçmişi');
   add('History','记录|تاریخچه|السجل|ประวัติ|Historial|Geçmiş');

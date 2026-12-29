@@ -1,6 +1,8 @@
 // Board, action sheets, setup and rules. Translation order: zh, fa, ar, th, es, tr.
 (() => {
   const words={
+    'Tap or drag silk to reserve':['点按或拖动丝绸预留牌','برای رزرو، ابریشم را لمس کن یا بکش','المس الحرير أو اسحبه لحجز بطاقة','แตะหรือลากผ้าไหมเพื่อจองไพ่','Toca o arrastra la seda para reservar','Ayırmak için ipeğe dokun veya sürükle'],
+    'Tap bank silk to reserve':['点筹码池的丝绸预留牌','برای رزرو ابریشم بانک را بزن','المس حرير البنك لحجز بطاقة','แตะผ้าไหมกองกลางเพื่อจอง','Toca la seda del banco para reservar','Ayırmak için bankadaki ipeğe dokun'],
     'Dealing…':['发牌中…','در حال پخش کارت‌ها…','جارٍ توزيع البطاقات…','กำลังแจกไพ่…','Repartiendo…','Kartlar dağıtılıyor…'],
     'Game board':['棋盘','صفحهٔ بازی','لوحة اللعب','กระดานเกม','Tablero de juego','Oyun tahtası'],
     'Market':['市场','بازار','السوق','ตลาด','Mercado','Pazar'],

@@ -1845,9 +1845,9 @@
 
   // Coach gives the player one decision to investigate. The specific move,
   // prices and locations are available separately on request.
-  function strategyQuestion(s,cue,priority) {
+  function strategyQuestion(s,cue,priority,reveal=false) {
     if(s.over || s.turn!==0) return null;
-    const {me,leader,reply,pending,available,board}=context(s,'standard');
+    const {me,leader,reply,pending,available,board,ready}=context(s,'standard');
     const ask=(prompt,clue)=>({prompt,clue});
     if(leader.score>=s.target) return ask('Can you beat the lead now?',
       'The lead is '+leader.score+'. Count patron points and check who wins a tie on purchases.');
@@ -1870,30 +1870,77 @@
     }
     if(cue?.kind==='closing') return ask('How can you close the gap?',
       'You need '+count(s.target-me.score,'point')+'. Count each purchase as a turn, even when it’s free.');
+    // A reserve protects the target AND supplies its last token. Compare
+    // only guaranteed printed points against immediate buys including patrons.
+    if(s.bank[5]>0 && me.reserved.length<3 && sum(me.tokens)<10 && !award(me.bonus,s.charters)){
+      const now=Math.max(0,...mine.map(c=>c.points+(award(addBonus(me.bonus,c),s.charters)?.points||0)));
+      const next={...me,tokens:me.tokens.slice()};
+      next.tokens[5]++;
+      const target=board.filter(c=>c.points>=4 && c.points>2*now && game.payment(next,c))
+        .sort((a,b)=>b.points-a.points)[0];
+      if(target)return reveal?{silkTarget:target.id}:ask('Which '+target.points+'-point card is one token short?',
+        'A reserve protects the card and gives you one wild Silk. Count the buy as a second turn.');
+    }
     if(leader.score>=10 && leader.score>me.score) {
       const best=Math.max(...reply.filter(r=>r.seat===leader.seat).map(r=>r.score));
       const who=opponent(s,leader.seat);
       return ask('Is it time to block or score?',
         who+' has '+leader.score+'. Visible buys reach at most '+best+' now. Compare your fastest score before spending a turn blocking.');
     }
-    if(cue?.fallback || cue?.kind==='backup')return ask('What’s your backup if a card goes?',
-      'Look for two scoring buys the same handful of tokens could cover. You only need one to survive.');
-    if(cue?.bridge || cue?.kind==='silk' || cue?.kind==='supply')return ask('Can the bank cover your plan?',
-      'Add your tokens to the bank. If a color falls short, count discounts and wild tokens.');
-    if(cue?.contested || ['race','block'].includes(cue?.kind))return ask('Who can beat you to a purchase?',
-      'Compare your shortfall with each rival’s. Reserving protects a card but uses a turn.');
+    if(cue?.fallback)return ask('Can one take open two buys?',
+      'Find two scoring cards you could pay for with the same hand next turn. Either can be your backup.');
+    if(cue?.bridge || cue?.kind==='silk' || (cue?.kind==='supply' && !cue.action))
+      return ask('Which color runs short?',
+        'Check each price after discounts. Add your tokens to the bank and count the wild tokens in your hand once.');
+    if(cue?.contested)return ask('Which color do rivals need?',
+      'Look for a single token or a stack just big enough for one pair. Which scoring cards need that color?');
+    if(['race','block'].includes(cue?.kind) || cue?.action?.type==='reserve')
+      return ask('What could a rival score now?',
+        'Check market cards they can already afford. Include any patron they earn.');
     if(cue?.kind==='priority' && priority==='patron')return ask('How close is a patron?',
       'Count missing permanent discounts. Check whether those purchases would also score points.');
-    if(cue?.detour || cue?.kind==='priority' && priority==='discount')return ask('Will a discount save a turn?',
-      'Count turns with and without the discount. Include the turn spent buying it.');
-    if(cue?.kind==='saveSilk')return ask('Is the wild token worth spending?',
-      'Compare what you can score now with what the wild token could unlock next turn.');
-    if(cue?.kind==='score' || cue?.kind==='points')return ask('What can you score right now?',
-      'Include a possible patron. Compare those points with the delay of buying another discount.');
-    if(cue?.kind==='setup' || cue?.kind==='midgame')return ask('Which plan is a turn faster?',
-      'Count collections and purchases. A stack below four rules out taking a pair.');
-    return ask('Which plan earns more per turn?',
-      'Compare two scoring options. Count the turns to collect their costs, then add one turn to buy.');
+    if(cue?.detour){
+      const {direct,via}=cue.detour;
+      return ask('Will a discount save a turn?',
+        'Directly, '+count(direct-1,'take')+' + 1 buy. Discount first, '+count(via-2,'take')+' + 2 buys.');
+    }
+    const discountQuestion=()=>ask('Which discount helps most?',
+      'Count how many scoring cards each color still makes cheaper after your discounts.');
+    if(cue?.kind==='priority' && priority==='discount')return discountQuestion();
+    if(cue?.kind==='saveSilk')return ask('Can you score and keep Silk?',
+      'Compare your best buy with Silk and your best buy without it.');
+    if(award(me.bonus,s.charters) || mine.some(c=>c.points || award(addBonus(me.bonus,c),s.charters)))
+      return ask('Most points you can add now?','Check affordable cards and your reserves. Include any patron you earn.');
+
+    // Ask about two actual direct buys, anchored to the active example when
+    // possible. A heuristic token gap is not a legal count of collection turns.
+    const takes=game.moves(s).filter(a=>a.type==='take');
+    const routes=[];
+    for(const c of available){
+      if(ready.has(c) || !c.points) continue;
+      const path=purchaseRoute(s,{c,gain:c.points,held:me.reserved.includes(c),
+        gap:route(c,me.bonus,me.tokens,s.bank).gap},takes);
+      if(path) routes.push(path);
+    }
+    routes.sort(byTempo);
+    const target=cue?.focus?.id || cue?.goal;
+    const a=routes.find(t=>t.c.id===target) || routes[0];
+    if(!a)return discountQuestion();
+    const others=routes.filter(t=>t.gain!==a.gain || t.turns!==a.turns);
+    const b=others.find(t=>t.turns===a.turns) || others.find(t=>t.gain===a.gain) || others[0];
+    if(!b)return ask('How many takes for '+count(a.gain,'point')+'?',
+      'Subtract discounts and your tokens. A pair needs at least 4 in stock. Buying takes another turn.');
+    if(a.turns===b.turns){
+      const pair=[...a.steps,...b.steps].some(step=>step.take.includes(2));
+      return ask('Can '+Math.max(a.gain,b.gain)+' points be as fast as '+Math.min(a.gain,b.gain)+'?',
+        'Both fit '+count(a.steps.length,'take')+' + 1 buy if supplies last. '+
+        (pair?'A pair needs at least 4 in stock.':'Which colors can you collect together?'));
+    }
+    if(a.gain===b.gain)return ask('How fast can you score '+count(a.gain,'point')+'?',
+      'One price needs '+count(a.steps.length,'take')+', another needs '+count(b.steps.length,'take')+'. Add a turn to buy.');
+    const [quick,slow]=a.turns<b.turns?[a,b]:[b,a];
+    return ask(count(quick.gain,'point')+' in '+count(quick.turns,'turn')+' or '+slow.gain+' in '+slow.turns+'?',
+      'Divide printed points by turns. Both counts include the buy. Assume the cards and goods stay available.');
   }
 
   const bot = {

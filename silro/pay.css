@@ -12,6 +12,10 @@
 }
 .silkCoin{filter:drop-shadow(0 2px 3px #030c1abf)}
 .silkCoin .chip{--tier:0;bottom:2%;height:90%}
+.silkCoin.silkDrag{
+  position:fixed;inset:0 auto auto 0;z-index:30;pointer-events:none;
+  filter:drop-shadow(0 3px 4px #000b) drop-shadow(0 0 4px #f7ca70);
+}
 .silkPulse{
   border:2px solid var(--light);border-radius:50%;
   box-shadow:0 0 9px var(--edge),inset 0 0 7px var(--edge);

@@ -167,11 +167,11 @@ section{min-width:0;min-height:0}
 .who{width:100%;gap:13px}
 .portrait{width:clamp(42px,6.5dvh,70px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:1px solid var(--gold);flex:none}
 
-.identity{display:flex;flex-direction:column;gap:2px}
-.identity b{font:500 clamp(19px,1.7vw,26px)/1.15 var(--serif);color:var(--cream)}
+.identity{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%}
+.identity b{font:500 clamp(19px,1.7vw,26px)/1.15 var(--serif);color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .identity span{font-size:13px;color:var(--muted)}
 .current .identity span{color:#7fe1ba}.identity i{width:7px;height:7px;border-radius:50%;background:#70ecc1;display:inline-block;margin-right:6px}
-.score{margin-left:auto;gap:7px;color:var(--gold)}
+.score{margin-left:auto;gap:7px;color:var(--gold);flex:none;white-space:nowrap}
 .score b{font:normal clamp(25px,3.55dvh,38px) var(--serif)}
 .score .ico{font-size:22px}.score span{align-self:flex-end;margin-bottom:4px;color:var(--muted);font-size:14px}
 .inventory{display:grid;grid-template-columns:2.7fr repeat(6,1fr);width:100%;min-height:0}
@@ -184,8 +184,15 @@ section{min-width:0;min-height:0}
 .column b{font-size:clamp(14px,1.95dvh,20px);font-weight:680}
 .column b.none{color:#96aabb;font-weight:450}
 .reserves{border-top:1px solid var(--line);padding-top:calc(var(--pad) * .82)}
-.reservedBtn{width:31%}
-.rCount{display:none}
+/* A bookmark counts cards in hand. A pearl seal counts patrons already won. */
+.reservedBtn{gap:.65em;flex:none;padding-right:.6em}
+.rLabel{display:none}
+.rCount,.patronCount{display:flex;align-items:center;gap:.16em;line-height:1;font-weight:650;white-space:nowrap}
+.rCount{color:var(--gold)}
+.patronCount{color:var(--cream)}
+.patronCount b{font-weight:inherit}
+.rCount .ico,.patronCount .patronSeal{font-size:1.2em}
+.patronCount .patronSeal{color:#e6aa8c}
 .slots{gap:8px;flex:1}
 .slot{border:1px dashed #b7cfe042;height:clamp(32px,4.45dvh,51px);flex:1;display:flex;align-items:center;justify-content:center;color:#778ea174;border-radius:6px;background:#0b18276b}
 .held,.blind{border-style:solid;color:var(--cream);text-shadow:0 1px 3px #000}
@@ -316,8 +323,8 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .column .gem{font-size:clamp(18px,2.8vw,27px)}
   .column b{font-size:clamp(14px,1.9vw,19px)}
   .reserves{border:0;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:0}
-  .reservedBtn{width:auto;gap:5px}
-  .rCount{display:flex}.rCount .ico{display:none}.slots{width:100%;gap:5px}.slot{height:clamp(37px,5vw,54px)}
+  .reservedBtn{padding-right:0}
+  .slots{width:100%;gap:5px}.slot{height:clamp(37px,5vw,54px)}
   .held b{display:none}.held .gem{margin:0 auto}
   .history{height:100%;display:flex;flex-direction:row;align-items:center;gap:15px;padding:0 14px}
   .logHead{width:auto;white-space:nowrap;font-size:16px}.logs .entry:not(:first-child){display:none}
@@ -336,9 +343,8 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .route{grid-template-columns:1fr auto;column-gap:3px;padding:4px 10px}
   .route .award{grid-column:2}
   .player{grid-template-columns:25% 1fr auto;gap:7px}
-  .reserves{gap:0}.slots,.rLabel{display:none}
-  .rCount{flex-direction:column;font-size:14px;gap:3px;padding:5px;color:var(--gold)}
-  .rCount .ico{display:inline-block;font-size:18px}
+  .reserves{gap:0}.slots{display:none}
+  .reservedBtn{flex-direction:column;gap:6px;font-size:14px}
   .bankControl{min-width:126px}
   .left{gap:3px}
 }
@@ -367,8 +373,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .score .ico{font-size:12px}.score span{margin:0;font-size:10px;align-self:center}
   .column .gem{font-size:clamp(16px,4.8vw,23px)}.column b{font-size:clamp(13px,3.8vw,17px)}
   .labels{font-size:clamp(10px,2.7vw,14px)}
-  .rCount{padding:4px 3px;font-size:13px}
-  .rCount .ico{font-size:16px}
+  .reservedBtn{font-size:13px}
   #routes{gap:4px}
   .route{padding:4px 5px;gap:2px 0}
   .routeName{font-size:clamp(12px,3.5vw,18px)}
@@ -412,7 +417,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 }
 @media(max-width:370px){
   .round{font-size:10px}.route .award .ico{display:none}
-  .who .portrait{width:21px}.rCount{padding-inline:0}
+  .who .portrait{width:21px}
   .column .gem{font-size:16px}.labels{font-size:9px}
   .choices .portrait{width:32px}
 }
@@ -429,7 +434,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   #routes,#market,#bank,#home,#away,#log{grid-row:auto}
   .routeName{font-size:12px}.route .requirements{font-size:11px;gap:4px}
   .route{padding:2px 5px;grid-template-columns:1fr auto;column-gap:2px}
-  .seal,.left .ico,.slots,.rLabel,.logHead span,.bankTitle span{display:none}
+  .seal,.left .ico,.slots,.logHead span,.bankTitle span{display:none}
   .route .award{grid-column:2;font-size:14px}
   #market{gap:5px}
   .details{font-size:11cqw}.card .cost{gap:.27em;font-size:1.1em}
@@ -443,8 +448,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .column .gem{font-size:15px}.column b{font-size:12px}
   .score{margin-left:auto;gap:3px}.score b{font-size:18px}.score span,.score .ico{font-size:12px}
   .reserves{grid-column:2;grid-row:1}
-  .rCount{display:flex;gap:2px;font-size:12px;flex-direction:row}
-  .rCount .ico{display:block;font-size:14px}
+  .reservedBtn{flex-direction:row;gap:5px;font-size:12px;padding:0}
   .labels,.entry{font-size:11px}
   .history{gap:6px;padding:0 6px}
   .bankTitle h2{font-size:16px}
@@ -465,7 +469,6 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .card .cost.n4{font-size:1em}
   .reservedBtn{min-width:32px;justify-content:center}
   .player{grid-template-columns:20% 1fr auto;gap:2px}
-  .rCount{height:100%;justify-content:center;padding-block:10px}
 }
 .seal{display:block;overflow:hidden;width:clamp(40px,4.2vw,66px)}
 @media(max-width:1100px){.seal{width:38px}}
@@ -721,7 +724,7 @@ dialog:has(.patronFace) p{color:#f0dfd6}
   .who{gap:8px}.who .portrait{width:clamp(38px,4.7vw,64px)}
   .score{gap:4px}.score span{font-size:12px}
   .slot{height:clamp(38px,5.9dvh,65px)}
-  .slots{gap:6px}.reservedBtn{width:29%}
+  .slots{gap:6px}
   .history{gap:5px;padding:10px 12px}
 }
 @media(min-width:741px) and (min-height:630px) and (max-width:970px), (min-width:971px) and (max-aspect-ratio:999/1000){
