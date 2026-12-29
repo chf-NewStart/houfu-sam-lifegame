@@ -260,7 +260,7 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
   font-family:SilkBrush,"Kaiti SC","Kaiti TC",serif;
   font-weight:400;font-synthesis:none;letter-spacing:0;white-space:nowrap
 }
-:root:lang(zh) #menuTitle [data-brand]{font-size:1.21em}
+:root:lang(zh) #menuTitle [data-brand]{font-size:1.21em;letter-spacing:.06em;margin-right:-.06em}
 :root:lang(zh) #lobby .roomBrand [data-brand]{font-size:1.14em}
 :root:lang(zh) #practiceMenu :is(.menuActions,.menuLinks)>:is(button,a){
   font:400 clamp(18px,5vw,21px)/1.12 SilkBrush,Alegreya,"Kaiti SC",serif;
