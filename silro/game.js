@@ -22,8 +22,10 @@
     $('meta[name="apple-mobile-web-app-title"]').content=brand;
   }
   const colors = ['Porcelain', 'Glass', 'Tea', 'Spices', 'Gem', 'Silk'];
-  const levels = {easy:'Easy', standard:'Standard', expert:'Expert', local:'Pass & play'};
-  const captains = {easy:'Lin', standard:'Karim', expert:'Soraya', local:'Player 2'};
+  const levels = {easy:'Easy', standard:'Standard', expert:'Expert', coach:'Coach', local:'Pass & play'};
+  const envoys = [null, '張騫', '班超', '甘英'];
+  const envoyNames = [null, 'Zhang Qian', 'Ban Chao', 'Gan Ying'];
+  const captains = {easy:'Lin', standard:'Karim', expert:'Soraya', coach:envoys[1], local:'Player 2'};
   const ports = Art.names;
   const roman = ['','I','II','III'];
   // A card's position belongs to a particular deal. Resolve references before
@@ -43,7 +45,7 @@
   const count = (n,thing) => n+' '+thing+(n === 1 ? '' : 's');
   const list = amounts => amounts.map((v,i)=>v ? v+' '+colors[i] : '').filter(Boolean).join(', ');
   const seats = (level,n=2) => Array.from({length:n},(_,i)=>i===0 && level!=='local'?'You':
-    i===1 && n===2?captains[level]:'Player '+(i+1));
+    level==='coach'?envoys[i]:i===1 && n===2?captains[level]:'Player '+(i+1));
   const randomSeat = players => Math.floor(Math.random()*players);
   const practiceSeats = 4;
   const names = seat => online ? online.names[seat] : seats(mode,state.players.length)[seat];
@@ -55,8 +57,8 @@
   const active = () => !state.over && (online ? state.turn===view() && !online.busy : local() || state.turn === 0);
   const canUndo = () => !local() && (active() || state.over) && history.some(h => h.before.turn === 0);
   const buzz = type => window.webkit?.messageHandlers?.haptic?.postMessage(type);
-  const portrait = v => `<span class="portrait">${Art.face(({you:15,easy:16,standard:17,expert:18,local:19})[v])}</span>`;
-  const face = seat => portrait(!seat?'you':state.players.length===2&&!online?mode:['you','standard','easy','expert'][seat]);
+  const portrait = v => `<span class="portrait">${Art.face(({you:15,easy:16,standard:17,expert:18,coach:19,local:19})[v])}</span>`;
+  const face = seat => portrait(!seat?'you':!online && (state.players.length===2 || (mode==='coach' && seat===1))?mode:['you','standard','easy','expert'][seat]);
   const find = (s,id) => [...s.rows.flat(), ...s.players.flatMap(p => p.reserved)].find(c=>c?.id===id);
   const join = (array,fn) => array.map(fn).join('');
   const button = (action,txt,cls='',disabled=false,label='') =>
@@ -199,9 +201,9 @@
     coaching=enabled;
     try { localStorage.setItem(coachKey, enabled?'on':'off'); } catch {}
   }
-  function coachSwitch(on, action){
-    const label=on?'Turn off coach':'Turn on coach';
-    return button(action,`<span><b>Coach mode</b><small>Strategy questions first. Tap Hint for specific cards.</small></span>
+  function coachSwitch(on, action, opponent=mode){
+    const label=(on?'Turn off ':'Turn on ')+(opponent==='coach'?'practice hints':'coach');
+    return button(action,`<span><b>Practice hints</b><small>Questions first. Tap Hint for a move.</small></span>
       <span class="switch">${on?'On':'Off'}</span>`,'coachSwitch'+(on?' on':''),false,label);
   }
 
@@ -442,7 +444,7 @@
     const difference=alternative && window.SilRoCompare(s,action,alternative.action,labels,feedback.focusId,alternative.focusId);
     const reviewControls=`<div class="btns">${button('step '+frame,'Back to review','quiet')}${button('retry','Retry move','mainBtn')}</div>`;
     const scoreline=s.players.length===2?`You ${s.players[0].score} – ${s.players[1].score} ${captains[level]}`:
-      s.players.map((p,i)=>(i?'P'+(i+1):'You')+' '+p.score).join(' · ');
+      s.players.map((p,i)=>(level==='coach'&&i?envoys[i]:i?'P'+(i+1):'You')+' '+p.score).join(' · ');
     modal('Coach · Move '+frame,`<div class="subtitle">Round ${s.round} · ${scoreline}</div>
       ${phaseFocus(s,cue)}
       <section class="yourPick">${smallTitle('Your move')}${coachOption(s,action,feedback,true)}</section>
@@ -508,8 +510,9 @@
   function player(seat){
     const p=state.players[seat], now=seat===state.turn && !state.over;
     const viewer=seat===view();
-    const sub=now?turnLabel():seat&&!local()?levels[mode]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron');
-    const header=button('stats '+seat,`${face(seat)}<span class="identity"><b>${names(seat)}</b><span>${now?'<i></i>':''}${sub}</span></span><span class="score">${icon('trophy')}<b>${p.score}</b><span> / ${state.target}</span></span>`,'who',false,names(seat)+', '+sub+', '+count(p.score,'point')+'. View collection');
+    const coachSeat=seat>0 && !online && mode==='coach';
+    const sub=now?(coachSeat?'Thinking…':turnLabel()):coachSeat?envoyNames[seat]+' · Coach':seat&&!local()?levels[mode]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron');
+    const header=button('stats '+seat,`${face(seat)}<span class="identity"><b>${names(seat)}</b><span>${now?'<i></i>':''}${sub}</span></span><span class="score">${icon('trophy')}<b>${p.score}</b><span> / ${state.target}</span></span>`,coachSeat?'who coachSeat':'who',false,names(seat)+', '+sub+', '+count(p.score,'point')+'. View collection');
     const slots=join([0,1,2],i=>{
       const c=p.reserved[i];
       if(!c) return '<span class="slot">'+icon('reserve')+'</span>';
@@ -984,14 +987,27 @@
   function newGame(){
     const {level,first,players}=settings;
     const starters=seats(level,players).map(name=>players>2?name.replace('Player ','P'):name);
+    const detail={easy:'Build your first discounts',standard:'Practice timing your purchases',expert:'Plan around blocks and counterplay',
+      coach:'Zhang Qian · Highest difficulty',local:players+' people on this device'};
+    function opponent(v){
+      const localPlay=v==='local';
+      const avatar=localPlay?`<span class="portrait">${icon('person')}</span>`:portrait(v);
+      const title=v==='coach'?`<em class="envoy" lang="zh-Hant">${envoys[1]}</em> Coach${players>2?'<span> · '+(players-1)+' bots</span>':''}`:
+        localPlay?levels[v]:players>2?`${levels[v]}<span> · ${players-1} bots</span>`:`<span>${captains[v]} · </span>${levels[v]}`;
+      return button('level '+v,`${avatar}<span><b>${title}</b><small>${detail[v]}</small></span>${level===v?icon('check'):''}`,level===v?'picked':'');
+    }
+    function starter(name, i){
+      const envoy=level==='coach' && i>0 && i<players;
+      return button('first '+i,envoy?`<em class="envoy" lang="zh-Hant">${name}</em>`:name,
+        (first??players)===i?'picked':'',false,envoy?name+' · '+envoyNames[i]:undefined);
+    }
     const scroll=sheet.querySelector('.gameOptions')?.scrollTop || 0;
     modal('New game',`<div class="gameOptions">
       <a class="quiet friendLink" href="https://silro.chf702.chatgpt.site/${window.webkit?.messageHandlers?.haptic?'':'#practice'}" rel="noreferrer">${icon('person')}Play with friends</a>
       ${smallTitle('Players')}<div class="seg">${join([2,3,4],n=>button('players '+n,n+' players',players===n?'picked':''))}</div>
-      ${smallTitle('Play against')}<div class="choices">${join(Object.keys(levels),v=>
-      button('level '+v,`${portrait(v)}<span><b>${v==='local'?'Pass & play':players>2?levels[v]+' · '+(players-1)+' bots':captains[v]+' · '+levels[v]}</b><small>${({easy:'Build your first discounts',standard:'Practice timing your purchases',expert:'Plan around blocks and counterplay',local:players+' people on this device'})[v]}</small></span>${level===v?icon('check'):''}`,level===v?'picked':''))}</div>
-      ${smallTitle('First turn')}<div class="seg starters">${join([...starters,'Random'],(v,i)=>button('first '+i,v,(first??players)===i?'picked':''))}</div>
-      ${level==='local'?'':coachSwitch(settings.coach,'setcoach')}</div>
+      ${smallTitle('Play against')}<div class="choices">${join(Object.keys(levels),opponent)}</div>
+      ${smallTitle('First turn')}<div class="seg starters">${join([...starters,'Random'],starter)}</div>
+      ${level==='local'?'':coachSwitch(settings.coach,'setcoach',level)}</div>
       ${history.length&&!state.over?'<p class="note">This match will be saved in History.</p>':''}
       ${button('start','Start game','mainBtn wide')}`,'setup');
     sheet.querySelector('.gameOptions').scrollTop=scroll;
@@ -1032,7 +1048,7 @@
       <p>Every crowned patron is worth <b>3 points</b>. Own 4 cards in each of two shown colors or 3 cards in each of three. Tokens and reservations don’t count.</p>
       <p>${patronRule()} Keep your cards.</p>
       ${online ? smallTitle('With friends')+'<p>The first player is chosen at random. Only you can see your blind draws during play. Tap History to see the moves. Finished matches can be reviewed or copied for analysis.</p>' : `${smallTitle('Practice')}
-      <p>Choose 2, 3 or 4 players under New game. Play against bots or pass the device between friends. Turn on Coach under Hint for short table tips. Tap a tip for details. Coach only pauses play for a missed win or an avoidable loss this round.</p>
+      <p>Choose 2, 3 or 4 players under New game. Play against bots or pass the device between friends. Coach is the highest bot difficulty. Practice hints work with any bot. Turn them on under Hint for strategy questions and warnings about a missed win or an avoidable loss this round.</p>
       <p>Tap a player for their collection. In solo games, Undo rewinds your move and all bot replies. Open Game analysis after a match to see key moves. Tap History to review turns, retry a move or copy your game into chat. Games save on this device.</p>`}
       ${button('close','Back to game','mainBtn wide')}
       <a class="link wide arcadeExit" href="/#arcade">${icon('back')}Back to the arcade</a>`);
@@ -1126,7 +1142,7 @@
         save(); renderLog(); announce(); break;
       case 'togglecoach':
         setCoach(!coaching); suggestion=null; close(); render();
-        $('#announce').textContent=coaching?'Coach on. Tap a question to try it.':'Coach off.';
+        $('#announce').textContent=coaching?'Practice hints on. Tap a question to try it.':'Practice hints off.';
         break;
       case 'usemine': if(caution?.state===state) play(caution.action); break;
       case 'usecoach': if(caution?.state===state) submit(caution.fix); break;

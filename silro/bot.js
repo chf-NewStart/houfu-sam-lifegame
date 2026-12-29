@@ -12,6 +12,8 @@
 
   // Evaluate the current deal only. Never run a draw or reveal a rival's blind reserve.
   function options(state) {
+    // At most three tokens enter the hand. Below eight none can be returned.
+    if (sum(state.players[state.turn].tokens) <= 7) return game.moves(state);
     const result = [];
     const seen = new Set();
     for (const move of game.moves(state)) {
@@ -82,9 +84,18 @@
     };
   }
 
-  function resourceValue(tokens) {
+  // Coach was tuned on paired four-player deals. Keep the old difficulties
+  // and the on-demand human hints on their original evaluation.
+  function resourceValue(tokens, coachMode) {
     const n = sum(tokens);
+    if (coachMode) return 0.30 * n + 0.30 * tokens[5] - 0.19 * Math.max(0, n - 7);
     return 0.21 * n + 0.16 * tokens[5] - 0.1 * Math.max(0, n - 7);
+  }
+
+  // Spending almost a full hand on three points can strand the next buy.
+  // Count the actual price after discounts. A patron or finish can outweigh it.
+  function handPenalty(card, price) {
+    return card.points <= 3 ? 0.34 * Math.max(0, price - 7) : 0;
   }
 
   // The earlier a discount arrives and the more usable costs it matches,
@@ -97,17 +108,25 @@
     });
   }
 
-  function outlook(cards, bonus, tokens, bank, charters, pointsLeft, engine, rivalReady) {
+  function discountBenefits(bonus, charters, engine) {
     const base = charterValue(bonus, charters);
-    const benefits = bonus.map((_, i) => {
+    return bonus.map((_, i) => {
       const raised = bonus.slice();
       raised[i]++;
       return engine[i] + charterValue(raised, charters) - base;
     });
+  }
+
+  function outlook(cards, bonus, tokens, bank, charters, pointsLeft, ctx, rivalReady, reuse = false) {
+    // Takes and reservations share the same discounts and patron eligibility
+    // within a single decision. Never reuse this after buying or across turns.
+    const benefits = reuse ? (ctx.benefits ??= discountBenefits(bonus, charters, ctx.engine))
+      : discountBenefits(bonus, charters, ctx.engine);
     let best = 0, next = 0, goal = null;
     for (const card of cards) {
       const path = route(card, bonus, tokens, bank);
-      const reward = card.points + benefits[card.bonus] - 0.18 * path.price;
+      const reward = card.points + benefits[card.bonus] - 0.18 * path.price -
+        (ctx.coachMode ? handPenalty(card, path.price) : 0);
       let merit = reward / (1 + path.turns * 0.82 + path.gap * 0.14);
       if (rivalReady.has(card)) merit *= 0.32;
       if (card.points >= pointsLeft && !path.gap) merit += 1.45;
@@ -127,14 +146,14 @@
 
   // All immediately possible scoring replies, including a charter claimed
   // without a purchase. No replacement card is assumed to be known.
-  function replies(rival, charters) {
+  function replies(rival, charters, coachMode) {
     const { player, ready, seat, later } = rival;
     const results = [];
     for (const card of [null, ...ready]) {
       const bonus = card ? addBonus(player.bonus, card) : player.bonus;
       const charter = award(bonus, charters);
       const gain = (card?.points || 0) + (charter?.points || 0);
-      const cost = card ? resourceValue(game.payment(player, card)) : 0;
+      const cost = card ? resourceValue(game.payment(player, card), coachMode) : 0;
       results.push({
         seat, later, card, charter, gain, score: player.score + gain, bought: player.bought.length + Number(!!card),
         threat: gain + (card ? 1.15 - cost : 0)
@@ -165,15 +184,18 @@
     const active = leader.score >= state.target ? rivals.slice(0, pending) : rivals;
     const ready = new Set(active.flatMap(r => r.ready));
     const horizon = Math.max(0.08, 1 - Math.max(me.score, leader.score) / state.target);
-    const engine = income(me.bonus, available, horizon);
-    const reply = active.flatMap(r => replies(r, state.charters));
-    return { state, me, rivals, leader, pending, active, board, available, ready, engine, reply, level };
+    const coachMode = level === 'coach';
+    // After three purchases, temper the future value of another discount.
+    // Actual savings, patron points and live threats still matter at every stage.
+    const engine = income(me.bonus, available, horizon * (coachMode && me.bought.length >= 3 ? 0.87 : 1));
+    const reply = active.flatMap(r => replies(r, state.charters, coachMode));
+    return { state, me, rivals, leader, pending, active, board, available, ready, engine, reply, level, coachMode };
   }
 
   // An award removes a patron from every rival's options. A newly drawn
   // patron or market card is deliberately absent from this projection.
   function responses(ctx, remaining) {
-    return remaining === ctx.state.charters ? ctx.reply : ctx.active.flatMap(r => replies(r, remaining));
+    return remaining === ctx.state.charters ? ctx.reply : ctx.active.flatMap(r => replies(r, remaining, ctx.coachMode));
   }
 
   function buyer(ctx, card) {
@@ -202,9 +224,14 @@
     const mine = { score, bought: me.bought.length + Number(buying) };
     const choices = buying ? available.filter(c => c !== card) : available;
     // Reservation turns a contested card into a guaranteed option for its owner.
-    const contested = new Set(ready);
-    if (card) contested.delete(card);
-    const plans = outlook(choices, bonus, tokens, bank, remaining, state.target - score, engine, contested);
+    const share = reserve && !action.give && !ready.has(card);
+    let plans = share && ctx.uncontestedPlans;
+    if (!plans) {
+      const contested = reserve && ready.has(card) ? new Set(ready) : ready;
+      if (contested !== ready) contested.delete(card);
+      plans = outlook(choices, bonus, tokens, bank, remaining, state.target - score, ctx, contested, !buying);
+      if (share) ctx.uncontestedPlans = plans;
+    }
 
     let counter = null, thisRound = null;
     let danger = 0;
@@ -215,13 +242,17 @@
       danger = Math.max(danger, response.threat);
     }
 
-    let value = score + (buying ? engine[card.bonus] : 0) + charterValue(bonus, remaining);
-    value += resourceValue(tokens) + plans.value;
+    const progress = buying ? charterValue(bonus, remaining) : (ctx.progress ??= charterValue(bonus, remaining));
+    let value = score - (ctx.coachMode && buying ? handPenalty(card, sum(paid)) : 0) +
+      (buying ? engine[card.bonus] : 0) + progress;
+    value += resourceValue(tokens, ctx.coachMode) + plans.value;
     if (reserve) value -= 0.08 * me.reserved.length + (card ? 0 : 0.4);
     if (action.type === 'take' && tokens.every((v, i) => me.tokens[i] === v)) value -= 4;
-    if (level === 'expert') {
+    if (level === 'expert' || ctx.coachMode) {
       value += buying ? 0.35 : 0;
-      value -= 0.32 * Math.max(0.95, danger);
+      // Avoid spending a whole turn denying ordinary points. A visible
+      // winning reply still overrides this estimate in the endgame below.
+      value -= (ctx.coachMode ? 0.15 : 0.32) * Math.max(0.95, danger);
       if (score >= state.target - 3 && plans.goal && !plans.goal.gap) {
         const closing = plans.goal.card;
         const next = award(addBonus(bonus, closing), remaining);
@@ -263,20 +294,20 @@
     return { action, card, charter, score, bonus, tokens, bank, value };
   }
 
-  function position(state, side, engine) {
+  function position(state, side, ctx) {
     const player = state.players[side];
     const market = state.rows.flat().filter(Boolean);
     const cards = [...market, ...player.reserved.filter(c => c !== unknown)];
     const danger = new Set(market.filter(c => state.players.some((p, i) => i !== side && game.payment(p, c))));
-    const plans = outlook(cards, player.bonus, player.tokens, state.bank, state.charters, state.target - player.score, engine, danger);
-    return player.score + player.bonus.reduce((sum, n, i) => sum + n * engine[i], 0) +
-      resourceValue(player.tokens) + charterValue(player.bonus, state.charters) + plans.value;
+    const plans = outlook(cards, player.bonus, player.tokens, state.bank, state.charters, state.target - player.score, ctx, danger);
+    return player.score + player.bonus.reduce((sum, n, i) => sum + n * ctx.engine[i], 0) +
+      resourceValue(player.tokens, ctx.coachMode) + charterValue(player.bonus, state.charters) + plans.value;
   }
 
   // Play out a short sequence of likely replies on a copy of the visible
   // market. Empty decks prevent hypothetical turns from observing any draw.
   function lookAhead(ctx, ranked) {
-    const { state, engine } = ctx;
+    const { state, coachMode } = ctx;
     const side = state.turn;
     const players = state.players.map((p, i) => i === side ? p :
       {...p, reserved: p.reserved.map(c => c.blind ? unknown : c)});
@@ -287,7 +318,9 @@
       let next = game.apply(visible, candidate.action);
       let followUp = null;
       for (let i = 0; i < 2 * players.length - 1 && !next.over; i++) {
-        const reply = context(next, 'expert');
+        // Predict a straightforward reply from rivals while keeping our own
+        // follow-up on the Coach policy. Recalculate on the real next turn.
+        const reply = context(next, coachMode && next.turn !== side ? 'standard' : ctx.level);
         let top = null;
         for (const move of options(next)) {
           const result = evaluate(reply, move);
@@ -296,8 +329,8 @@
         if (next.turn === side && top.action.type === 'buy') followUp = top.card;
         next = game.apply(next, top.action);
       }
-      const strongest = Math.max(...ctx.rivals.map(r => position(next, r.seat, engine)));
-      let value = position(next, side, engine) - strongest;
+      const strongest = Math.max(...ctx.rivals.map(r => position(next, r.seat, ctx)));
+      let value = position(next, side, ctx) - (coachMode ? 0.43 : 1) * strongest;
       if (next.over) value += next.winner === side ? 6 : next.winners.includes(side) ? 0 : -6;
       value += 0.85 * candidate.value;
       if (value > bestValue) {
@@ -312,7 +345,7 @@
     if (state.over) return null;
     const ctx = context(state, level);
     const ranked = options(state).map(action => evaluate(ctx, action)).sort((a, b) => b.value - a.value);
-    if (level === 'expert' && ranked.length > 1 && Math.abs(ranked[0].value) < 40) {
+    if ((level === 'expert' || ctx.coachMode) && ranked.length > 1 && Math.abs(ranked[0].value) < 40) {
       return { ...lookAhead(ctx, ranked), ctx };
     }
     let choice = 0;

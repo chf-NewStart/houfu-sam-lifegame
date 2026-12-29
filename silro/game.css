@@ -702,25 +702,40 @@ dialog:has(.patronFace) p{color:#f0dfd6}
 /* Keep Start game in reach even when Safari leaves little height for setup. */
 .setup[open]{display:flex;flex-direction:column}
 .gameOptions{overflow-y:auto;padding:5px;margin-inline:-5px}
+.gameOptions .portrait .ico{margin:auto}
 .friendLink{text-decoration:none;min-height:44px}
 .friendLink .ico{font-size:19px}
 .setup .note{margin-top:8px;text-align:center}
 .setup .wide{margin-top:12px}
-@media(max-height:780px){
+@media(max-height:912px){
   .gameOptions h3{margin:12px 0 6px}
   .gameOptions .choices button{padding-block:5px}
   .gameOptions .portrait{width:34px}
   .gameOptions .coachSwitch{margin-top:9px;padding-top:8px}
 }
-@media(max-height:750px){
+@media(max-height:780px){
   .gameOptions h3{margin:9px 0 4px}
   .gameOptions .choices{gap:5px}
   .gameOptions .coachSwitch small{display:none}
 }
-@media(max-height:705px){
-  .gameOptions .choices small{display:none}
-  .gameOptions .choices button{min-height:42px;padding-block:4px}
-  .gameOptions .choices .portrait{width:30px}
+@media(max-height:774px){
+  .gameOptions .choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gameOptions .choices small,.gameOptions .choices b span{display:none}
+  .gameOptions .choices button{min-height:44px;padding:4px 7px;gap:6px;font-size:14px}
+  .gameOptions .choices .portrait{width:26px}
+  .gameOptions .choices [data-do="level local"]{grid-column:1/-1}
+}
+@media(max-height:774px) and (max-width:350px){
+  .gameOptions .choices button{gap:4px;font-size:13px}
+  .gameOptions .choices .portrait{width:23px}
+  .gameOptions .choices button>.ico{font-size:14px}
+}
+@media(max-height:620px){
+  .setup[open]{padding:12px 16px}
+  .setup h2{font-size:23px}
+  .gameOptions h3{margin:6px 0 3px}
+  .gameOptions .coachSwitch{margin-top:6px;padding-top:5px}
+  .setup .wide{margin-top:8px}
 }
 .side>[hidden]{display:none}
 .recGoals{flex-wrap:wrap;justify-content:center}
@@ -983,3 +998,22 @@ dialog.postGame .lessonHead .card.still .cost.n3{font-size:.98em;gap:.27em}
 .arcadeHome,.arcadeExit{display:inline-flex;align-items:center;gap:inherit;color:inherit;text-decoration:none;min-height:38px}
 .arcadeExit{justify-content:center;gap:4px;color:var(--gold)}
 .arcadeHome:hover,.arcadeExit:hover{color:#fff6df}
+
+/* The six name characters share a small brush-script subset. */
+@font-face{font-family:Envoys;src:url(envoys.woff) format('woff');font-display:swap}
+.choices [data-do="level coach"] b,.envoy,.player .who.coachSeat .identity b{color:#ff8784}
+.envoy{font:normal 1.27em/1 Envoys,"Kaiti TC",serif;vertical-align:-.065em}
+.player .who.coachSeat .identity b{font:400 clamp(17px,2vw,25px)/1.06 Envoys,"Kaiti TC",serif}
+@container seat (max-width:235px){
+  .player .who.coachSeat .identity b{font-size:clamp(15px,9cqw,20px)}
+}
+@media(max-width:570px){
+  .player .who.coachSeat .identity b{font-size:16px}
+}
+@media(max-height:774px){
+  .gameOptions .choices [data-do="level coach"]{gap:4px;padding-inline:5px}
+  .gameOptions .choices .envoy{font-size:1.16em}
+}
+@media(max-height:774px) and (max-width:382px){
+  .gameOptions .choices [data-do="level coach"] .portrait{display:none}
+}
