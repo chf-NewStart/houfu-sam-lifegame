@@ -498,13 +498,19 @@
     if(state.over) archive();
     // Save immediately, but leave the old slots on screen while the play
     // travels to its owner. The next bot is scheduled only by refresh().
-    if(!local() && (!human || last.charter)){
+    if(!local() && needsReveal(last)){
       await presentPlay(last,payment,last.before);
       refresh(replacement());
     }else{
+      if(!human) opponentSounds(action,last.gold);
       refresh(replacement(),false,payment);
       if(human && action.type==='buy' && last.gold) effect('silk-pay',payment&&!cover?215:0);
     }
+  }
+  // Coin picks update the table directly. A patron can still be earned
+  // on a non-purchase turn when two patrons qualified on the prior turn.
+  function needsReveal({seat,action,card,charter}){
+    return !!charter || (seat!==view() && (!!card || action.type==='blind'));
   }
   async function presentPlay(last,payment,before){
     const table=$('.shell');
@@ -529,21 +535,22 @@
       // awarding a patron so that the two arrivals never overlap.
       const ms=SilRoPay.fly(payment);
       await new Promise(resolve=>setTimeout(resolve,ms));
-    }else{
+    }else if(c || kind==='blind'){
       const blind=kind==='blind';
+      const owner=$('.who[data-do="stats '+seat+'"]').closest('.player');
+      const slot=owner.querySelector('.held[data-do="card '+action.id+'"]');
       const source=blind?$('#market [data-do="deck '+action.tier+'"]'):
-        c && ($('#market [data-do="card '+c.id+'"]') || $('.who[data-do="stats '+seat+'"]').closest('.player').querySelector('.reservedBtn'));
-      const tile=blind?'<div class="cardBack">'+backArt(action.tier)+'</div>':c?card(c,false):'';
-      if(tile)effect('card-slide');
-      await SilRoTurns.show(seat,kind,source,tile,moveText({...last,charter:null},true));
+        $('#market [data-do="card '+c.id+'"]') || (slot?.offsetWidth ? slot : owner.querySelector('.reservedBtn'));
+      const tile=blind?'<div class="cardBack">'+backArt(action.tier)+'</div>':card(c,false);
+      effect('card-slide');
+      await SilRoTurns.show(seat,kind,source,tile);
     }
     if(!charter || $('.shell').hidden)return;
     const i=before.charters.findIndex(item=>item.id===charter.id);
     const noble=`<div class="roomNoble"><span class="seal patronFace">${Art.face(charter.art)}</span>
       <b>${charter.name}</b>${award(charter.points)}${discountCards(charter.cost)}</div>`;
     effect('patron');
-    await SilRoTurns.show(seat,'patron',$('#routes [data-do="route '+i+'"]'),noble,
-      `<strong>${names(seat)}</strong> <span>won a patron</span>`);
+    await SilRoTurns.show(seat,'patron',$('#routes [data-do="route '+i+'"]'),noble);
   }
   async function showOnlineGame(match){
     // Preserve the current animation. A newer poll also carries the intervening
@@ -566,6 +573,7 @@
     const last=match.events[next.ply-1];
     const opening=next.ply===0 && (!continuing || before.ply>0);
     const justPlayed=continuing && next.ply===before.ply+1;
+    const reveal=justPlayed && needsReveal(last);
     if(sheet.open && (!sheet.matches('.roomMenu,.recap,.roomHistory') || next.over || before?.over)) close();
     queuedRoomMatch=step?match:null;
     let dealt,payment;
@@ -576,7 +584,7 @@
         if(sentPayment?.id===last.action.id && sentPayment?.ply===before.ply) payment=sentPayment.flight;
         if(last.gold && last.action.type!=='buy') tokenSound();
       }
-      if(last.seat!==view() || last.charter){
+      if(reveal){
         playingRoomTurn=true;
         try{await presentPlay(last,payment,before);}
         finally{playingRoomTurn=false;}
@@ -585,6 +593,7 @@
       }
     }
     state=next;
+    if(justPlayed && !reveal && last.seat!==view()) opponentSounds(last.action,last.gold);
     history=step ? match.events.slice(0,step.ply) : match.events;
     sentPayment=null;
     take=zero();
@@ -592,9 +601,13 @@
     const travel=refresh(dealt,opening,payment);
     if(justPlayed && last.seat===view() && !last.charter && last.action.type==='buy' && last.gold) effect('silk-pay',payment?215:0);
     if(opening)return;
-    if(travel && !state.over && state.turn!==view()){
+    // Keep successive bot picks distinct when they arrive in a single poll.
+    // A single pick never delays the local player's turn.
+    const betweenPicks=step && justPlayed && !reveal && last.action.type==='take' &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches ? 550 : 0;
+    if((travel || betweenPicks) && !state.over && state.turn!==view()){
       playingRoomTurn=true;
-      await new Promise(resolve=>setTimeout(resolve,travel+60));
+      await new Promise(resolve=>setTimeout(resolve,Math.max(travel+60,betweenPicks)));
       playingRoomTurn=false;
     }
     if(queuedRoomMatch && !$('.shell').hidden){

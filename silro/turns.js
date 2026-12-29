@@ -1,68 +1,82 @@
-// Animate a public play on the old board, before its market slot is refilled.
+// Lift the original face at its slot before dealing the replacement.
 (() => {
   'use strict';
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  const center=r=>({x:r.left+r.width/2,y:r.top+r.height/2});
+  const pose=(x,y,tilt,scale)=>'translate3d('+x+'px,'+y+'px,0) rotate('+tilt+'deg) scale('+scale+')';
   let clear=()=>{};
-  function show(seat,kind,source,face,caption){
+
+  function show(seat,kind,source,face){
     clear();
     if(document.hidden || document.querySelector('.shell').hidden)return;
     const player=document.querySelector('.who[data-do="stats '+seat+'"]');
     const target=player?.querySelector('.portrait')||player;
+    const from=source?.getBoundingClientRect(), to=target?.getBoundingClientRect();
+    if(!from?.width || !to?.width || !face)return;
+    const patron=kind==='patron';
     const overlay=document.createElement('div');
     overlay.className='roomPlay';
     overlay.dataset.kind=kind;
     overlay.dataset.seat=seat;
-    // The board announces the same move once when the animation completes.
+    // The history announces the same move once the piece lands.
     overlay.setAttribute('aria-hidden','true');
-    overlay.innerHTML='<div class="roomFocus">'+face+'<div class="roomCaption">'+caption+'</div></div>';
+    overlay.innerHTML='<div class="roomFocus">'+face+'</div>';
     document.body.append(overlay);
-    const label=overlay.querySelector('.roomCaption');
-    const tile=face && overlay.querySelector('.roomFocus').firstElementChild;
-    const moving=!reduced.matches && !!overlay.animate;
-    const length=tile ? (kind==='patron'?2500:2150) : 1050;
-    const hold=moving?length: length-300;
-    const from=source?.getBoundingClientRect(), to=target?.getBoundingClientRect();
-    const origin=tile && tile.getBoundingClientRect();
-    if(source?.matches('.card,.route'))source.classList.add('roomLifted');
-    player?.classList.add('roomRecipient');
-    if(moving){
-      overlay.animate([{background:'transparent'},{background:'rgba(3,12,23,.55)',offset:.16},
-        {background:'rgba(3,12,23,.55)',offset:.8},{background:'transparent'}],{duration:length,fill:'both'});
-      label.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none',offset:.18},
-        {opacity:1,offset:.8},{opacity:0}],{duration:length,fill:'both'});
-      if(tile && origin.width){
-        const offset=(r,angle,limit)=>{
-          if(!r?.width || !r.height)return 'scale(.75)';
-          const x=r.left+r.width/2-origin.left-origin.width/2;
-          const y=r.top+r.height/2-origin.top-origin.height/2;
-          const scale=Math.min(limit,r.width/origin.width,r.height/origin.height);
-          return 'translate3d('+x+'px,'+y+'px,0) rotate('+angle+'deg) scale('+scale+')';
-        };
-        const ease='cubic-bezier(.18,.75,.27,1)';
-        tile.animate([
-          {transform:offset(from,0,1),opacity:1,easing:ease},
-          {transform:'rotate(-2deg) scale(1.035)',offset:.15,easing:'ease-out'},
-          {transform:'none',offset:.22},{transform:'none',opacity:1,offset:.78,easing:'cubic-bezier(.55,.03,.7,.48)'},
-          {transform:offset(to,5,.25),opacity:0,offset:1}
-        ],{duration:length,fill:'both'});
-      }
+    const focus=overlay.firstElementChild, tile=focus.firstElementChild;
+    const moving=!reduced.matches && !!tile.animate;
+    const hold=patron?2500:2150;
+    const start=center(from), end=center(to);
+    // A purchase from a reserve may start at a tiny bookmark. Scale the
+    // lifted face from a market card, keeping even the edge slots in view.
+    const slot=document.querySelector('#market .deck').getBoundingClientRect();
+    const width=patron ? clamp(from.width*1.32,182,300) :
+      Math.min(clamp(slot.width*1.42,118,245),innerWidth*.42,innerHeight*.42);
+    const height=width*clamp(slot.height/slot.width,.98,1.34);
+    focus.style.setProperty('--lift-width',width+'px');
+    focus.style.setProperty('--lift-height',height+'px');
+    const box=tile.getBoundingClientRect();
+    const x=clamp(start.x,box.width/2+10,innerWidth-box.width/2-10);
+    const y=clamp(start.y-13,box.height/2+10,innerHeight-box.height/2-10);
+    focus.style.left=(x-box.width/2)+'px';
+    focus.style.top=(y-box.height/2)+'px';
+    if(source.matches('.card,.route,.held'))source.classList.add('roomLifted');
+    player.classList.add('roomRecipient');
+    function finish(){
+      clearTimeout(timer);
+      window.removeEventListener('resize',finish);
+      document.removeEventListener('visibilitychange',finish);
+      reduced.removeEventListener?.('change',finish);
+      source.classList.remove('roomLifted');
+      player.classList.remove('roomRecipient');
+      overlay.remove();
+      clear=()=>{};
+      done();
     }
-    return new Promise(resolve=>{
-      const finish=()=>{
-        clearTimeout(timer);
-        document.removeEventListener('visibilitychange',finish);
-        reduced.removeEventListener?.('change',finish);
-        source?.classList.remove('roomLifted');
-        player?.classList.remove('roomRecipient');
-        overlay.remove();
-        clear=()=>{};
-        resolve();
-      };
-      const timer=setTimeout(finish,hold);
-      clear=finish;
-      document.addEventListener('visibilitychange',finish);
-      reduced.addEventListener?.('change',finish);
-    });
+    let done;
+    const settled=new Promise(resolve=>{done=resolve;});
+    const timer=setTimeout(finish,hold);
+    clear=finish;
+    window.addEventListener('resize',finish);
+    document.addEventListener('visibilitychange',finish);
+    reduced.addEventListener?.('change',finish);
+    if(moving){
+      const dx=end.x-x, dy=end.y-y;
+      const tilt=dx<0?-1:1;
+      const scale=Math.min(from.width/box.width,from.height/box.height,1);
+      const land=Math.min(to.width/box.width,to.height/box.height,.32);
+      const arc=Math.min(38,Math.hypot(dx,dy)*.12);
+      tile.animate([
+        {transform:pose(start.x-x,start.y-y,0,scale),opacity:1,easing:'cubic-bezier(.18,.7,.28,1)'},
+        {transform:pose(0,-3,tilt*2,1.02),offset:.16,easing:'ease-out'},
+        {transform:pose(0,0,0,1),offset:.26},
+        {transform:pose(0,0,0,1),offset:.63,easing:'ease-in'},
+        {transform:pose(dx*.46,dy*.46-arc,tilt*5,.8),offset:.81,opacity:1,easing:'ease-out'},
+        {transform:pose(dx,dy,0,land),opacity:1,offset:.97},
+        {transform:pose(dx,dy,0,land*.75),opacity:0}
+      ],{duration:hold,fill:'both'});
+    }
+    return settled;
   }
   window.SilRoTurns={show,clear:()=>clear()};
 })();
