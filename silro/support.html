@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#091522">
+<title>SilRo · Game support</title>
+<link rel="icon" href="sigil.png">
+<style>
+
+@font-face{font-family:DM;src:url(dm-sans.woff2) format("woff2");font-weight:100 1000;font-display:swap}
+@font-face{font-family:Alegreya;src:url(alegreya.woff) format("woff");font-weight:400 900;font-display:swap}
+:root{color-scheme:dark;--gold:#f4d291;--mist:#aabed0;--cream:#fff4dc;--mint:#95e5cd;--line:#354a5a;--ink:#091522}
+*{box-sizing:border-box}body{margin:0;color:#d2deea;font:400 17px/1.62 DM,-apple-system,sans-serif;background:radial-gradient(ellipse 42rem 31rem at 45% -8rem,#1b3649,transparent),var(--ink)}
+a{color:var(--gold);text-underline-offset:.18em;text-decoration-thickness:1px;overflow-wrap:anywhere}
+a:hover{color:var(--cream)}a:focus-visible{outline:2px solid var(--mint);outline-offset:3px;border-radius:4px}
+.anchor{position:absolute;inset:0 auto auto 0}article{display:none}
+article[lang="en"],#zh-Hans:target~.page article[lang="zh-Hans"],#zh-Hant:target~.page article[lang="zh-Hant"]{display:block}
+#zh-Hans:target~.page article[lang="en"],#zh-Hant:target~.page article[lang="en"]{display:none}
+.page{max-width:744px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) max(21px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(21px,env(safe-area-inset-left))}
+.bar,.brand,nav,footer,.flow{display:flex;align-items:center;flex-wrap:wrap}
+.bar,footer{justify-content:space-between;gap:6px 16px}
+.bar{border-bottom:1px solid var(--line);padding-bottom:14px}
+.brand{font:550 29px/1 Alegreya,Georgia,serif;text-decoration:none;color:var(--cream);gap:9px}
+.brand img{border-radius:10px}
+nav a,footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-weight:600}
+nav a{padding:0 10px;font-size:14px;color:#c6d5e2;border-bottom:2px solid transparent}
+nav [lang="en"],#zh-Hans:target~.page nav [lang="zh-Hans"],#zh-Hant:target~.page nav [lang="zh-Hant"]{color:var(--gold);border-color:var(--gold)}
+#zh-Hans:target~.page nav [lang="en"],#zh-Hant:target~.page nav [lang="en"]{color:#c6d5e2;border-color:transparent}
+h1,h2,p{margin:0}
+header{margin:36px 0 20px}
+h1{font:550 clamp(36px,6vw,53px)/1.11 Alegreya,Georgia,serif;color:var(--cream);margin:7px 0}
+h2{font-size:1.16rem;line-height:1.35;color:var(--cream);margin:0 0 6px;font-weight:650}
+article:lang(zh) h1{font:600 clamp(32px,5vw,40px)/1.4 "Kaiti SC","Kaiti TC",serif}
+article:lang(zh) p{line-height:1.8}
+.kicker{text-transform:uppercase;letter-spacing:.2em;font-size:12px;font-weight:720;color:var(--gold)}
+time{color:var(--mist);font-size:14px}
+.intro{font-size:1.12em;line-height:1.55;margin-top:17px}
+.flow{color:var(--mint);border-block:1px solid var(--line);padding:12px 0;gap:.35em .78em;font-size:15px;font-weight:600}
+.flow i{font-style:normal;color:var(--mist)}
+section{margin-top:25px}
+strong{color:var(--cream);font-weight:650}
+.contact{background:#132738;padding:20px;border-radius:13px;border:1px solid var(--line);margin:32px 0 18px}
+.contact a{display:inline-block;min-height:44px;padding-top:11px;font-weight:630}
+@media(max-width:480px){body{font-size:16px}.page{padding-inline:17px}.brand{font-size:25px;gap:6px}.brand img{width:37px;height:37px}nav a{font-size:13px;padding:0 6px}.bar{gap:2px 4px}header{margin-top:26px}.contact{padding:16px}}
+@media(max-width:360px){.bar{justify-content:center;flex-direction:column;padding-bottom:5px}header{margin-top:20px}}
+@media print{:root{color-scheme:light;--cream:black;--mint:#12453d;--gold:#633d15;--mist:#333}body{color:black;background:white;font-size:11pt}nav,footer{display:none}.contact{background:none}section{break-inside:avoid}h1,h2{break-after:avoid}}
+
+</style>
+</head>
+<body>
+<span class="anchor" id="en"></span><span class="anchor" id="zh-Hans"></span><span class="anchor" id="zh-Hant"></span>
+<div class="page"><div class="bar"><a class="brand" href="./"><img width="48" height="48" src="sigil.png" alt="">SilRo</a><nav aria-label="Language · 语言 · 語言"><a href="#en" lang="en">English</a><a href="#zh-Hans" lang="zh-Hans">简体中文</a><a href="#zh-Hant" lang="zh-Hant">繁體中文</a></nav></div>
+<main><article lang="en" aria-labelledby="title-en">
+<header><p class="kicker">Life Game Project</p><h1 id="title-en">SilRo support</h1><p class="intro">Practice against a Standard bot in <strong>Quick game</strong>, or pick your table size and each opponent’s difficulty in <strong>Start new game</strong>.</p></header>
+<div class="flow"><span>Play with friends</span><i aria-hidden="true">→</i><span>Create a room</span><i aria-hidden="true">→</i><span>Share invite</span></div>
+<section><h2>How do we play online?</h2><p>Invite a friend before starting. A room needs at least two people and has four seats. The host can add bots to empty seats. For a rematch, all human players must agree.</p></section>
+<section><h2>How do I get my seat back?</h2><p>Use the original device, browser and website. Open the same invitation or choose <strong>Return to my table</strong>. A nickname alone cannot recover a seat. Rooms expire after 24 hours without a change.</p></section>
+<section><h2>How do I turn sound on?</h2><p>SilRo opens muted on iPhone and iPad. Tap the speaker on the board to hear a coin, then tap again to mute. If you hear nothing, check media volume and try opening the link in Safari.</p></section>
+<section><h2>How do I remove Continue?</h2><p>Tap the trash icon next to <strong>Continue</strong> on the practice menu, then confirm. Only finished games appear in <strong>Match history</strong>.</p></section>
+<section><h2>Where are my games?</h2><p>The app and browser keep separate histories. Open <strong>Match history</strong> where you played. Tap a score to replay the match, or choose <strong>Back up</strong> and save the file. On another device choose <strong>Restore</strong> and select that file. Restore adds finished matches and skips duplicates.</p></section>
+<section><h2>How do I reserve a card?</h2><p>When silk is available, tap the silk stack and then a face-up card, or drag silk onto it. The card goes into your reserve. Buy it on a later turn using your discounts, goods and any available silk.</p></section>
+<section class="contact"><h2>Contact Life Game Project</h2><p>Email us for help or to report a problem. Include your device, browser or app version, and what happened. Keep invitation links, seat keys and other players’ personal details private.</p><a href="mailto:houfuchen0702@gmail.com?subject=SilRo%20support">houfuchen0702@gmail.com</a></section>
+<footer><a href="./">Play SilRo</a><a href="privacy.html#en">Privacy policy</a></footer></article>
+<article lang="zh-Hans" aria-labelledby="title-zh-Hans">
+<header><p class="kicker">Life Game Project</p><h1 id="title-zh-Hans">丝路游戏帮助</h1><p class="intro">选择<strong>快速对局</strong>，与标准难度的电脑一对一练习。在<strong>开始新局</strong>中，可以设置人数和每位电脑对手的难度。</p></header>
+<div class="flow"><span>和朋友玩</span><i aria-hidden="true">→</i><span>创建房间</span><i aria-hidden="true">→</i><span>分享邀请</span></div>
+<section><h2>怎么和朋友联机？</h2><p>先邀请一位朋友。每桌至少需要两位真人，最多四个座位。房主可以在空位添加电脑。对局结束后，所有真人玩家同意就能再来一局。</p></section>
+<section><h2>怎么回到原来的座位？</h2><p>使用原来的设备、浏览器和网站，打开原邀请链接或选择<strong>回到我的牌桌</strong>。只凭昵称无法找回座位。房间连续 24 小时没有变化就会过期。</p></section>
+<section><h2>怎么打开音效？</h2><p>在 iPhone 和 iPad 上，丝路打开时默认静音。点牌桌上的扬声器，听到筹码声就表示已开启。再点一下即可静音。如果没有声音，请检查媒体音量，或用 Safari 打开链接。</p></section>
+<section><h2>怎么取消“继续游戏”？</h2><p>在练习菜单中，点<strong>继续游戏</strong>旁的垃圾桶图标并确认。只有已结束的对局会显示在<strong>对局回顾</strong>中。</p></section>
+<section><h2>我的对局记录在哪里？</h2><p>应用和浏览器各自保存记录。请在原来玩游戏的地方打开<strong>对局回顾</strong>，点分数即可回放。要换设备，请选择<strong>备份</strong>并保存文件。然后在另一台设备上选择<strong>恢复</strong>，打开该文件。恢复时会添加已完成的对局，并跳过重复记录。</p></section>
+<section><h2>怎么预留一张牌？</h2><p>筹码池里还有丝绸时，点丝绸再点一张明牌，或直接把丝绸拖到牌上。预留后，可以在之后的回合用折扣、货物和手里的丝绸买下这张牌。</p></section>
+<section class="contact"><h2>联系 Life Game Project</h2><p>如需帮助或反馈问题，请发邮件说明设备、浏览器或应用版本，以及当时发生的情况。请勿附上邀请链接、座位密钥或其他玩家的个人信息。</p><a href="mailto:houfuchen0702@gmail.com?subject=SilRo%20support">houfuchen0702@gmail.com</a></section>
+<footer><a href="./">打开丝路</a><a href="privacy.html#zh-Hans">隐私政策</a></footer></article>
+<article lang="zh-Hant" aria-labelledby="title-zh-Hant">
+<header><p class="kicker">Life Game Project</p><h1 id="title-zh-Hant">絲路遊戲支援</h1><p class="intro">選擇<strong>快速對局</strong>，與標準難度的電腦一對一練習。在<strong>開始新局</strong>中，可以設定人數與每位電腦對手的難度。</p></header>
+<div class="flow"><span>和朋友玩</span><i aria-hidden="true">→</i><span>建立房間</span><i aria-hidden="true">→</i><span>分享邀請</span></div>
+<section><h2>怎麼和朋友連線？</h2><p>先邀請一位朋友。每桌至少需要兩位真人，最多四個座位。房主可以在空位加入電腦。對局結束後，所有真人玩家同意就能再來一局。</p></section>
+<section><h2>怎麼回到原本的座位？</h2><p>使用原來的裝置、瀏覽器和網站，開啟原本的邀請連結或選擇<strong>回到我的牌桌</strong>。只憑暱稱無法找回座位。房間連續 24 小時沒有變化就會過期。</p></section>
+<section><h2>怎麼開啟音效？</h2><p>在 iPhone 和 iPad 上，絲路開啟時預設靜音。點牌桌上的揚聲器，聽到籌碼聲就表示已開啟。再點一下即可靜音。若沒有聲音，請檢查媒體音量，或用 Safari 開啟連結。</p></section>
+<section><h2>怎麼取消「繼續遊戲」？</h2><p>在練習選單中，點選<strong>繼續遊戲</strong>旁的垃圾桶圖示並確認。只有已結束的對局會顯示在<strong>對局回顧</strong>中。</p></section>
+<section><h2>我的對局紀錄在哪裡？</h2><p>App 與瀏覽器各自儲存紀錄。請在原來玩遊戲的地方開啟<strong>對局回顧</strong>，點選分數即可重播。若要換裝置，請選擇<strong>備份</strong>並儲存檔案。再於另一台裝置選擇<strong>恢復</strong>，開啟該檔案。恢復時會加入已完成的對局，並略過重複紀錄。</p></section>
+<section><h2>怎麼預留一張牌？</h2><p>籌碼池裡還有絲綢時，點選絲綢再點一張明牌，或直接把絲綢拖到牌上。預留後，可以在之後的回合用折扣、貨物和手裡的絲綢買下這張牌。</p></section>
+<section class="contact"><h2>聯絡 Life Game Project</h2><p>如需協助或回報問題，請來信說明裝置、瀏覽器或 App 版本，以及當時發生的情況。請勿附上邀請連結、座位金鑰或其他玩家的個人資訊。</p><a href="mailto:houfuchen0702@gmail.com?subject=SilRo%20support">houfuchen0702@gmail.com</a></section>
+<footer><a href="./">開啟絲路</a><a href="privacy.html#zh-Hant">隱私權政策</a></footer></article></main></div>
+</body>
+</html>

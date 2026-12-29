@@ -203,8 +203,29 @@
   let talkOn=true;
   try { talkOn=localStorage.getItem(talkKey)!=='off'; } catch {}
   const soundKey='silro-sound';
-  let soundOn=true;
-  try { soundOn=readSave(soundKey)!=='off'; } catch {}
+  // iOS doesn't expose the hardware Silent switch. A fresh visit needs
+  // an explicit speaker tap before any game can request media playback.
+  const nativeSound=window.webkit?.messageHandlers?.coinClick;
+  const tapForSound=!!nativeSound || /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  let soundOn=!tapForSound;
+  if(!tapForSound) try { soundOn=readSave(soundKey)!=='off'; } catch {}
+  let priorAudioType;
+  function mediaPlayback(enable){
+    if(!tapForSound || nativeSound) return;
+    try {
+      const session=navigator.audioSession;
+      if(!session) return;
+      if(enable && priorAudioType===undefined){
+        const prior=session.type;
+        session.type='playback';
+        priorAudioType=prior;
+      }else if(!enable && priorAudioType!==undefined){
+        if(session.type==='playback') session.type=priorAudioType;
+        priorAudioType=undefined;
+      }
+    } catch {} // Some in-app browsers only allow the default audio session.
+  }
   // A first touch can land on an inactive card during the deal, outside a
   // button or in the rooms lobby. Unlock silently before action handlers run.
   const clinks=document.querySelectorAll('audio[data-coin]');
@@ -214,6 +235,7 @@
   const botBuffers=new Map(), pendingAudio=new Map(), coinSources=new Set();
   let nextClink=0, audioContext, botGain, pickTimer;
   function prepareBotAudio(){
+    if(soundOn && !document.hidden) mediaPlayback(true);
     const Context=window.AudioContext || window.webkitAudioContext;
     if(!soundOn || document.hidden || window.webkit?.messageHandlers?.coinClick || !Context) return;
     try {
@@ -243,12 +265,17 @@
     document.addEventListener(event,unlockAudio,{capture:true,passive:true});
   }
   function restoreAudio(){
-    if(document.hidden) silenceAudio();
-    else if(audioContext) prepareBotAudio();
+    if(document.hidden) pauseSound();
+    else if(audioContext || (tapForSound && soundOn)) prepareBotAudio();
+  }
+  function pauseSound(){
+    silenceAudio();
+    mediaPlayback(false);
+    if(soundOn) nativeSound?.postMessage('mute');
   }
   document.addEventListener('visibilitychange',restoreAudio);
   window.addEventListener('pageshow',restoreAudio);
-  window.addEventListener('pagehide',silenceAudio);
+  window.addEventListener('pagehide',pauseSound);
 
   function bufferedAudio(clip,volume){
     if(audioContext?.state!=='running' || !botBuffers.has(clip)) return false;
@@ -1836,13 +1863,14 @@
       case 'phase': phaseGuide(); break;
       case 'sound':
         soundOn=!soundOn;
-        try { localStorage.setItem(soundKey,soundOn?'on':'off'); } catch {}
+        if(!tapForSound) try { localStorage.setItem(soundKey,soundOn?'on':'off'); } catch {}
         b.innerHTML=icon(soundOn?'sound':'mute');
         b.setAttribute('aria-label',soundLabel());
         if(soundOn){ prepareBotAudio(); tokenSound(); }
         else {
           silenceAudio();
-          window.webkit?.messageHandlers?.coinClick?.postMessage('mute');
+          mediaPlayback(false);
+          nativeSound?.postMessage('mute');
         }
         break;
       case 'ready': cover=false; close(); render(replacement()); break;
