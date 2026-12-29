@@ -473,7 +473,9 @@
     cover=local() && !state.over;
     take=zero();
     buzz(state.over && (state.winner===0 || local())?'win':'play');
-    save(); refresh(replacement(),false,payment);
+    save();
+    if(state.over) archive();
+    refresh(replacement(),false,payment);
     if(human && action.type==='buy' && state.bank[5]!==silkBefore) effect('silk-pay',payment&&!cover?215:0);
   }
   // Room snapshots contain public moves and only this device's private cards.
@@ -1003,67 +1005,108 @@
   const record=()=>({rules:state.rules,...(online?{names:online.names}:{}),...(state.players.length>2?{count:state.players.length}:{}),
     seed:state.seed,first:state.first,mode,...(botLevels?{botLevels:botLevels.slice()}:{}),actions:history.map(h=>h.action)});
   let reviewing, frame=0, savedGames=[], watchTimer=null, watchSpeed=1;
-  try{savedGames=JSON.parse(readSave(archiveKey))||[];}catch{}
-  const archiveRecord=()=>({...record(),date:Date.now(),scores:state.players.map(p=>p.score),over:state.over});
+  let archiveDirty=false;
+  function readArchive(){
+    if(archiveDirty)return;
+    try{
+      const entries=JSON.parse(readSave(archiveKey))||[];
+      if(Array.isArray(entries))savedGames=entries;
+    }catch{} // Retain any records already loaded if storage becomes unavailable.
+  }
+  readArchive();
+  const archiveRecord=()=>({...record(),date:Date.now(),scores:state.players.map(p=>p.score),over:state.over,
+    ...(online?{mySeat:view()}:{})});
   function archive(){
-    if(!history.length) return;
-    saveArchived(archiveRecord());
+    if(history.length)saveArchived(archiveRecord());
+  }
+  const sameMatch=(last,entry)=>(last.rules??1)===(entry.rules??1) && last.seed===entry.seed && last.mode===entry.mode &&
+    last.botLevels?.join()===entry.botLevels?.join() && (last.count??2)===(entry.count??2) &&
+    last.first===entry.first && JSON.stringify(last.actions)===JSON.stringify(entry.actions);
+  function writeArchive(){
+    try{localStorage.setItem(archiveKey, JSON.stringify(savedGames));archiveDirty=false;}
+    catch{archiveDirty=true;saveWarning=true;}
   }
   function saveArchived(entry){
-    if(savedGames.some(last=>(last.rules??1)===entry.rules && last.seed===entry.seed && last.mode===entry.mode &&
-      last.botLevels?.join()===entry.botLevels?.join() &&
-      (last.count??2)===(entry.count??2) && last.first===entry.first &&
-      JSON.stringify(last.actions)===JSON.stringify(entry.actions))) return;
+    readArchive();
+    if(savedGames.some(last=>sameMatch(last,entry)))return;
     savedGames.unshift(entry);
-    try{localStorage.setItem(archiveKey, JSON.stringify(savedGames));}
-    catch{saveWarning=true;}
+    writeArchive();
   }
   const copyButton = (source, cls='quiet') => button('copy '+source,icon('copy')+'Copy game',cls);
-  function lineupStats(game){
-    if(online||!validLineup(game.botLevels,game.count))return '';
-    const current=state.over?archiveRecord():null;
-    const rows=gameNames(game).map((name,seat)=>{
-      const {games,wins,rate}=window.SilRoReport.winStats(savedGames,current,seat,game.botLevels);
-      const level=game.botLevels[seat-1];
-      return `<div><span class="${level==='coach'?'envoy':''}">${name}</span>
-        <span>${levels[level]??''}</span><bdi>${wins}/${games}</bdi><strong>${rate??0}%</strong></div>`;
-    }).join('');
-    return `<details class="winRate lineupStats"><summary><span>Wins by player</span><span>Same lineup</span></summary>
-      ${rows}<small>Shared wins count. Only the first result per deal counts.</small></details>`;
+  // Keep displayed indices stable across filters and concurrent saves.
+  let matches=[], matchFilter='all', matchLimit=20, matchOnly=false;
+  const starIcon='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3 6.4 7 .9-5.1 5 1.3 7L12 18l-6.2 3.3 1.3-7-5.1-5 7-.9z"/></svg>';
+  function matchResult(m){
+    if(!m.over)return 'Unfinished';
+    const result=window.SilRoReport.outcome(m);
+    const seat=m.mode==='local'?m.mySeat:0;
+    if(!result || !(Number.isInteger(seat) && seat>=0 && seat<m.scores.length))return 'Finished';
+    if(!result.winners.includes(seat))return 'Finished';
+    return result.winners.length>1?'Shared win':'Won';
   }
-  function winRate(){
-    if(online)return '';
-    const {games,wins,rate}=window.SilRoReport.winStats(savedGames,state.over?archiveRecord():null);
-    if(!games)return '';
-    return `<details class="winRate"><summary>
-      <span><b>${rate}%</b> <span>Win rate</span></span>
-      <span><span>Wins</span> <bdi>${wins}/${games}</bdi> · <span>Bot games</span></span>
-    </summary><small><span>On this device</span> · <span>Shared wins count. Only the first result per deal counts.</span></small></details>`;
+  function matchRow({game:m,index,result,won}){
+    const date=new Date(m.date).toLocaleString(lang.code,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    const difficulty=m.names?'Friends':m.botLevels?'Mixed bots':levels[m.mode];
+    const review=button('review '+index,`<span class="matchResult">${won?icon('trophy'):''}${result}</span>
+      <bdi dir="ltr">${m.scores.join(' – ')}</bdi>
+      <small><span>${difficulty}</span> · <bdi>${date}</bdi></small>`,'past');
+    const copy=button('copyMatch '+index,icon('copy'),'matchTool',false,'Copy game');
+    const star=`<button type="button" class="matchTool starMatch" data-do="star ${index}" aria-pressed="${!!m.starred}"
+      aria-label="${m.starred?'Unstar match':'Star match'}">${starIcon}</button>`;
+    return `<div class="matchRow${won?' won':''}">${review}${copy}${star}</div>`;
   }
-  function moves(){
-    const past=join(savedGames,(m,i)=>{
-      const date=new Date(m.date).toLocaleDateString(undefined,{month:'short',day:'numeric'});
-      return button('review '+i,`<span>${date} · ${m.names?'Friends':m.botLevels?'Mixed bots':levels[m.mode]}<small>${m.over?'Finished':'Practice'} · ${count(m.actions.length,'move')}</small></span><b>${m.scores.join(' – ')}</b>${icon('next')}`,'past');
+  function matchList(){
+    const filter=(key,label)=>`<button type="button" data-do="filter ${key}" aria-pressed="${key===matchFilter}">${key==='starred'?starIcon:''}${label}</button>`;
+    const selected=matches.filter(row=>matchFilter==='wins'?row.won:matchFilter==='starred'?row.game.starred:true);
+    const empty=matchFilter==='wins'?'No wins saved here yet.':matchFilter==='starred'?'Tap the star beside a match to find it here.':'Your previous games will appear here.';
+    return `<div class="matchFilters">${filter('all','All')}${filter('wins','Wins')}${filter('starred','Starred')}</div>
+      ${archiveDirty?'<p class="note">Storage full · New moves saved in memory only</p>':''}
+      <div class="savedList">${join(selected.slice(0,matchLimit),matchRow)||'<p class="note">'+empty+'</p>'}
+      ${selected.length>matchLimit?button('moreMatches','Show more','link wide'):''}</div>`;
+  }
+  function redrawMatches(focus,scroll=0){
+    const area=sheet.querySelector('.matchList');
+    area.innerHTML=matchList();
+    area.querySelector('.savedList').scrollTop=scroll;
+    const target=area.querySelector('[data-do="'+focus+'"]') || area.querySelector('[aria-pressed="true"]');
+    target?.focus({preventScroll:true});
+  }
+  function toggleStar(i){
+    const m=matches[i].game;
+    readArchive();
+    const stored=savedGames.find(last=>sameMatch(last,m));
+    if(!stored)return;
+    stored.starred=m.starred=!m.starred;
+    writeArchive();
+    redrawMatches('star '+i,sheet.querySelector('.savedList').scrollTop);
+  }
+  function moves(only=false,back=null){
+    readArchive();
+    matchFilter=back?.filter??'all';matchLimit=back?.limit??20;matchOnly=only===true;
+    matches=savedGames.map((game,index)=>{
+      const result=matchResult(game);
+      return {game,index,result,won:result==='Won'||result==='Shared win'};
     });
-    if(online){
-      const recent=state ? join([...history].reverse(),e=>`<div class="logRow"><small>${e.round}</small><div>${moveText(e)}</div></div>`) : '';
-      modal('Game history',`${smallTitle('Saved on this device')}${past || '<p>Completed games will appear here.</p>'}
-        ${recent?smallTitle('Current moves')+recent:''}`,'roomHistory');
-      return;
-    }
-    const now=`<div class="btns copyRow">${history.length?button('review -1','Review this game','mainBtn'):''}${copyButton('now')}</div>
-      <p class="note">Paste into chat for coaching. Includes the table and moves.</p>`;
-    const talk=local()?'':button('talk',`<span><b>Bot comments</b><small>Show reactions to both sides’ moves</small></span>
+    const past=`<div class="matchList">${matchList()}</div>`;
+    const recent=state && !matchOnly ? join([...history].reverse(),e=>`<div class="logRow"><small>${online?e.round:e.before.round}</small><div>${moveText(e)}${online||coaching?'':quote(e.comment,e.before.turn===e.comment?.seat,true)}</div></div>`) : '';
+    const now=!online && !matchOnly?`${smallTitle('Current game')}<div class="btns copyRow">${history.length?button('review -1','Review this game','mainBtn'):''}${copyButton('now')}</div>
+      <p class="note">Paste into chat for coaching. Includes the table and moves.</p>`:'';
+    const talk=local()||matchOnly?'':button('talk',`<span><b>Bot comments</b><small>Show reactions to both sides’ moves</small></span>
       <span class="switch">${talkOn?'On':'Off'}</span>`,'coachSwitch'+(talkOn?' on':''),false,talkOn?'Turn off bot comments':'Turn on bot comments');
-    const warning=coaching?null:danger();
-    const recent=join([...history].reverse(),e=>`<div class="logRow"><small>${e.before.round}</small><div>${moveText(e)}${coaching?'':quote(e.comment,e.before.turn===e.comment?.seat,true)}</div></div>`);
-    modal('Game history',`${winRate()}${now}${talk}
+    const warning=coaching||online||matchOnly?null:danger();
+    modal(matchOnly?'Match history':'Game history',`${past}
+      ${now}${talk}
       ${warning?smallTitle('On the table now')+quote(warning,false,true):''}
-      ${past?smallTitle('Saved on this device')+'<div class="savedList">'+past+'</div>':''}
-      ${recent?smallTitle('Current moves')+recent:!past?'<p>Your previous games will appear here.</p>':''}`);
+      ${recent?smallTitle('Current moves')+recent:''}
+      ${matchOnly?'<p class="note"><span>Saved on this device</span>'+(matches.length?' · <span>Tap a score to replay.</span>':'')+'</p>':''}`,
+      'roomHistory'+(matchOnly?' matchOnly':''));
+    if(back){
+      sheet.querySelector('.savedList').scrollTop=back.scroll;
+      sheet.scrollTop=back.page;
+    }
   }
   function replay(index){
-    const game=index<0?record():savedGames[index];
+    const game=index<0?record():matches[index].game;
     let s=A.create(game.seed,game.first,game.rules??1,game.count);
     const frames=[s], entries=[];
     for(const action of game.actions){
@@ -1077,6 +1120,10 @@
   }
   function review(index){
     reviewing=replay(index);
+    if(sheet.classList.contains('roomHistory')){
+      reviewing.returnTo={only:matchOnly,filter:matchFilter,limit:matchLimit,
+        scroll:sheet.querySelector('.savedList').scrollTop,page:sheet.scrollTop};
+    }
     showFrame(index<0?reviewing.entries.length:0);
   }
   const analysisButton=()=>button('analysis',icon('chart')+'Game analysis','quiet wide');
@@ -1137,13 +1184,12 @@
       <div class="scoreTabs">${names}</div>
       ${scoreGraph(frames,seat,reviewing.cursor??h?.move??frames.length-1)}
       <div class="watchReturn">${reviewing.fromResult?rewatchButton():back}${copyButton('review','link')}</div>
-      ${lineupStats(game)}${game.mode!=='local'?winRate():''}
       ${quickRead(summary)}
       ${notes}
       ${reviewing.fromResult?back:''}`,'postGame');
   }
   async function copyGame(b,source){
-    const match=source==='review'?reviewing:replay(-1);
+    const match=source==='review'?reviewing:replay(typeof source==='number'?source:-1);
     const level=match.game.mode;
     const difficulty=match.game.botLevels?.map((v,i)=>gameNames(match.game)[i+1]+' '+levels[v]).join(', ')??levels[level];
     const text=window.SilRoAnalysis(match,ports,gameNames(match.game),match.game.names?'Friends':difficulty,match.frames[0].target);
@@ -1165,9 +1211,14 @@
     }
     if(!b.isConnected) return;
     clearTimeout(b.copyTimer);
-    b.innerHTML=icon('check')+'Copied!';
+    const compact=b.classList.contains('matchTool');
+    b.innerHTML=icon('check')+(compact?'':'Copied!');
+    if(compact)b.setAttribute('aria-label','Copied!');
     $('#announce').textContent='Game copied. Paste it into chat for coaching.';
-    b.copyTimer=setTimeout(()=>{ b.innerHTML=icon('copy')+'Copy game'; },3000);
+    b.copyTimer=setTimeout(()=>{
+      b.innerHTML=icon('copy')+(compact?'':'Copy game');
+      if(compact)b.setAttribute('aria-label','Copy game');
+    },3000);
   }
   // Playback has its own clock. Navigating a saved deal never steps the live
   // table, schedules replies or writes a new result.
@@ -1351,7 +1402,7 @@
     }
     const scroll=sheet.querySelector('.gameOptions')?.scrollTop || 0;
     modal('New game',`<div class="gameOptions">
-      <div class="setupLink"><a class="quiet friendLink" href="https://silro.chf702.chatgpt.site/${window.webkit?.messageHandlers?.haptic?'':'#practice'}" rel="noreferrer">${icon('person')}Play with friends</a>${lang.select()}</div>
+      <div class="setupLink"><a class="quiet friendLink" href="https://silro.chf702.chatgpt.site/${window.webkit?.messageHandlers?.haptic?'':'#practice'}" rel="noreferrer">${icon('person')}Play with friends</a>${button('matches',icon('time')+'Match history','quiet matchLink')}${lang.select()}</div>
       ${smallTitle('Players')}<div class="seg">${join([2,3,4],n=>button('players '+n,n+' players',players===n?'picked':''))}</div>
       <div class="lineupTitle">${smallTitle('Play against')}${players>2&&level!=='local'?button('mix',lineup?'All bots':'Set each bot','mixBtn'):''}</div>
       ${lineup?lineupOptions(lineup):`<div class="choices">${join(Object.keys(levels),opponent)}</div>`}
@@ -1373,7 +1424,7 @@
       ${online && view()!==0 ? '<p>The host can start a rematch.</p>' : button('again','Play again','mainBtn wide')}
       <div class="btns resultWatch">${rewatchButton()}${button('analysis',icon('chart')+'Stats','quiet')}</div>
       <div class="postBottom">${button('review -1','Final board','link')}${copyButton('now','link')}</div>
-      ${online?button('room','Room options','link wide'):button('new','New game options','link wide')}`);
+      <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${online?button('room','Room options','link'):button('new','New game options','link')}</div>`);
   }
   function roomMenu(){
     modal('Your room',`<p>Playing as <b>${names(view())}</b>. Reopen this link in the same browser to return to your seat. Rooms expire after 24 hours without a move.</p>
@@ -1472,7 +1523,22 @@
           afterGame();
         }
         break;
-      case 'history': moves();break;
+      case 'matches':
+        // Older versions stored the final board separately until a rematch.
+        if(!online && state.over)archive();
+        moves(true);break;
+      case 'history': {
+        const back=sheet.matches('.recap[open]')?reviewing?.returnTo:null;
+        moves(back?.only,back);break;
+      }
+      case 'filter': matchFilter=id;matchLimit=20;redrawMatches(b.dataset.do);break;
+      case 'star': toggleStar(i);break;
+      case 'copyMatch': copyGame(b,i);break;
+      case 'moreMatches': {
+        const scroll=sheet.querySelector('.savedList').scrollTop;
+        matchLimit+=20;
+        redrawMatches('moreMatches',scroll);break;
+      }
       case 'talk':
         talkOn=!talkOn;
         try { localStorage.setItem(talkKey,talkOn?'on':'off'); } catch {}

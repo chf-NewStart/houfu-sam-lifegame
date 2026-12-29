@@ -504,7 +504,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 .recap{width:min(510px,96vw);padding:16px}
 .recap h2{font-size:22px;display:flex;align-items:baseline;gap:5px 12px;flex-wrap:wrap;margin-bottom:9px}
 .recap .steps{font:14px DM,system-ui,sans-serif;color:var(--muted)}
-.watchControls,.watchScores,.watchReturn,.winRate summary{display:flex;align-items:center;gap:6px}
+.watchControls,.watchScores,.watchReturn{display:flex;align-items:center;gap:6px}
 .watchControls{justify-content:center}
 .watchControls button,.watchSpeed{display:flex;align-items:center;justify-content:center;min-width:42px;min-height:42px;padding:0;border-radius:10px}
 .watchControls .ico{font-size:22px}
@@ -519,16 +519,8 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 .watchScores span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .watchScores b{color:var(--cream);font-size:16px}
 .watchScores .moving{box-shadow:inset 0 0 0 1px var(--seat)}
-.watchReturn,.winRate summary{justify-content:space-between}
+.watchReturn{justify-content:space-between}
 .watchReturn .quiet{min-height:40px;padding:0 12px}
-.winRate{margin:10px 0;padding:10px 12px;border-radius:9px;background:#091a2985}
-.winRate summary{cursor:pointer;list-style:none;color:var(--muted);font-size:13px;flex-wrap:wrap;gap:4px 8px;position:relative;padding-inline-end:16px}
-.winRate summary::-webkit-details-marker{display:none}
-.winRate summary:after{content:'⌄';color:var(--gold);position:absolute;inset-inline-end:0}
-.winRate[open] summary:after{transform:rotate(180deg)}
-.winRate summary>span:first-child{margin-inline-end:auto;color:var(--paper)}
-.winRate b{color:var(--gold);font-size:19px;vertical-align:middle;margin-inline-end:3px}
-.winRate small{display:block;color:var(--muted);margin-top:7px;font-size:12px;line-height:1.45}
 .resultWatch button,.watchReturn button{white-space:normal;text-align:center;line-height:1.2}
 @media(max-width:480px){
   .watchScores>div{flex-direction:column;gap:1px;padding:3px;font-size:12px;align-self:stretch}
@@ -1096,6 +1088,47 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
 @media(max-width:369px){
   :root:not(:lang(en)) header .mainBtn{max-width:69px;white-space:normal;text-align:center}
   :root:not(:lang(en)) .setup .choices button{font-size:12px;gap:3px}
+}
+
+/* Saved matches share one list between the table, setup and results. */
+.setupLink .matchLink,.setupLink .friendLink{flex:1 1 0;min-width:0;line-height:1.15;text-align:center;padding:7px 4px;min-height:44px;gap:6px;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+.postBottom .link,.roomHistory .copyRow button{white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.2}
+.roomHistory .copyRow button{padding-inline:9px}
+.setupLink .matchLink .ico{font-size:19px}
+.matchFilters,.matchRow{display:flex;align-items:center}
+.matchFilters{padding:4px;gap:3px;background:#0b1b29;border-radius:12px;margin:12px 0 4px}
+.matchFilters button,.matchTool,.matchResult{display:flex;justify-content:center;align-items:center;gap:5px}
+.matchFilters button{flex:1 1 0;padding:6px 3px;min-height:36px;min-width:0;color:var(--muted);border-radius:8px;text-align:center;overflow-wrap:anywhere;font-size:14px;font-weight:650}
+.matchFilters button:last-child{flex-grow:1.3}
+.matchFilters button[aria-pressed=true]{background:#344758;color:var(--gold)}
+.matchFilters .ico{font-size:15px}
+.roomHistory .savedList{max-height:36dvh;scrollbar-width:thin}
+.matchOnly .savedList{max-height:54dvh}
+.matchRow+.matchRow{border-top:1px solid var(--line)}
+.matchRow .past{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;justify-content:start;gap:4px 10px;border:0;text-align:start;line-height:1.3}
+.matchResult{font-size:14px;font-weight:700;color:var(--muted)}
+.won .matchResult{color:#85e4bd}
+.matchRow .past>bdi{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
+.matchRow small{flex-basis:100%;font-size:13px;overflow-wrap:anywhere}
+.matchTool{font-size:20px;min-width:44px;min-height:48px;color:var(--muted)}
+.starMatch[aria-pressed=true]{color:var(--gold)}
+.starMatch[aria-pressed=true] svg{fill:currentColor}
+.matchTool:hover,.matchRow .past:hover{color:var(--gold)}
+.matchList p.note,.roomHistory.matchOnly>p.note{text-align:center;margin:15px 0;font-size:14px}
+.roomHistory.matchOnly>p.note{margin-bottom:0}
+@media(max-width:415px){
+  .gameOptions .setupLink{gap:5px}
+  .gameOptions .setupLink .quiet{font-size:13px;gap:4px}
+  .gameOptions .setupLink .quiet .ico{display:none}
+  .matchFilters button,.matchResult{font-size:13px}
+  .matchRow .past>bdi{font-size:14px}
+  .matchRow small{font-size:12px}
+}
+@media(max-width:359px){
+  .gameOptions .setupLink .quiet{padding-inline:7px}
+  .matchRow .past{column-gap:5px}
+  .matchTool{min-width:39px}
+  .postBottom .link{font-size:13px}
 }
 
 .arcadeHome,.arcadeExit{display:inline-flex;align-items:center;gap:inherit;color:inherit;text-decoration:none;min-height:38px}

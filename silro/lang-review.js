@@ -3,11 +3,22 @@
   'use strict';
   const rows = {};
   const add = (en, labels) => { rows[en] = labels.split('|'); };
+  add('Match history','对局回顾|سوابق بازی‌ها|سجل المباريات|ประวัติการเล่น|Mis partidas|Maç geçmişi');
+  add('Tap a score to replay.','点比分看回放。|برای بازپخش روی امتیاز بزن.|اضغط على النتيجة لمشاهدة الإعادة.|แตะคะแนนเพื่อดูย้อนหลัง|Toca el marcador para ver la repetición.|Tekrar izlemek için skora dokun.');
+  add('Current game','当前对局|بازی فعلی|المباراة الحالية|เกมปัจจุบัน|Partida actual|Bu oyun');
+  add('Starred','收藏|ستاره‌دار|المفضلة|ติดดาว|Favoritas|Favoriler');
+  add('All','全部|همه|الكل|ทั้งหมด|Todas|Tümü');
+  add('Won','胜|برد|فوز|ชนะ|Victoria|Galibiyet');
+  add('Shared win','并列获胜|برد مشترک|فوز مشترك|ชนะร่วม|Victoria compartida|Ortak galibiyet');
+  add('Unfinished','未完成|ناتمام|غير مكتملة|ยังไม่จบ|Sin terminar|Yarım kaldı');
+  add('Star match','收藏这局|ستاره‌دار کردن بازی|أضف إلى المفضلة|ติดดาวเกมนี้|Añadir a favoritas|Favorilere ekle');
+  add('Unstar match','取消收藏|حذف ستاره|أزل من المفضلة|เอาดาวออก|Quitar de favoritas|Favorilerden çıkar');
+  add('Show more','显示更多|نمایش بیشتر|عرض المزيد|ดูเพิ่ม|Ver más|Daha fazla göster');
+  add('No wins saved here yet.','这里还没有保存的胜局。|هنوز بردی اینجا ذخیره نشده است.|لا توجد انتصارات محفوظة هنا بعد.|ยังไม่มีเกมที่ชนะบันทึกไว้ที่นี่|Aún no hay victorias guardadas aquí.|Burada henüz kayıtlı galibiyet yok.');
+  add('Tap the star beside a match to find it here.','点对局旁的星星，就能在这里找到它。|ستارهٔ کنار بازی را بزن تا اینجا پیدایش کنی.|اضغط على النجمة بجوار المباراة لتجدها هنا.|แตะดาวข้างเกมเพื่อเก็บไว้ที่นี่|Toca la estrella de una partida para verla aquí.|Bir maçı burada görmek için yanındaki yıldıza dokun.');
   add('Set each bot','分别设置难度|تنظیم هر ربات|ضبط كل روبوت|ตั้งค่าบอตแต่ละตัว|Ajustar cada bot|Her botu ayarla');
   add('All bots','统一难度|همهٔ ربات‌ها|كل الروبوتات|บอตทั้งหมด|Todos los bots|Tüm botlar');
   add('Mixed bots','混合难度|ربات‌های مختلف|مستويات مختلفة|บอตหลายระดับ|Bots de distintos niveles|Farklı seviyeler');
-  add('Wins by player','各玩家胜率|برد هر بازیکن|انتصارات كل لاعب|ชัยชนะของแต่ละคน|Victorias por jugador|Oyuncu galibiyetleri');
-  add('Same lineup','相同阵容|همین ترکیب|نفس التشكيلة|ผู้เล่นชุดเดิม|Misma alineación|Aynı kadro');
   add('Why I built SilRo','为什么做丝路|چرا SilRo را ساختم|لماذا صمّمت SilRo|ทำไมถึงทำ SilRo|Por qué hice SilRo|SilRo’yu neden yaptım');
   add('Splendor inspired SilRo. I suck at it, and I wanted to practice without waiting ten minutes for someone to move on Board Game Arena.',
     '《丝路》的灵感来自《璀璨宝石》。我玩得太菜，想多练练，又不想在 Board Game Arena 上等别人十分钟才走一步。|برای ساخت SilRo از Splendor الهام گرفتم. توی این بازی افتضاحم و می‌خواستم بدون اینکه در Board Game Arena ده دقیقه منتظر حرکت یکی بمانم، تمرین کنم.|استلهمت SilRo من لعبة Splendor. أنا سيئ فيها وأردت أن أتدرّب من دون أن أنتظر عشر دقائق في Board Game Arena ليلعب أحدهم دوره.|SilRo ได้แรงบันดาลใจจาก Splendor ผมเล่นไม่เก่งเลยอยากฝึกโดยไม่ต้องรอคนอื่นเล่นทีละสิบนาทีใน Board Game Arena|Me inspiré en Splendor para crear SilRo. Se me da fatal y quería practicar sin esperar diez minutos a que alguien jugara en Board Game Arena.|SilRo’yu yaparken Splendor’dan ilham aldım. Çok kötü oynuyorum ve Board Game Arena’da birinin hamlesini on dakika beklemeden pratik yapmak istedim.');
@@ -21,10 +32,7 @@
   add('Pause','暂停|مکث|إيقاف مؤقت|หยุดชั่วคราว|Pausa|Duraklat');
   add('Playback speed','播放速度|سرعت پخش|سرعة التشغيل|ความเร็วในการเล่น|Velocidad de reproducción|Oynatma hızı');
   add('Jump to move','跳转到指定步数|رفتن به حرکت|انتقل إلى حركة|ข้ามไปยังตา|Ir a la jugada|Hamleye git');
-  add('Win rate','胜率|درصد برد|نسبة الفوز|อัตราชนะ|Tasa de victorias|Kazanma oranı');
-  add('Bot games','人机对局|بازی با ربات‌ها|مباريات ضد الروبوتات|เกมกับบอต|Partidas contra bots|Botlarla oyunlar');
   add('Wins','胜局|بردها|الانتصارات|ชนะ|Victorias|Galibiyet');
-  add('Shared wins count. Only the first result per deal counts.','共同获胜也算胜局。每次发牌只计首次结果。|برد مشترک هم حساب می‌شود. برای هر دست فقط اولین نتیجه ثبت می‌شود.|يُحتسب الفوز المشترك. تُحتسب النتيجة الأولى فقط لكل توزيعة.|นับการชนะร่วมด้วย แต่ละชุดไพ่นับเฉพาะผลครั้งแรก|Las victorias compartidas cuentan. Solo se cuenta el primer resultado de cada reparto.|Ortak galibiyetler de sayılır. Her dağıtımda yalnızca ilk sonuç sayılır.');
   add('On this device','本机|روی این دستگاه|على هذا الجهاز|บนอุปกรณ์นี้|En este dispositivo|Bu cihazda');
   add('Saved on this device','本机保存|ذخیره‌شده روی این دستگاه|محفوظة على هذا الجهاز|บันทึกในอุปกรณ์นี้|Guardadas en este dispositivo|Bu cihazda kayıtlı');
   add('Completed games will appear here.','已完成的对局会显示在这里。|بازی‌های تمام‌شده اینجا نمایش داده می‌شوند.|ستظهر الألعاب المكتملة هنا.|เกมที่เล่นจบจะแสดงที่นี่|Aquí verás las partidas terminadas.|Biten oyunlar burada görünür.');
