@@ -626,6 +626,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 .scene2{background-image:url(emerald.webp)}
 .scene3{background-image:url(ruby.webp)}
 .scene4{background-image:url(amethyst.webp)}
+.scene[data-art="68"]{background-image:url(babylon.webp);background-size:cover} /* Royal Gardens */
 
 .coaching{color:var(--gold)}
 .lastChance h2{font-size:23px}
