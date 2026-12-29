@@ -18,10 +18,11 @@
   const lang = window.SilRoText;
   lang.start();
   const colors = ['Porcelain', 'Glass', 'Tea', 'Spices', 'Gem', 'Silk'];
-  const levels = {easy:'Easy', standard:'Standard', expert:'Expert', coach:'Envoy', local:'Pass & play'};
+  const levels = {easy:'Easy', standard:'Standard', expert:'Expert', coach:'Jiedushi', shah:'Shah', local:'Pass & play'};
   const envoys = [null, '張騫', '班超', '甘英'];
   const envoyNames = [null, 'Zhang Qian', 'Ban Chao', 'Gan Ying'];
-  const captains = {easy:'Lin', standard:'Karim', expert:'Soraya', coach:envoys[1], local:'Player 2'};
+  const shahs = [null, 'Ardashir', 'Shapur', 'Khosrow'];
+  const captains = {easy:'Lin', standard:'Karim', expert:'Soraya', coach:envoys[1], shah:shahs[1], local:'Player 2'};
   const ports = Art.names;
   const roman = ['','I','II','III'];
   // A card's position belongs to a particular deal. Resolve references before
@@ -40,16 +41,18 @@
   const sum = list => list.reduce((a,b)=>a+b,0);
   const count = (n,thing) => n+' '+thing+(n === 1 ? '' : 's');
   const list = amounts => amounts.map((v,i)=>v ? v+' '+colors[i] : '').filter(Boolean).join(', ');
-  // Only a mixed table needs extra save data. The first Envoy is always Zhang Qian. Keep 'coach' as the saved level ID.
+  // Only a mixed table needs extra save data. The first Jiedushi seat is always Zhang Qian. Keep 'coach' as the saved level ID.
   const difficulties=Object.keys(levels).filter(k=>k!=='local');
   const validLineup=(list,n)=>Array.isArray(list) && list.length===n-1 && list.every(v=>difficulties.includes(v));
   const levelAt=seat=>botLevels?.[seat-1]??mode;
-  function envoyIndex(level,i,lineup){
-    if(i<1 || (lineup?.[i-1]??level)!=='coach')return 0;
-    return lineup?lineup.slice(0,i).filter(l=>l==='coach').length:i;
+  function rivalIndex(level,i,lineup,roster){
+    if(i<1 || (lineup?.[i-1]??level)!==roster)return 0;
+    return lineup?lineup.slice(0,i).filter(l=>l===roster).length:i;
   }
+  const envoyIndex=(level,i,lineup)=>rivalIndex(level,i,lineup,'coach');
   const seats = (level,n=2,lineup=null) => Array.from({length:n},(_,i)=>i===0 && level!=='local'?'You':
-    envoys[envoyIndex(level,i,lineup)] || (i===1 && n===2?captains[level]:'Player '+(i+1)));
+    envoys[envoyIndex(level,i,lineup)] || shahs[rivalIndex(level,i,lineup,'shah')] ||
+    (i===1 && n===2?captains[level]:'Player '+(i+1)));
   const randomSeat = players => Math.floor(Math.random()*players);
   const practiceSeats = 4;
   const names = seat => online ? online.names[seat] : seats(mode,state.players.length,botLevels)[seat];
@@ -61,11 +64,13 @@
   const active = () => !dealing && !state.over && (online ? state.turn===view() && !online.busy : local() || state.turn === 0);
   const canUndo = () => !local() && (active() || state.over) && history.some(h => h.before.turn === 0);
   const buzz = type => window.webkit?.messageHandlers?.haptic?.postMessage(type);
-  const portrait = v => `<span class="portrait">${Art.face(({you:15,easy:16,standard:17,expert:18,coach:19,local:19})[v])}</span>`;
+  const portrait = v => `<span class="portrait">${Art.face(({you:15,easy:16,standard:17,expert:18,coach:19,shah:12,local:19})[v])}</span>`;
   const roomLevel = seat => online?.bots?.[seat - (online.names.length - online.bots.length)];
   const playerEnvoy = seat => online ? (roomLevel(seat)==='coach'?Math.max(1,envoys.indexOf(names(seat))):0) : envoyIndex(mode,seat,botLevels);
   function face(seat){
     if(online?.portraits) return `<span class="portrait">${Art.face(online.portraits[seat])}</span>`;
+    const shah=rivalIndex(mode,seat,botLevels,'shah');
+    if(shah)return `<span class="portrait">${Art.face([null,12,13,17][shah])}</span>`;
     return portrait(!seat?'you':!online && (state.players.length===2 || envoyIndex(mode,seat,botLevels)===1)?levelAt(seat):['you','standard','easy','expert'][seat]);
   }
   const find = (s,id) => [...s.rows.flat(), ...s.players.flatMap(p => p.reserved)].find(c=>c?.id===id);
@@ -299,7 +304,7 @@
     try { localStorage.setItem(coachKey, enabled?'on':'off'); } catch {}
   }
   function coachSwitch(on, action, opponent=mode){
-    const label=(on?'Turn off ':'Turn on ')+(opponent==='coach'?'practice hints':'coach');
+    const label=(on?'Turn off ':'Turn on ')+(['coach','shah'].includes(opponent)?'practice hints':'coach');
     return button(action,`<span><b>Practice hints</b><small>Questions first. Tap Hint for a move.</small></span>
       <span class="switch">${on?'On':'Off'}</span>`,'coachSwitch'+(on?' on':''),false,label);
   }
@@ -752,7 +757,8 @@
     const coachSeat=playerEnvoy(seat);
     const difficulty=roomLevel(seat) || (seat&&!local()?levelAt(seat):null);
     const sub=now?(coachSeat?'Thinking…':turnLabel()):coachSeat?envoyNames[coachSeat]:difficulty?levels[difficulty]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron');
-    const header=button('stats '+seat,`${face(seat)}<span class="identity"><b>${names(seat)}</b><span>${now?'<i></i>':''}${sub}</span></span><span class="score">${icon('trophy')}<b>${p.score}</b><span> / ${state.target}</span></span>`,coachSeat?'who coachSeat':'who',false,names(seat)+', '+sub+', '+count(p.score,'point')+'. View collection');
+    const heading=coachSeat?'who coachSeat':difficulty==='shah'?'who shahSeat':'who';
+    const header=button('stats '+seat,`${face(seat)}<span class="identity"><b>${names(seat)}</b><span>${now?'<i></i>':''}${sub}</span></span><span class="score">${icon('trophy')}<b>${p.score}</b><span> / ${state.target}</span></span>`,heading,false,names(seat)+', '+sub+', '+count(p.score,'point')+'. View collection');
     const slots=join([0,1,2],i=>{
       const c=p.reserved[i];
       if(!c) return '<span class="slot">'+icon('reserve')+'</span>';
@@ -1594,10 +1600,12 @@
   function lineupOptions(lineup){
     return `<div class="lineup">${join(lineup,(level,j)=>{
       const seat=j+1, envoy=envoyIndex(settings.level,seat,lineup);
-      const label=envoy?`<span class="envoy" lang="zh-Hant">${envoys[envoy]}</span> <span>${envoyNames[envoy]}</span>`:'Player '+(seat+1);
-      return `<label><b>${label}</b><select data-bot-seat="${seat}" translate="no">
+      const shah=rivalIndex(settings.level,seat,lineup,'shah');
+      const label=envoy?`<span class="envoy" lang="zh-Hant">${envoys[envoy]}</span> <span>${envoyNames[envoy]}</span>`:
+        shah?`<span class="shahName">${shahs[shah]}</span>`:'Player '+(seat+1);
+      return `<label><b>${label}</b><span class="botLevel"><select data-bot-seat="${seat}" translate="no">
         ${join(difficulties,v=>`<option value="${v}"${level===v?' selected':''}>${lang.tr(levels[v])}</option>`)}
-      </select></label>`;
+      </select>${icon('next')}</span></label>`;
     })}</div>`;
   }
   document.addEventListener('change',e=>{
@@ -1613,28 +1621,27 @@
     const {level,first,players,botLevels:lineup}=settings;
     const starters=seats(level,players,lineup).map(name=>players>2?name.replace('Player ','P'):name);
     const detail={easy:'Build your first discounts',standard:'Practice timing your purchases',expert:'Plan around blocks and counterplay',
-      coach:'<span>Envoy</span><span> · <span>Highest difficulty</span></span>',local:players+' people on this device'};
+      coach:'Highest difficulty',shah:'Highest difficulty'};
     function opponent(v){
-      const localPlay=v==='local';
-      const avatar=localPlay?`<span class="portrait">${icon('person')}</span>`:portrait(v);
-      const title=v==='coach'?join(envoys.slice(1,players),(name,i)=>
-        `<span class="envoyName"><em class="envoy" lang="zh-Hant">${name}</em> <span>${envoyNames[i+1]}</span></span>`):
-        localPlay?levels[v]:players>2?`${levels[v]}<span> · ${players-1} bots</span>`:`<span>${captains[v]} · </span>${levels[v]}`;
-      return button('level '+v,`${avatar}<span><b>${title}</b><small>${detail[v]}</small></span>${level===v?icon('check'):''}`,level===v?'picked':'');
+      return button('level '+v,`${portrait(v)}<span><b>${levels[v]}</b><small>${detail[v]}</small></span>${level===v?icon('check'):''}`,level===v?'picked':'');
     }
     function starter(name, i){
       const envoy=i<players && envoyIndex(level,i,lineup);
-      return button('first '+i,envoy?`<em class="envoy" lang="zh-Hant">${name}</em>`:name,
+      const shah=i<players && rivalIndex(level,i,lineup,'shah');
+      return button('first '+i,envoy?`<em class="envoy" lang="zh-Hant">${name}</em>`:shah?`<span class="shahName">${name}</span>`:name,
         (first??players)===i?'picked':'',false,envoy?name+' · '+envoyNames[envoy]:undefined);
     }
     const scroll=sheet.querySelector('.gameOptions')?.scrollTop || 0;
     modal('New game',`<div class="gameOptions">
       <div class="setupLink"><a class="quiet friendLink" href="/silro/play/#practice" rel="noreferrer">${icon('person')}Play with friends</a>${button('matches',icon('time')+'Match history','quiet matchLink')}${lang.select()}</div>
       ${smallTitle('Players')}<div class="seg">${join([2,3,4],n=>button('players '+n,n+' players',players===n?'picked':''))}</div>
-      <div class="lineupTitle">${smallTitle('Play against')}${players>2&&level!=='local'?button('mix',lineup?'All bots':'Set each bot','mixBtn'):''}</div>
-      ${lineup?lineupOptions(lineup):`<div class="choices">${join(Object.keys(levels),opponent)}</div>`}
+      ${players>2?`<div class="botSwitch" role="group" aria-label="Play against">
+        <button type="button" data-do="allbots" aria-pressed="${!lineup}">All bots</button>
+        <button type="button" data-do="mix" aria-pressed="${!!lineup}">Each bot</button>
+      </div>`:smallTitle('Play against')}
+      ${lineup?lineupOptions(lineup):`<div class="choices">${join(difficulties,opponent)}</div>`}
       ${smallTitle('First turn')}<div class="seg starters">${join([...starters,'Random'],starter)}</div>
-      ${level==='local'?'':coachSwitch(settings.coach,'setcoach',level)}</div>
+      ${coachSwitch(settings.coach,'setcoach',level)}</div>
       ${history.length&&!state.over?'<p class="note">This match will be saved in History.</p>':''}
       ${button('start','Start game','mainBtn wide')}`,'setup');
     sheet.querySelector('.gameOptions').scrollTop=scroll;
@@ -1690,7 +1697,7 @@
       <p>Every patron is worth <b>3 points</b>. Own 4 cards in each of two shown colors or 3 cards in each of three. Tokens and reservations don’t count.</p>
       <p>${patronRule()} Keep your cards.</p>
       ${online ? smallTitle('With friends')+'<p>The first player is chosen at random. Only you can see your blind draws during play. Tap History to see the moves. Finished matches can be reviewed or copied for analysis.</p>' : `${smallTitle('Practice')}
-      <p>Choose 2, 3 or 4 players under New game. Play against bots or pass the device between friends. Envoy is the highest difficulty. Practice hints work with any bot. Turn them on under Hint for strategy questions and warnings about a missed win or an avoidable loss this round.</p>
+      <p>Choose 2, 3 or 4 players. Use Each bot to mix difficulties. Jiedushi and Shah share the highest difficulty. Practice hints work at every level.</p>
       <p>Tap a player for their collection. In solo games, Undo rewinds your move and all bot replies. Open Game analysis after a match to see key moves. Tap History to review turns, retry a move or copy your game into chat. Games save on this device.</p>`}
       ${smallTitle('Why I built SilRo')}
       <p>Splendor inspired SilRo. I suck at it, and I wanted to practice without waiting ten minutes for someone to move on Board Game Arena.</p>
@@ -1844,25 +1851,28 @@
       case 'new':
         // Offer a four-seat table on the first new practice deal after upgrading.
         // Keep existing games, pass-and-play and subsequent seat choices intact.
-        settings={level:mode,botLevels:botLevels?.slice(),coach:coaching,players:!local() && state.rules<6 ? practiceSeats : state.players.length};
+        settings={level:local()?'standard':mode,botLevels:botLevels?.slice(),coach:coaching,players:!local() && state.rules<6 ? practiceSeats : state.players.length};
         newGame(); break;
       case 'players':
-        if(settings.botLevels && i===2){
-          settings.level=settings.botLevels[0];
-          settings.botLevels=null;
-        }else if(settings.botLevels){
-          settings.botLevels=Array.from({length:i-1},(_,j)=>settings.botLevels[j]??'standard');
+        if(settings.botLevels){
+          settings.custom={...settings.custom,...settings.botLevels};
+          if(i===2){
+            settings.level=settings.botLevels[0];
+            settings.botLevels=null;
+          }else settings.botLevels=Array.from({length:i-1},(_,j)=>settings.custom[j]??settings.level);
         }
         settings.players=i; settings.first=undefined;newGame();break;
+      case 'allbots':
+        if(!settings.botLevels)break;
+        settings.custom={...settings.custom,...settings.botLevels};
+        settings.botLevels=null;
+        newGame();break;
       case 'mix':
-        if(settings.botLevels)settings.botLevels=null;
-        else{
-          settings.botLevels=Array(settings.players-1).fill(settings.level);
-          if(settings.level==='standard')settings.botLevels[0]='coach';
-        }
+        if(settings.botLevels)break;
+        settings.botLevels=Array.from({length:settings.players-1},(_,j)=>settings.custom?.[j]??settings.level);
         newGame();break;
       case 'setcoach': settings.coach=!settings.coach; newGame(); break;
-      case 'level': settings.botLevels=null;settings.level=id;newGame();break;
+      case 'level': settings.custom=null;settings.botLevels=null;settings.level=id;newGame();break;
       case 'first': settings.first=i===settings.players?undefined:i;newGame();break;
       case 'start': if(settings.level!=='local') setCoach(settings.coach);
         start(settings.level,settings.players,settings.first,settings.botLevels);break;

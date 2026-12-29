@@ -6,8 +6,9 @@
   }
 }
 .roomPlay{position:fixed;inset:0;z-index:14;touch-action:manipulation}
-.roomFocus{position:absolute;pointer-events:none}
-.roomLifted{visibility:hidden}
+.roomFocus{position:absolute;pointer-events:none;transform-origin:center}
+.roomLifted{visibility:hidden;z-index:2;transition:none}
+.roomLifted,.roomFocus>:first-child{backface-visibility:hidden;transform-origin:center}
 .roomRecipient .portrait{box-shadow:0 0 0 2px var(--gold),0 0 12px #e7b15e88}
 .roomFocus>.card,.roomFocus>.cardBack,.roomNoble{
   box-shadow:0 0 0 1px #ffdf9c,0 3px 6px #03091166,0 12px 22px #030911aa;

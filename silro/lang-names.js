@@ -2,6 +2,9 @@
 // The original place and patron names remain stable in the replay format.
 SilRoText.vocabulary(`
 You|你|تو|أنت|คุณ|Tú|Sen
+Ardashir|阿尔达希尔|اردشیر|أردشير|อาร์ดาชีร์|Ardashir|Erdeşir
+Shapur|沙普尔|شاپور|شابور|ชาปูร์|Shapur|Şapur
+Khosrow|霍斯劳|خسرو|كسرى|คอสโรว์|Cosroes|Hüsrev
 Porcelain|瓷器|چینی|خزف|เครื่องลายคราม|Porcelana|Porselen
 Glass|琉璃|شیشه|زجاج|แก้ว|Vidrio|Cam
 Tea|茶|چای|شاي|ชา|Té|Çay

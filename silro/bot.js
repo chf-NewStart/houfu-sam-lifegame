@@ -1988,7 +1988,8 @@
     coach,
     plan,
     choose(state, level = 'standard') {
-      return decide(state, level)?.action || null;
+      // Shah and Jiedushi use the same search, evaluation and tie breaking.
+      return decide(state, level === 'shah' ? 'coach' : level)?.action || null;
     },
     hint(state) {
       const result = teachingMove(state);

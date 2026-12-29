@@ -22,7 +22,7 @@
   add('Show more','显示更多|نمایش بیشتر|عرض المزيد|ดูเพิ่ม|Ver más|Daha fazla göster');
   add('No wins saved here yet.','这里还没有保存的胜局。|هنوز بردی اینجا ذخیره نشده است.|لا توجد انتصارات محفوظة هنا بعد.|ยังไม่มีเกมที่ชนะบันทึกไว้ที่นี่|Aún no hay victorias guardadas aquí.|Burada henüz kayıtlı galibiyet yok.');
   add('Tap the star beside a match to find it here.','点对局旁的星星，就能在这里找到它。|ستارهٔ کنار بازی را بزن تا اینجا پیدایش کنی.|اضغط على النجمة بجوار المباراة لتجدها هنا.|แตะดาวข้างเกมเพื่อเก็บไว้ที่นี่|Toca la estrella de una partida para verla aquí.|Bir maçı burada görmek için yanındaki yıldıza dokun.');
-  add('Set each bot','分别设置难度|تنظیم هر ربات|ضبط كل روبوت|ตั้งค่าบอตแต่ละตัว|Ajustar cada bot|Her botu ayarla');
+  add('Each bot','分别设置|هر ربات|كل روبوت على حدة|บอตแต่ละตัว|Cada bot|Her bot');
   add('All bots','统一难度|همهٔ ربات‌ها|كل الروبوتات|บอตทั้งหมด|Todos los bots|Tüm botlar');
   add('Mixed bots','混合难度|ربات‌های مختلف|مستويات مختلفة|บอตหลายระดับ|Bots de distintos niveles|Farklı seviyeler');
   add('Why I built SilRo','为什么做丝路|چرا SilRo را ساختم|لماذا صمّمت SilRo|ทำไมถึงทำ SilRo|Por qué hice SilRo|SilRo’yu neden yaptım');

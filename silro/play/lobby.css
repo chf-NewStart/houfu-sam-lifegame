@@ -102,6 +102,7 @@
 #lobby .roomSeats .roomAdd{margin-inline-start:auto;padding:0 10px;border:1px solid #edca864d;background:#27303a}
 #lobby .roomSeats .roomRemove{width:44px;color:#c3cfdf}
 #lobby .roomBotIdentity{display:grid;min-width:0;line-height:1.2;gap:2px}
+#lobby .roomBotIdentity .shah{color:#ff8784}
 #lobby .roomBotIdentity small{font-size:13px;color:var(--muted)}
 #lobby .roomDifficulty,#lobby .roomLevel{flex:none;margin-inline-start:auto;color:var(--gold)}
 #lobby .roomDifficulty{position:relative;display:flex;align-items:center}

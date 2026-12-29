@@ -26,19 +26,20 @@
       <p class="roomHint">${joining?'No account needed.':'Send the invite link to up to three friends.'}</p>`;
   }
 
-  const levels={easy:'Easy',standard:'Standard',expert:'Expert',coach:'Envoy'};
-  const portraits={easy:16,standard:17,expert:18,coach:19};
+  const levels={easy:'Easy',standard:'Standard',expert:'Expert',coach:'Jiedushi',shah:'Shah'};
+  const portraits={easy:16,standard:17,expert:18,coach:19,shah:12};
   // Allocate each portrait once, including when both bots have the same level.
   function seatPortraits(count,bots=[]) {
     const people=count-bots.length;
-    const available=[15,17,16,18,19];
+    const available=[15,17,16,18,19,12,13];
     const claim=preferred=>available.splice(Math.max(0,available.indexOf(preferred)),1)[0];
     const host=claim(15);
-    const automated=bots.map(level=>claim(portraits[level]));
+    const automated=bots.map(level=>claim(level==='shah' && !available.includes(12) ? 13 : portraits[level]));
     return [host,...available.slice(0,people-1),...automated];
   }
   function botRow(level,index,host,portrait) {
     const id='roomBotName'+index;
+    const style=level==='coach'?' envoy':level==='shah'?' shah':'';
     const controls=host?`<span class="roomDifficulty">
         <select data-room-bot="${index}" aria-label="Bot difficulty" aria-describedby="${id}">
           ${Object.keys(levels).map(key=>`<option value="${key}"${key===level?' selected':''}>${window.SilRoText.tr(levels[key])}</option>`).join('')}
@@ -48,7 +49,7 @@
         aria-label="Remove bot" aria-describedby="${id}" title="Remove bot">${icon('close')}</button>`:
       `<span class="roomLevel">${levels[level]}</span>`;
     return `<li class="roomBot"><span class="roomFace">${face(portrait)}</span>
-      <span class="roomBotIdentity"><bdi id="${id}" class="roomName${level==='coach'?' envoy':''}"></bdi><small>Bot</small></span>
+      <span class="roomBotIdentity"><bdi id="${id}" class="roomName${style}"></bdi><small>Bot</small></span>
       ${controls}</li>`;
   }
 

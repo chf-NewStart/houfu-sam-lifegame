@@ -3,7 +3,7 @@
   'use strict';
   const game = window.SilRo;
   const maxBytes = 8 * 1024 * 1024;
-  const bots = ['easy', 'standard', 'expert', 'coach'];
+  const bots = ['easy', 'standard', 'expert', 'coach', 'shah'];
   const fields = ['seed','first','rules','count','mode','botLevels','actions',
     'date','scores','over','starred','names','mySeat'];
   const moves = {take:'take', buy:'id', reserve:'id', blind:'tier', pass:null};

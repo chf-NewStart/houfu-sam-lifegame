@@ -217,7 +217,7 @@
     if(!highlights.length && lessons.length)highlights.push(lessons[0]);
     return {stats,scores,highlights,summary:summarize(match,seat,names,stats,highlights[0])};
   }
-  const levels=['easy','standard','expert','coach'];
+  const levels=['easy','standard','expert','coach','shah'];
   const actionTypes=['buy','take','reserve','blind','pass'];
   // Scores are indexed by seat. The log starts at "first" and every action
   // advances one seat, including a pass. No deck reconstruction is needed.
