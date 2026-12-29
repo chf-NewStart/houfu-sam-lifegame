@@ -1,0 +1,63 @@
+/* The top cards slide apart, cut across one another and settle square. */
+#market.openingDeal > .deck { overflow:visible; pointer-events:none }
+.shuffleLayer {
+  position:absolute;
+  inset:-1px;
+  pointer-events:none;
+  visibility:hidden;
+  box-shadow:0 2px 4px #0005;
+  animation:silRoShuffle 275ms var(--fan-delay) ease-in-out;
+}
+@keyframes silRoShuffle {
+  0%,100% { visibility:visible; transform:translate3d(0,0,0) rotate(0) }
+  39% { transform:translate3d(var(--fan-offset),-5%,0) rotate(var(--fan-angle)) }
+  76% { transform:translate3d(5%,2%,0) rotate(calc(-.3 * var(--fan-angle))) }
+}
+
+/* The incoming backs use the same perspective and flip as a single refill. */
+.openingFlight {
+  visibility:hidden;
+  animation:silRoFly var(--travel) linear var(--deal-delay) forwards;
+}
+.openingFlight > .cardBack,
+.openingFlight > .card {
+  box-shadow:0 3px 6px #0005;
+  transition:none;
+  animation:turnFace var(--travel) linear var(--deal-delay) both,
+            silRoReveal var(--travel) step-end var(--deal-delay) both;
+}
+/* WebKit can flatten a card's filtered layers and paint its reverse. Switch
+   sides explicitly at the edge-on moment of the matching turn animations. */
+.openingFlight > .cardBack { animation-name:turnBack,silRoHideBack }
+@keyframes silRoReveal { 0% {opacity:0} 64%,100% {opacity:1} }
+@keyframes silRoHideBack { 0% {opacity:1} 64%,100% {opacity:0} }
+/* A refill may wait for a silk payment. Keep the deck count in view during
+   the wait, then give the moving card the same face switch as a fresh deal. */
+.flip.dealing {
+  visibility:hidden;
+  animation-name:dealFromDeck,silRoShow;
+  animation-fill-mode:both,forwards;
+}
+@keyframes silRoShow { from,to { visibility:visible } }
+.flip.dealing > .card, .flip.dealing > .cardBack {
+  animation-name:turnFace,silRoReveal;
+  animation-timing-function:linear,step-end;
+}
+.flip.dealing > .cardBack { animation-name:turnBack,silRoHideBack }
+@keyframes silRoFly {
+  0% {
+    visibility:visible;
+    transform:translate3d(var(--deal-x),var(--deal-y),0) rotate(0) scale(1);
+    animation-timing-function:cubic-bezier(.28,.05,.62,.8);
+  }
+  50% {
+    transform:translate3d(calc(.4 * var(--deal-x)),calc(.4 * var(--deal-y) - 8%),0) rotate(-3deg) scale(1.045);
+    animation-timing-function:cubic-bezier(.22,.55,.4,1);
+  }
+  94% { transform:translate3d(0,-.6%,0) rotate(.35deg) scale(1.005) }
+  100% { visibility:visible; transform:translate3d(0,0,0) rotate(0) scale(1) }
+}
+@media (prefers-reduced-motion:reduce) {
+  .openingFlight { visibility:visible }
+  .openingFlight > .cardBack, .shuffleLayer { display:none }
+}

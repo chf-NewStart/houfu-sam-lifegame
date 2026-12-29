@@ -32,6 +32,29 @@
     ${[0,90,180,270].map(a=>`<g transform="rotate(${a} 50 50)"><path d="m50 1-9 39L50 50l9-10Z" fill="#102131" stroke-width="1.8"/><path d="m50 1-9 39L50 50Z" fill="currentColor"/><path d="M59 40 78 22 60 41Z" stroke-width="3"/></g>`).join('')}
     <path d="M50 35 65 50 50 65 35 50Z" fill="#101c2b" stroke-width="2"/><path d="M50 41 59 50 50 59 41 50Z" fill="currentColor"/>
   </svg>`;
+  // A single hump, raised chin and long stride carry the silhouette at phone size.
+  // The folded silk sits over the saddlecloth, below the line of the hump.
+  const camel = `<svg class="caravanMark" aria-hidden="true" focusable="false" viewBox="0 0 104 90">
+    <defs>
+      <linearGradient id="silroOchre" x2=".24" y2="1">
+        <stop stop-color="#ffedbb"/><stop offset=".48" stop-color="#edbc6c"/>
+        <stop offset="1" stop-color="#d99b50"/>
+      </linearGradient>
+    </defs>
+    <path fill="#d7994f" d="M21 41l10 1-4 15q-1 3 1 8l4 13q5 1 5 6H27l-6-20-3-5zM53 42l8 2-4 17-6 17q4 2 4 6H44l1-6 5-21z"/>
+    <path d="M17 27C6 29 13 46 4 50Q3 56 2 58C10 56 11 48 12 39L17 33Z" fill="#ebba68"/>
+    <path fill="url(#silroOchre)" d="M12 34Q13 25 21 23C29 21 30 10 41 10S55 25 62 27C73 31 68 7 79 8L77 2Q83 2 85 7Q91 5 96 10L102 13Q104 17 100 19L92 18Q90 21 85 19C82 28 82 44 68 48L68 58Q68 62 71 66L77 79Q83 81 83 85H72L62 64Q59 62 60 58L58 49Q45 54 29 49L22 59Q21 63 17 65L10 79Q15 81 14 85H3L4 79L14 60Q16 57 17 49Q10 42 12 34Z"/>
+    <path fill="#ffde96" d="M59 35Q71 41 75 23Q78 10 83 11C77 15 81 36 69 42Q62 44 59 35Z"/>
+    <path fill="#56331e" d="M91 15l10 1-6 1zM85 10q4-2 5 1-3 4-5-1"/>
+    <path fill="#a9463d" d="M23 27L59 28L56 43L41 53L26 45Z"/>
+    <path fill="#f9d27c" d="M25 35L57 35L56 42L41 51L26 43Z"/>
+    <path fill="#176369" d="M27 33H55L54 40L41 48L28 41Z"/>
+    <path fill="#ffe1a0" d="M34 38L41 33L48 38L41 44Z"/>
+    <path fill="#8e4233" d="M24 24Q23 20 28 20H53Q58 20 57 24L56 34H26Z"/>
+    <path fill="#ef8162" d="M27 28H54Q59 30 54 33H27Q23 30 27 28"/>
+    <path fill="#fff3cb" d="M26 20H53C58 20 58 26 53 26H28L29 24H52Q54 23 52 22H28Q24 22 26 26Q20 23 26 20"/>
+    <path fill="#813226" d="M34 20H38V33H34ZM46 20H50V33H46Z"/>
+  </svg>`;
   // The six goods share a 40-unit drawing grid. Keep their silhouettes legible
   // at price-tag size and their original indices in saved games.
   // Use one silhouette per good. Keep dark interior markings thick enough
@@ -104,5 +127,5 @@
   const goods=[porcelain,glass,tea,spice,gemStone,silk];
   document.body.insertAdjacentHTML('afterbegin',`<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>${goods.join('')}</defs></svg>`);
   const gem = i => `<svg class="gem g${i}" aria-hidden="true" viewBox="-1 -1 42 42"><use href="#jewel${i}"/></svg>`;
-  window.Art={icon,gem,compass};
+  window.Art={icon,gem,compass,camel};
 })();

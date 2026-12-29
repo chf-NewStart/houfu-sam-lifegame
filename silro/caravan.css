@@ -1,0 +1,34 @@
+/* Keep the ornament inside the existing header, clear of the woven frame. */
+header h1:has(.caravanMark) {
+  flex: none;
+  gap: .27em;
+  padding-left: clamp(4px, 1vw, 12px);
+  padding-top: 2px;
+}
+header .caravanMark {
+  display: block;
+  flex: none;
+  width: 1.72em;
+  height: auto;
+  pointer-events: none;
+}
+@media (max-width: 570px) {
+  header h1:has(.caravanMark) { letter-spacing: .015em; gap: .18em; }
+}
+@media (min-width: 370px) and (max-width: 500px) {
+  header h1:has(.caravanMark) { margin-right: 3px; }
+  header:has(.caravanMark) nav { min-width: 0; }
+  :root header:has(.caravanMark) nav .navBtn { min-width: 27px; width: 9vw; }
+}
+@media (max-width: 369px) {
+  /* A two-line signature leaves the full row of controls tappable. */
+  header h1:has(.caravanMark) {
+    padding: 0 0 0 3px;
+    flex-direction: column;
+    font-size: 13px;
+    line-height: 1;
+    gap: 0;
+  }
+  header .caravanMark { width: 1.97em; }
+  :root:lang(en) header:has(.caravanMark) nav .mainBtn { padding-inline: 5px; }
+}

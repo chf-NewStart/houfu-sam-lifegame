@@ -13,25 +13,32 @@
   <meta property="og:image" content="https://lifegameproject.com/assets/arcade/silro.webp">
   <meta property="og:url" content="https://lifegameproject.com/silro/">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="sigil.png">
-  <link rel="apple-touch-icon" href="sigil.png">
+  <link rel="icon" href="sigil.png?v=16">
+  <link rel="apple-touch-icon" href="sigil.png?v=16">
   <link rel="stylesheet" href="game.css?v=15">
   <link rel="stylesheet" href="multiplayer.css">
+  <link rel="stylesheet" href="deal.css?v=16">
+  <link rel="stylesheet" href="pay.css?v=16">
+  <link rel="stylesheet" href="caravan.css?v=16">
+  <link rel="stylesheet" href="table.css?v=16">
   <script defer src="engine.js?v=13"></script>
   <script defer src="bot.js?v=14"></script>
-  <script defer src="art.js"></script>
+  <script defer src="art.js?v=16"></script>
   <script defer src="places.js?v=10"></script>
   <script defer src="faces.js"></script>
   <script defer src="analysis.js?v=13"></script>
   <script defer src="postgame.js?v=13"></script>
   <script defer src="strategy.js?v=13"></script>
-  <script defer src="lang.js?v=15"></script>
+  <script defer src="lang.js?v=16"></script>
   <script defer src="lang-names.js?v=15"></script>
   <script defer src="lang-review.js?v=15"></script>
-  <script defer src="lang-play.js?v=15"></script>
+  <script defer src="lang-play.js?v=16"></script>
   <script defer src="lang-coach.js?v=15"></script>
   <script defer src="lang-room.js?v=15"></script>
-  <script defer src="game.js?v=15"></script>
+  <script defer src="deal.js?v=16"></script>
+  <script defer src="pay.js?v=16"></script>
+  <script defer src="patrons.js?v=16"></script>
+  <script defer src="game.js?v=16"></script>
 </head>
 <body>
   <div class="shell">
@@ -55,6 +62,12 @@
   <audio data-coin src="coin.wav" preload="auto" hidden></audio>
   <audio data-coin src="coin-2.wav" preload="auto" hidden></audio>
   <audio data-coin src="coin-3.wav" preload="auto" hidden></audio>
+  <audio data-effect="card-slide" src="card-slide.wav" preload="auto" hidden></audio>
+  <audio data-effect="card-land" src="card-land.wav" preload="auto" hidden></audio>
+  <audio data-effect="shuffle" src="shuffle.wav" preload="auto" hidden></audio>
+  <audio data-effect="deal" src="deal.wav" preload="auto" hidden></audio>
+  <audio data-effect="silk-pay" src="silk-pay.wav" preload="auto" hidden></audio>
+  <audio data-effect="patron" src="patron.wav" preload="auto" hidden></audio>
   <div class="sr" role="status" aria-live="polite" id="announce"></div>
   <noscript>Turn on JavaScript to play SilRo.</noscript>
 </body>

@@ -1,0 +1,24 @@
+/* Keep the captured card in the market's styling context while it travels. */
+.silkPayment,.silkPayment *{pointer-events:none}
+.silkPayment{
+  position:fixed;inset:0;z-index:24;overflow:hidden;
+  isolation:isolate;direction:ltr;
+}
+.silkPayment .silkPurchase,.silkCoin,.silkPulse{
+  position:absolute;top:0;left:0;transform-origin:center;
+}
+.silkPayment .silkPurchase{
+  box-shadow:0 0 0 1.5px #ffe1a0,0 0 15px #ffb84c70,0 6px 12px #0009;
+}
+.silkCoin{filter:drop-shadow(0 2px 3px #030c1abf)}
+.silkCoin .chip{--tier:0;bottom:2%;height:90%}
+.silkPulse{
+  border:2px solid var(--light);border-radius:50%;
+  box-shadow:0 0 9px var(--edge),inset 0 0 7px var(--edge);
+}
+.silkTrail{position:absolute;inset:0}
+.silkTrail path{
+  fill:none;stroke:#ffe4a7;stroke-width:2.4;stroke-linecap:round;
+  stroke-dasharray:.32 1;filter:drop-shadow(0 0 3px #dc9a3e);
+}
+@media(prefers-reduced-motion:reduce){.silkPayment{display:none}}

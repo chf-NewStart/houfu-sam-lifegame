@@ -139,6 +139,9 @@
   // Human picks play directly in the touch handler. Bots act later, so
   // unlock Web Audio on a real tap and reuse the same three coin recordings.
   const clinks=document.querySelectorAll('audio[data-coin]');
+  const effects=new Map(Array.from(document.querySelectorAll('audio[data-effect]'),el=>[el.dataset.effect,el]));
+  const playing=new Set(), cues=new Set();
+  let spendingSilk=false, sentPayment;
   const botBuffers=new Map();
   let nextClink=0, audioContext, botGain, pickTimer;
   function prepareBotAudio(){
@@ -149,7 +152,7 @@
         botGain=audioContext.createGain();
         botGain.gain.value=.40;
         botGain.connect(audioContext.destination);
-        for(const clip of clinks){
+        for(const clip of [...clinks,...effects.values()]){
           if(!clip || clip.src.startsWith('file:')) continue;
           fetch(clip.src).then(r=>r.arrayBuffer())
             .then(data=>audioContext.decodeAudioData(data))
@@ -159,6 +162,35 @@
       }
       if(audioContext.state!=='running') audioContext.resume().catch(()=>{});
     } catch {} // Audio may be unavailable in a restricted browser.
+  }
+  function effect(name,wait=0){
+    if(!soundOn || document.hidden) return;
+    if(wait>0){
+      const id=setTimeout(()=>{cues.delete(id);effect(name);},wait);
+      cues.add(id);
+      return;
+    }
+    const clip=effects.get(name);
+    if(!clip) return;
+    const native=window.webkit?.messageHandlers?.coinClick;
+    if(native){native.postMessage(name);return;}
+    if(audioContext?.state==='running' && botBuffers.has(clip)){
+      const player=audioContext.createBufferSource();
+      player.buffer=botBuffers.get(clip);
+      player.connect(audioContext.destination);
+      player.onended=()=>playing.delete(player);
+      playing.add(player);
+      player.start();
+      return;
+    }
+    clip.currentTime=0;
+    clip.play().catch(()=>{});
+  }
+  function quietEffects(){
+    cues.forEach(clearTimeout);cues.clear();
+    for(const src of playing) src.stop();
+    playing.clear();
+    for(const clip of effects.values()) clip.pause();
   }
   function tokenSound(opponent=false){
     if(!soundOn) return;
@@ -299,11 +331,13 @@
     archive();
     close(); history=[]; priorities=[]; mode=level; take=zero(); cover=false;
     state=A.create(undefined,first,A.RULES,players);
-    save(); refresh();
+    save(); refresh(null,true);
   }
-  function refresh(dealt){
-    const dealTime=render(cover ? null : dealt);
+  function refresh(dealt,opening=false,payment=null){
+    if(opening) SilRoPatrons.clear();
+    const dealTime=render(cover ? null : dealt,cover ? null : payment,opening);
     announce();
+    if(opening) SilRoPatrons.begin(state,view(),local()&&!online,effect,button);
     if(state.over) {
       if(!dealTime) result();
       else {
@@ -325,6 +359,12 @@
     }
   }
   let patronTurn;
+  function purchaseFlight(action){
+    if(action.type!=='buy' || !active()) return null;
+    const c=find(state,action.id);
+    const n=A.payment(me(),c)?.[5];
+    return n ? SilRoPay.capture(c,n) : null;
+  }
   function play(action){
     if(active() && state.rules>=6 && !action.patron){
       const options=A.eligiblePatrons(state,action);
@@ -338,11 +378,13 @@
     }
     if(online){
       if(active()){
+        sentPayment={ply:state.ply,id:action.id,flight:purchaseFlight(action)};
         close();
         online.send('move',action);
       }
       return;
     }
+    const payment=purchaseFlight(action);
     close();
     const human=active(), silkBefore=state.bank[5];
     const autoTake=action.type==='take' && !action.take.every((v,i)=>v===take[i]);
@@ -350,12 +392,13 @@
     if(human && priorities.length && practiceFocus()?.ask) priorities.push({ply:state.ply,kind:'skip'});
     advance(action);
     if(human){
-      if(state.bank[5]!==silkBefore || autoTake) tokenSound();
+      if((action.type!=='buy' && state.bank[5]!==silkBefore) || autoTake) tokenSound();
     }else opponentSounds(action,state.bank[5]!==silkBefore);
     cover=local() && !state.over;
     take=zero();
     buzz(state.over && (state.winner===0 || local())?'win':'play');
-    save(); refresh(replacement());
+    save(); refresh(replacement(),false,payment);
+    if(human && action.type==='buy' && state.bank[5]!==silkBefore) effect('silk-pay',payment&&!cover?215:0);
   }
   // Room snapshots contain public moves and only this device's private cards.
   // Only a finished game includes the seed needed for a full replay.
@@ -366,18 +409,23 @@
     state=match.state;
     history=match.events;
     const last=history.at(-1);
+    const opening=state.ply===0 && (!before || before.over || before.ply>0);
     const justPlayed=before && !before.over && state.ply===before.ply+1;
-    let dealt;
+    let dealt,payment;
     if(justPlayed){
       const old=new Set(before.rows.flat().map(c=>c?.id));
       dealt=state.rows.flat().find(c=>c && !old.has(c.id))?.id;
       if(last.seat!==view()) opponentSounds(last.action,last.gold);
-      else if(last.gold) tokenSound();
+      else if(last.action.type==='buy' && last.gold){
+        if(sentPayment?.id===last.action.id && sentPayment.ply===before.ply) payment=sentPayment.flight;
+      }else if(last.gold) tokenSound();
     }
+    sentPayment=null;
     take=zero();
     if(sheet.open && (!sheet.matches('.roomMenu,.recap,.roomHistory') || state.over || before?.over)) close();
     if(state.over) archive();
-    refresh(dealt);
+    refresh(dealt,opening,payment);
+    if(justPlayed && last.seat===view() && last.action.type==='buy' && last.gold) effect('silk-pay',payment?215:0);
   }
   // A purchase from a reserve and a blind draw leave every open slot intact.
   function replacement(){
@@ -478,7 +526,7 @@
     if(!c || c.id!==dealt || matchMedia('(prefers-reduced-motion: reduce)').matches) return card(c);
     return `<div class="flip" data-tier="${c.tier}"><span aria-hidden="true" class="cardBack">${backArt(c.tier)}</span>${card(c)}</div>`;
   }
-  function dealFromDeck(){
+  function dealFromDeck(delay=0){
     const flight=$('#market .flip');
     if(!flight) return 0;
     // Measure the final slot before moving it. Each responsive layout has its own gap.
@@ -488,6 +536,7 @@
     const ms=450+Math.round(38*Math.abs(dx)/slot.width);
     flight.style.setProperty('--origin',dx+'px');
     flight.style.setProperty('--travel',ms+'ms');
+    flight.style.setProperty('--deal-wait',delay+'ms');
     const land=event=>{
       if(event.target===flight && event.animationName==='dealFromDeck'){
         flight.replaceWith(flight.querySelector('.card'));
@@ -496,7 +545,9 @@
     flight.addEventListener('animationend',land);
     flight.addEventListener('animationcancel',land);
     flight.classList.add('dealing');
-    return ms;
+    effect('card-slide',delay);
+    effect('card-land',delay+ms-75);
+    return delay+ms;
   }
   function routes(){
     $('#routes').innerHTML=join(state.charters,(c,i)=>button('route '+i,
@@ -518,7 +569,7 @@
     });
     const hand=button('stats '+seat,`
         <span class="labels"><span></span><span>Tokens <small>${sum(p.tokens)}/10</small></span><span>Discounts</span></span>
-        ${join(p.tokens,(v,i)=>`<span class="column color${i}">${gem(i)}<b class="coin ${v?'':'none'}">${v}</b><b class="discount ${p.bonus[i]?'':'none'}">${p.bonus[i]|| (i===5?'–':0)}</b></span>`)}`,
+        ${join(p.tokens,(v,i)=>`<span class="column color${i}${viewer&&i===5&&v?' hasSilk':''}">${gem(i)}<b class="coin ${v?'':'none'}">${v}</b><b class="discount ${p.bonus[i]?'':'none'}">${p.bonus[i]|| (i===5?'–':0)}</b></span>`)}`,
         'inventory',false,'Tokens '+(list(p.tokens)||'none')+'. Discounts '+(list(p.bonus)||'none')+'. View collection');
     return `<div class="player panel ${now?'current':''}">${header}${hand}<div class="reserves">
       ${button('stats '+seat,`<span class="rLabel">Reserved</span><span class="rCount">${icon('reserve')}${p.reserved.length}</span>`,'reservedBtn',false,'View '+names(seat)+' reserved cards, '+p.reserved.length)}
@@ -530,6 +581,7 @@
   function choose(i){
     if(i===5) return silk();
     if(!active() || !state.bank[i]) return;
+    if(spendingSilk) clearSilk();
     if(take[i]){
       take[i] = sum(take)===1 && state.bank[i]>=4 ? 2 : 0;
     } else {
@@ -551,7 +603,7 @@
       'token color'+i+(take[i]?' selected':''),!n || !active(),label);
   }
   function renderBank(){
-    const choosing=sum(take)>0;
+    const choosing=sum(take)>0 || spendingSilk;
     const pass=active() && A.moves(state)[0]?.type==='pass';
     const bank=$('#bank');
     bank.className='panel'+(choosing?' choosing':state.over || pass?' finished':'');
@@ -559,6 +611,19 @@
       `<div class="bankTitle"><h2>Token bank</h2><span>${active()?'Take 3 different<br>or 2 alike from 4+':turnLabel()}</span></div>`;
     const control=choosing ? `<div class="takeButtons">${button('cancel',icon('close'),'cancel',false,'Clear selection')}${button('take',validTake()?'Take goods':sum(take)===1 && take.some((v,i)=>v && state.bank[i]>=4)?'2 alike or 3 different':sum(take)===1?'Pick 2 more colors':'Pick 1 more color','mainBtn',!validTake())}</div>` : base;
     bank.innerHTML=`<div class="bankControl">${control}</div><div class="pool">${join(state.bank,coinStack)}</div>`;
+    const silkButton=bank.querySelector('[data-do="chip 5"]');
+    silkButton.setAttribute('aria-pressed',String(spendingSilk));
+    if(spendingSilk){
+      silkButton.classList.add('silkArmed');
+      const inReserve=me().reserved.some(canSpendSilk);
+      const prompt=!me().tokens[5] ? state.bank[5]?'Reserve a card to get silk':'No silk left in the bank' :
+        state.rows.flat().some(canSpendSilk)?'Tap a gold outline to buy':
+        inReserve?'Buy from reserve':'No card needs your silk yet';
+      bank.querySelector('.bankControl').innerHTML=`<div class="takeButtons silkAction">
+        ${button('cancel',icon('close'),'cancel',false,'Clear selection')}
+        ${inReserve && prompt==='Buy from reserve'?button('stats '+view(),gem(5)+prompt,'silkPrompt'):`<span class="silkPrompt" role="status">${gem(5)}${prompt}</span>`}
+      </div>`;
+    }
   }
   function quote(comment,sameSpeaker=false,explain=false){
     if(!talkOn || !comment || comment.rank<4) return '';
@@ -670,10 +735,12 @@
     $('#log').innerHTML=button('history',`<span class="logHead">${icon('time')}<span>Move history</span>${icon('next')}</span><span class="logs">${list}</span>`,'panel history'+(remark?' chatting':''),false,'Move history');
   }
   const marketHeaders=join(['A','B','C','D'],letter=>`<span class="marketLetter">${letter}</span>`);
-  function render(dealt){
+  function render(dealt,payment,opening){
+    SilRoDeal.clear(); SilRoPay.clear(); quietEffects();
+    spendingSilk=false;
     const stage=phaseNames[phase(state)];
     $('header').innerHTML=`
-      <h1><a class="arcadeHome" href="/#arcade" aria-label="Back to the arcade" title="Back to the arcade">${compass}<span data-brand translate="no">${lang.brand}</span></a></h1>
+      <h1><a class="arcadeHome" href="/#arcade" aria-label="Back to the arcade" title="Back to the arcade">${Art.camel}<span data-brand translate="no">${lang.brand}</span></a></h1>
       <div class="round">${button('phase',`<small>Round ${state.round}</small><b>${stage}${icon('next')}</b>`,'phaseButton',false,'Round '+state.round+', '+stage+'. Show phase tips')}<span>${icon('trophy')} Goal ${state.target}</span></div>
       <nav>${button('sound',icon(soundOn?'sound':'mute'),'navBtn',false,soundLabel())}
       ${online?`<span class="onlineTurn ${active()?'mine':''}">${turnLabel()}</span>`:
@@ -682,7 +749,8 @@
       ${button('rules',icon('rules')+'<span>Rules</span>','navBtn',false,'Rules')}
       ${online ? button('room',icon('person')+'<span>Room</span>','mainBtn') :
         button('new',icon('plus')+'<span>New game</span>','mainBtn',false,'New game')}</nav>`;
-    routes();
+    if(state.ply>=state.players.length || cover || state.over) SilRoPatrons.clear();
+    if(!SilRoPatrons.pending) routes();
     $('#market').innerHTML=marketHeaders+join([3,2,1],t=>deck(t)+join(state.rows[t-1],c=>marketCard(c,dealt)));
     $('.shell').dataset.players=state.players.length;
     const order=seatOrder();
@@ -693,7 +761,9 @@
     });
     renderBank(); renderLog();
     suggestion=null;
-    return dealt ? dealFromDeck() : 0;
+    if(opening) return SilRoDeal.deal(effect);
+    const travel=payment ? SilRoPay.fly(payment) : 0;
+    return Math.max(travel,dealt ? dealFromDeck(Math.max(0,travel-300)) : 0);
   }
 
   function reserveLabel(){
@@ -733,9 +803,41 @@
     modal('Tier '+roman[tier],`<div class="deckPreview">${deck(tier)}</div><p>Reserve the next face-down card from this deck. Only you can see it in your reserve. ${state.bank[5]?'You also get one silk token.':'The bank has no silk left.'}</p>
       ${button('blind '+tier,me().reserved.length<3?reserveLabel():'Reserve full','mainBtn wide',!active() || me().reserved.length>=3)}`);
   }
+  function canSpendSilk(c){
+    return !!(c && active() && A.payment(me(),c)?.[5] &&
+      (state.rows[c.tier-1].includes(c) || me().reserved.includes(c)));
+  }
+  function clearSilk(){
+    spendingSilk=false;
+    document.querySelectorAll('.silkTarget,.silkArmed').forEach(el=>{
+      el.classList.remove('silkTarget','silkArmed');
+      const check=el.querySelector('.ready');
+      if(check) check.innerHTML=icon('check');
+    });
+  }
+  function markSilk(root){
+    for(const el of root.querySelectorAll('[data-do^="card "]')){
+      const c=find(state,el.dataset.do.split(' ')[1]);
+      if(!canSpendSilk(c))continue;
+      el.classList.add('silkTarget');
+      const ready=el.querySelector('.ready');
+      if(ready){
+        const due=A.payment(me(),c)[5];
+        ready.innerHTML=gem(5)+(due>1?'<b>'+due+'</b>':'');
+      }
+    }
+  }
   function silk(){
-    modal('Silk · Wild',`<div class="bigGold">${gem(5)}</div><p>Reserve a card to collect one silk token while supplies last. Each silk token pays for any one missing good. You can’t take silk directly.</p>
-      ${line('In the bank',state.bank[5])}${line('In your hand',me().tokens[5])}${button('close','Got it','mainBtn wide')}`);
+    if(!active())return;
+    take=zero();
+    if(spendingSilk) clearSilk();
+    else{
+      spendingSilk=true;
+      if(me().tokens[5])$('#home .column.color5').classList.add('silkArmed');
+      markSilk($('#market'));markSilk($('#home'));
+      if(me().reserved.some(canSpendSilk))$('#home .reservedBtn').classList.add('silkTarget');
+    }
+    renderBank();
   }
   function patronRule(){
     return state.rules>=6 ? 'Claim one eligible patron for free at the end of your turn. If several qualify, choose one. Claimed patrons are not replaced.' :
@@ -764,6 +866,7 @@
       ${join(p.charters,c=>line(c.name,award(c.points)))||'<p>No patrons won.</p>'}
       ${smallTitle('Purchased · '+p.bought.length)}
       ${p.bought.length?`<div class="collection">${join([...p.bought].reverse(),c=>card(c,false))}</div>`:'<p>No purchases yet.</p>'}`);
+    if(spendingSilk && seat===view())markSilk(sheet);
   }
   // The opening deal and ordered actions are sufficient to reconstruct every
   // legal position without storing the entire board hundreds of times.
@@ -1055,10 +1158,18 @@
     if(event.target.closest('.friendLink')){sheet.close();return;}
     const b=event.target.closest('button[data-do]');
     if(!b || b.disabled || cover && b.dataset.do!=='ready') return;
-    const [op,id]=b.dataset.do.split(' '), i=Number(id);
+    const wallet=event.target.closest('#home .column.color5');
+    const [op,id]=(wallet&&active()?'chip 5':b.dataset.do).split(' '), i=Number(id);
     if(op!=='sound') prepareBotAudio();
     buzz('select');
+    if(op!=='sound' && op!=='draw'){
+      SilRoPatrons.clear();SilRoDeal.clear();
+    }
+    if(spendingSilk && !['cancel','card','chip','sound','close'].includes(op) && !(op==='stats'&&i===view())){
+      clearSilk();renderBank();
+    }
     switch(op){
+      case 'draw': SilRoPatrons.draw(i);break;
       case 'close': close(); break;
       case 'phase': phaseGuide(); break;
       case 'sound':
@@ -1067,11 +1178,14 @@
         b.innerHTML=icon(soundOn?'sound':'mute');
         b.setAttribute('aria-label',soundLabel());
         if(soundOn){ prepareBotAudio(); tokenSound(); }
-        else clearTimeout(pickTimer);
+        else {
+          clearTimeout(pickTimer);quietEffects();clinks.forEach(clip=>clip.pause());
+          window.webkit?.messageHandlers?.coinClick?.postMessage('mute');
+        }
         break;
       case 'ready': cover=false; close(); render(replacement()); break;
       case 'chip': choose(i);break;
-      case 'cancel': take=zero(); renderBank(); break;
+      case 'cancel': take=zero(); clearSilk(); renderBank(); break;
       case 'take': if(validTake()) submit({type:'take',take}); break;
       case 'give': {
         const total=me().tokens[i]+(pending.take?.[i]||(!pending.take && i===5 && state.bank[5]?1:0));
@@ -1081,7 +1195,14 @@
       }
       case 'resetgive': give=zero(); returns(); break;
       case 'return': confirmMove({...pending,give});break;
-      case 'card': inspect(find(state,id)); break;
+      case 'card': {
+        const c=find(state,id);
+        if(!c)break;
+        const buy=spendingSilk && canSpendSilk(c);
+        if(spendingSilk){clearSilk();renderBank();}
+        if(buy)submit({type:'buy',id});else inspect(c);
+        break;
+      }
       case 'buy': case 'reserve': submit({type:op,id});break;
       case 'deck': blind(i); break;
       case 'blind': submit({type:'blind',tier:i});break;
@@ -1171,7 +1292,7 @@
     if(e.clientX<r.left || e.clientY<r.top || e.clientX>r.right || e.clientY>r.bottom) close();
   });
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape' && !sheet.open && state){take=zero();renderBank();}
+    if(e.key==='Escape' && !sheet.open && state){take=zero();clearSilk();renderBank();}
   });
   if(online){
     online.mount(showOnlineGame,prepareBotAudio,moves,saveArchived);

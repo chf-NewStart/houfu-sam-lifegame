@@ -30,6 +30,7 @@
     namePattern = new RegExp('(^|[^A-Za-z])('+Array.from(names.keys()).sort((a,b)=>b.length-a.length).join('|')+')(?![A-Za-z])','g');
   }
   function terms(s) {
+    s=s.replace(/\breserved (Porcelain|Tea|Gem|Spices|Glass) #(\d+)/g,(_,good,n)=>tr('Reserved')+' '+tr(good)+' #'+n);
     s=s.replace(/\bLv ([123])\b/g,(_,n)=>tr('Tier '+'I'.repeat(Number(n))));
     return namePattern?s.replace(namePattern,(_,gap,word)=>gap+names.get(word)[index]):s;
   }
