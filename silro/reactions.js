@@ -1,4 +1,4 @@
-// Only friends tables supply a network sender. Expressions live on the portrait.
+// Only friends tables supply a network sender. The bar never writes to move history.
 window.SilRoReactions = (room, send) => {
   'use strict';
   const faces = {
@@ -82,18 +82,21 @@ window.SilRoReactions = (room, send) => {
     picker.style.left = Math.round(left)+'px';
     picker.style.top = Math.round(Math.max(6,r.top-picker.offsetHeight-9))+'px';
   }
+  function expressionPortrait(id,kind){
+    const circle = make('span','portrait');
+    circle.innerHTML = Art.face(id);
+    circle.firstElementChild.innerHTML = SilRoExpression(id,kind);
+    return circle;
+  }
   function previews(){
     const id = room.portraits[room.seat];
     if(picker.dataset.portrait===String(id))return;
     picker.dataset.portrait = id;
     for(const button of picker.querySelectorAll('.reactionChoice')){
       const kind = button.dataset.reaction;
-      const circle = make('span','portrait');
-      circle.innerHTML = Art.face(id);
-      circle.firstElementChild.innerHTML = SilRoExpression(id,kind);
       const label = make('span','reactionLabel');
       label.textContent = faces[kind];
-      button.replaceChildren(circle,label);
+      button.replaceChildren(expressionPortrait(id,kind),label);
     }
   }
   function close(refocus=false){
@@ -119,6 +122,29 @@ window.SilRoReactions = (room, send) => {
   });
   addEventListener('resize',position);
   addEventListener('scroll',position,{passive:true});
+  // The latest face gets two seconds in the bar. A new turn can replace the
+  // entire log immediately, without an old timer restoring stale move text.
+  let line;
+  function clearLine(){
+    if(!line)return;
+    clearTimeout(line.timer);
+    line.node.remove();
+    line=null;
+  }
+  function showLine(seat,entry){
+    clearLine();
+    const slot = toggle.parentElement?.querySelector('.logs:has(.entry),.coachHistory,.priorityQuestion');
+    if(!slot || !entry.avatar)return;
+    const node = make('span','reactionLine');
+    node.setAttribute('aria-hidden','true'); // The status region already speaks this.
+    const name = document.createElement('bdi');
+    name.translate = !send;
+    name.textContent = entry.avatar.closest('.who').querySelector('.identity b').textContent;
+    const id = room.portraits[seat];
+    node.append(name,expressionPortrait(id,entry.kind));
+    slot.append(node);
+    line = {entry,node,id,timer:setTimeout(clearLine,2000)};
+  }
   // Reattach only the current expression after a move or a portrait change.
   // Keep the original timer, even when the portrait element gets replaced.
   function paint(seat){
@@ -127,7 +153,12 @@ window.SilRoReactions = (room, send) => {
     if(!avatar || avatar===entry.avatar)return;
     entry.avatar = avatar;
     const starter = !!avatar.closest('.who').querySelector('.firstPlayer');
-    avatar.innerHTML = SilRoExpression(room.portraits[seat],entry.kind,starter);
+    const id = room.portraits[seat];
+    avatar.innerHTML = SilRoExpression(id,entry.kind,starter);
+    if(line?.entry===entry && id!==line.id){
+      line.id=id;
+      line.node.lastElementChild.replaceWith(expressionPortrait(id,entry.kind));
+    }
   }
   function refresh(){
     for(const seat of visible.keys())paint(seat);
@@ -136,6 +167,7 @@ window.SilRoReactions = (room, send) => {
   function remove(seat){
     const entry = visible.get(seat);
     if(!entry)return;
+    if(line?.entry===entry)clearLine();
     clearTimeout(entry.timer);
     entry.pulse?.cancel();
     entry.avatar?.querySelector('.reactionFace')?.remove();
@@ -147,6 +179,7 @@ window.SilRoReactions = (room, send) => {
     const entry = {kind,bot,timer:setTimeout(()=>remove(seat),3000)};
     visible.set(seat,entry);
     paint(seat);
+    showLine(seat,entry);
     // Float up once on arrival. Repainting the table only restores the expression.
     if(!reducedMotion.matches){
       entry.pulse = entry.avatar?.closest('.portrait')?.animate?.([
@@ -198,6 +231,7 @@ window.SilRoReactions = (room, send) => {
       show(seat,kind,true);
     },
     attach(log,withBots){
+      clearLine();
       const setting=picker.querySelector('.botReactions');
       if(withBots && !setting)picker.insertAdjacentHTML('beforeend',botSwitch());
       if(!withBots)setting?.remove();
