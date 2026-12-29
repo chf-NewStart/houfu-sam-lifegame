@@ -23,7 +23,7 @@
   let rev,stage='loading',name=read('nickname')||'',notice='',error='',timer,delay=1400,epoch=0,failures=0;
   let draw,unlock,showHistory,archiveLast;
   const api=window.SilRoRoom={
-    names:[],bots:[],seat:-1,busy:false,send,
+    names:[],bots:[],ready:[],seat:-1,busy:false,send,
     mount(update,onGesture,history,archive){
       draw=update;unlock=onGesture;showHistory=history;archiveLast=archive;
       if(roomFromHash && !room){stage='closed';error='This invitation is incomplete.'}
@@ -91,7 +91,7 @@
   function closeRoom(message){
     clearTimeout(timer);token=null;
     save(room,null);if(read('lastRoom')===room)save('lastRoom',null);
-    $('#sheet').close();table.hidden=true;
+    $('#sheet').close();table.hidden=true;window.SilRoTurns.clear();
     stage='closed';error='';notice=message;status('');render();
   }
   function update(data){
@@ -108,6 +108,7 @@
     }
     if(data.lastFinished)archiveLast({...data.lastFinished,mySeat:data.seat});
     rev=data.rev;api.seat=data.seat;api.names=data.names;api.bots=data.bots||[];
+    api.ready=data.ready||[];
     api.portraits=window.SilRoLobby.seatPortraits(api.names.length,api.bots);
     if(data.status==='closed'){closeRoom(data.seat===-1?'You left the table.':'The host closed this room.');return}
     save('lastRoom',room);
@@ -115,7 +116,8 @@
     if(data.status==='lobby'){
       delay=1250;stage='waiting';render();
     }else{
-      delay=data.status==='finished'?2200:data.state.turn===api.seat?3500:1250;
+      delay=data.status==='finished'?1000:data.state.turn===api.seat?3500:1250;
+      data.opening=stage==='waiting';
       stage='board';lobby.hidden=true;lobby.replaceChildren();table.hidden=false;
       draw(data);
     }
@@ -170,7 +172,8 @@
       table.inert=true;status(op==='move'?'Sending move…':'Updating room…');
     }else render();
     try{
-      const extra=op==='move'?{action:value}:op==='bots'?{bots:value}:op==='create'||op==='join'?{name}:undefined;
+      const extra=op==='move'?{action:value}:op==='again'?{ready:value!==false}:
+        op==='bots'?{bots:value}:op==='create'||op==='join'?{name}:undefined;
       const data=await request(op,extra);
       api.busy=false;update(data);
     }catch(e){

@@ -154,7 +154,7 @@
   const smallTitle = text => `<h3>${text}</h3>`;
   let saveWarning=false;
   let mode='standard', botLevels=null, state, history=[], take=zero(), timer, pending, give=zero(), suggestion, settings, cover=false;
-  let dealing=false, queuedRoomMatch=null;
+  let dealing=false, queuedRoomMatch=null, playingRoomTurn=false;
   const coachKey='silro-coach';
   const talkKey='silro-bot-comments';
   let talkOn=true;
@@ -426,6 +426,7 @@
       return;
     }
     beginTurn(dealTime);
+    return dealTime;
   }
   function beginTurn(dealTime){
     announce();
@@ -498,45 +499,90 @@
   }
   // Room snapshots contain public moves and only this device's private cards.
   // Only a finished game includes the seed needed for a full replay.
-  function showOnlineGame(match){
-    // A friend using reduced motion can move while this device is dealing.
-    // Present the latest server snapshot once our cards have landed.
-    if(dealing){queuedRoomMatch=match;return;}
-    clearTimeout(timer);
+  async function showRoomPlay(last,payment){
+    const {seat,action,card:c,charter}=last;
+    const kind=action.type;
+    if(seat!==view()) opponentSounds(action,last.gold);
+    if(payment){
+      // Our silk animation already carries the card. Finish it before
+      // awarding a patron so that the two arrivals never overlap.
+      const ms=SilRoPay.fly(payment);
+      await new Promise(resolve=>setTimeout(resolve,ms));
+    }else{
+      const blind=kind==='blind';
+      const source=blind?$('#market [data-do="deck '+action.tier+'"]'):
+        c && ($('#market [data-do="card '+c.id+'"]') || $('.who[data-do="stats '+seat+'"]').closest('.player').querySelector('.reservedBtn'));
+      const tile=blind?'<div class="cardBack">'+backArt(action.tier)+'</div>':c?card(c,false):'';
+      if(tile)effect('card-slide');
+      await SilRoTurns.show(seat,kind,source,tile,moveText({...last,charter:null},true));
+    }
+    if(!charter || $('.shell').hidden)return;
+    const i=state.charters.findIndex(item=>item.id===charter.id);
+    const noble=`<div class="roomNoble"><span class="seal patronFace">${Art.face(charter.art)}</span>
+      <b>${charter.name}</b>${award(charter.points)}${discountCards(charter.cost)}</div>`;
+    effect('patron');
+    await SilRoTurns.show(seat,'patron',$('#routes [data-do="route '+i+'"]'),noble,
+      `<strong>${names(seat)}</strong> <span>won a patron</span>`);
+  }
+  async function showOnlineGame(match){
+    // Preserve the current animation. A newer poll also carries the intervening
+    // public boards, so we can resume at exactly the next unseen move.
+    if(dealing || playingRoomTurn){queuedRoomMatch=match;return;}
     const before=state;
+    if(before?.over && match.state.over && before.seed===match.state.seed){
+      const panel=sheet.querySelector('.rematch');
+      if(panel)panel.innerHTML=rematchControls();
+      renderBank();
+      return;
+    }
+    clearTimeout(timer);
     mode='local'; botLevels=null;
-    // Bot replies arrive atomically. Show each transition once, respecting
-    // the opening deal and catching up directly on a mid-game reload.
-    const nextPly=before && !before.over ? before.ply+1 : 0;
-    const step=match.steps?.find(s=>s.ply===nextPly);
-    state=step || match.state;
-    history=step ? match.events.slice(0,step.ply) : match.events;
-    const last=history.at(-1);
-    const opening=state.ply===0 && (!before || before.over || before.ply>0);
-    const justPlayed=before && !before.over && state.ply===before.ply+1;
+    const continuing=before && !before.over;
+    const frames=match.frames||match.steps||[];
+    const step=continuing?frames.find(s=>s.ply===before.ply+1):
+      (match.opening || before?.over ? frames : match.steps)?.find(s=>s.ply===0);
+    const next=step || match.state;
+    const last=match.events[next.ply-1];
+    const opening=next.ply===0 && (!continuing || before.ply>0);
+    const justPlayed=continuing && next.ply===before.ply+1;
+    if(sheet.open && (!sheet.matches('.roomMenu,.recap,.roomHistory') || next.over || before?.over)) close();
+    queuedRoomMatch=step?match:null;
     let dealt,payment;
     if(justPlayed){
       const old=new Set(before.rows.flat().map(c=>c?.id));
-      dealt=state.rows.flat().find(c=>c && !old.has(c.id))?.id;
-      if(last.seat!==view()) opponentSounds(last.action,last.gold);
-      else if(['buy','reserve'].includes(last.action.type) && last.gold){
-        if(sentPayment?.id===last.action.id && sentPayment.ply===before.ply) payment=sentPayment.flight;
-        if(last.action.type==='reserve') tokenSound();
-      }else if(last.gold) tokenSound();
+      dealt=next.rows.flat().find(c=>c && !old.has(c.id))?.id;
+      if(last.seat===view()){
+        if(sentPayment?.id===last.action.id && sentPayment?.ply===before.ply) payment=sentPayment.flight;
+        if(last.gold && last.action.type!=='buy') tokenSound();
+        if(last.charter && last.gold && last.action.type==='buy') effect('silk-pay',payment?215:0);
+      }
+      if(last.seat!==view() || last.charter){
+        playingRoomTurn=true;
+        $('.shell main').inert=true;
+        try{await showRoomPlay(last,payment);}
+        finally{playingRoomTurn=false;}
+        if($('.shell').hidden)return;
+        payment=null;
+      }
     }
+    state=next;
+    history=step ? match.events.slice(0,step.ply) : match.events;
     sentPayment=null;
     take=zero();
-    if(sheet.open && (!sheet.matches('.roomMenu,.recap,.roomHistory') || state.over || before?.over)) close();
     if(state.over) archive();
-    if(step && opening) queuedRoomMatch=match;
-    refresh(dealt,opening,payment);
-    if(step && !opening){
-      const delay=window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:550;
-      timer=setTimeout(()=>{
-        if(state===step && !$('.shell').hidden) showOnlineGame(match);
-      },delay);
+    const travel=refresh(dealt,opening,payment);
+    if(justPlayed && last.seat===view() && !last.charter && last.action.type==='buy' && last.gold) effect('silk-pay',payment?215:0);
+    if(opening)return;
+    if(travel && !state.over && state.turn!==view()){
+      playingRoomTurn=true;
+      await new Promise(resolve=>setTimeout(resolve,travel+60));
+      playingRoomTurn=false;
     }
-    if(justPlayed && last.seat===view() && last.action.type==='buy' && last.gold) effect('silk-pay',payment?215:0);
+    if(queuedRoomMatch && !$('.shell').hidden){
+      const queued=queuedRoomMatch;
+      queuedRoomMatch=null;
+      showOnlineGame(queued);
+    }
   }
   // A purchase from a reserve and a blind draw leave every open slot intact.
   function replacement(){
@@ -722,7 +768,7 @@
     const pass=active() && A.moves(state)[0]?.type==='pass';
     const bank=$('#bank');
     bank.className='panel'+(choosing?' choosing':state.over || pass?' finished':'');
-    const base=pass?button('pass','Pass turn','mainBtn'):state.over?button('result','See results','mainBtn'):
+    const base=pass?button('pass','Pass turn','mainBtn'):state.over?button('result',online?'Rematch':'See results','mainBtn'):
       `<div class="bankTitle"><h2>Token bank</h2><span>${active()?'Take 3 different<br>or 2 alike from 4+':turnLabel()}</span></div>`;
     const control=choosing ? `<div class="takeButtons">${button('cancel',icon('close'),'cancel',false,'Clear selection')}${button('take',validTake()?'Take goods':sum(take)===1 && take.some((v,i)=>v && state.bank[i]>=4)?'2 alike or 3 different':sum(take)===1?'Pick 2 more colors':'Pick 1 more color','mainBtn',!validTake())}</div>` : base;
     bank.innerHTML=`<div class="bankControl">${control}</div><div class="pool">${join(state.bank,coinStack)}</div>`;
@@ -1172,6 +1218,13 @@
     writeArchive();
     redrawMatches('star '+i,sheet.querySelector('.savedList').scrollTop);
   }
+  function logEntry(e){
+    // Use the public event itself, never the new occupant of its market slot.
+    const art=online && e.card?`<span class="logArt" aria-hidden="true">${Art.place(e.card.art)}</span>`:'';
+    const patron=online && e.charter?`<span class="logSeal" aria-hidden="true">${Art.face(e.charter.art)}</span>`:'';
+    const comment=online||coaching?'':quote(e.comment,e.before.turn===e.comment?.seat,true);
+    return `<div class="logRow"><small>${online?e.round:e.before.round}</small>${art}<div>${moveText(e)}${comment}</div>${patron}</div>`;
+  }
   function moves(only=false,back=null){
     readArchive();
     matchFilter=back?.filter??'all';matchLimit=back?.limit??20;matchOnly=only===true;
@@ -1185,7 +1238,7 @@
         <input type="file" accept=".json,application/json" hidden id="restoreFile">
       </div>
       <p id="backupStatus" role="status" class="note"></p>`;
-    const recent=state && !matchOnly ? join([...history].reverse(),e=>`<div class="logRow"><small>${online?e.round:e.before.round}</small><div>${moveText(e)}${online||coaching?'':quote(e.comment,e.before.turn===e.comment?.seat,true)}</div></div>`) : '';
+    const recent=state && !matchOnly ? join([...history].reverse(),logEntry) : '';
     const now=!online && !matchOnly?`${smallTitle('Current game')}<div class="btns copyRow">${history.length?button('review -1','Review this game','mainBtn'):''}${copyButton('now')}</div>
       <p class="note">Paste into chat for coaching. Includes the table and moves.</p>`:'';
     const talk=local()||matchOnly?'':button('talk',`<span><b>Bot comments</b><small>Show reactions to both sides’ moves</small></span>
@@ -1224,7 +1277,7 @@
     showFrame(index<0?reviewing.entries.length:0);
   }
   const analysisButton=()=>button('analysis',icon('chart')+'Game analysis','quiet wide');
-  const rewatchButton=()=>button('rewatch',icon('play')+'Rewatch','quiet');
+  const rewatchButton=()=>button('rewatch',icon('play')+(online?'Watch replay':'Rewatch'),'quiet');
   function quickRead({edge,move,moment,next}){
     return `<div class="quickRead" aria-label="Game summary"><p>${edge}</p>
       ${move?`<p><b>Move #${move}</b> ${moment}</p>`:''}
@@ -1557,16 +1610,27 @@
   function arcadeExit(){
     return `<a class="link wide arcadeExit" href="/#arcade">${icon('back')}Back to the arcade</a>`;
   }
+  function rematchControls(){
+    const {ready,names:players,bots}=online;
+    const mine=ready.includes(view());
+    const people=players.slice(0,players.length-bots.length);
+    const list=people.filter((_,seat)=>ready.includes(seat)!==mine)
+      .map(n=>'<bdi translate="no">'+n+'</bdi>').join(', ');
+    const status=ready.length?`<div class="waitingLine"><b>${ready.length} / ${people.length}</b>
+      <span><span>${mine?'Waiting for':'Ready to play'}</span> · ${list}</span></div>`:'';
+    return status+(mine?button('cancelAgain','Cancel request','quiet wide'):
+      button('again',ready.length?'Accept rematch':'Rematch','mainBtn wide'));
+  }
   function result(){
     const winner=state.winner;
     const title=winner===-1?(state.winners.length===state.players.length?'A draw':state.winners.map(names).join(' & ')+' tie'):winner===view()&&(!local()||online)?'You won!':names(winner)+' wins';
     const high=Math.max(...state.players.map(p=>p.score));
-    const match=replay(-1);
-    const {summary}=window.SilRoReport(match,online?view():0,gameNames(match.game),ports,online?view():undefined,boardLabels);
+    const match=!online && replay(-1);
+    const summary=match && window.SilRoReport(match,0,gameNames(match.game),ports,undefined,boardLabels).summary;
     modal(title,`<p>Round ${state.round} · ${state.players.filter(p=>p.score===high).length>1?'Ties favor fewer purchased cards.':'Final scores'}</p>
       ${join(state.players,(p,i)=>line(names(i)+' · '+count(p.bought.length,'card')+' · '+count(p.charters.length,'patron'),award(p.score)))}
-      ${quickRead(summary)}
-      ${online && view()!==0 ? '<p>The host can start a rematch.</p>' : button('again','Play again','mainBtn wide')}
+      ${online?'<section aria-live="polite" class="rematch">'+rematchControls()+'</section>':
+        quickRead(summary)+button('again','Play again','mainBtn wide')}
       <div class="btns resultWatch">${rewatchButton()}${button('analysis',icon('chart')+'Stats','quiet')}</div>
       <div class="postBottom">${button('review -1','Final board','link')}${copyButton('now','link')}</div>
       <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${online?button('room','Room options','link'):button('new','New game options','link')}</div>
@@ -1770,7 +1834,8 @@
       case 'first': settings.first=i===settings.players?undefined:i;newGame();break;
       case 'start': if(settings.level!=='local') setCoach(settings.coach);
         start(settings.level,settings.players,settings.first,settings.botLevels);break;
-      case 'again': if(online) online.send('again'); else start(mode,state.players.length,undefined,botLevels);break;
+      case 'again': if(online) online.send('again',true); else start(mode,state.players.length,undefined,botLevels);break;
+      case 'cancelAgain': online.send('again',false);break;
       case 'room': roomMenu();break;
       case 'endroom': online.send('leave');break;
       case 'roomhome': online.send('home');break;

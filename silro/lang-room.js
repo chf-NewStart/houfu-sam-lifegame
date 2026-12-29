@@ -2,6 +2,13 @@
 (() => {
   const rows={};
   for (const line of `
+Rematch|再来一局|بازی دوباره|إعادة المباراة|เล่นอีกครั้ง|Revancha|Rövanş
+Accept rematch|接受再战|پذیرش بازی دوباره|قبول إعادة المباراة|ตอบรับการเล่นอีกครั้ง|Aceptar revancha|Rövanşı kabul et
+Cancel request|取消邀请|لغو درخواست|إلغاء الطلب|ยกเลิกคำขอ|Cancelar solicitud|İsteği iptal et
+Waiting for|等待|در انتظار|بانتظار|กำลังรอ|Esperando a|Beklenen
+Ready to play|准备就绪|آمادهٔ بازی|جاهز للعب|พร้อมเล่น|Listos para jugar|Hazır olanlar
+Watch replay|观看回放|دیدن بازپخش|مشاهدة التسجيل|ดูย้อนหลัง|Ver repetición|Tekrarı izle
+won a patron|获得了贵人|حامی گرفت|فاز براعٍ|ได้รับผู้อุปถัมภ์|consiguió un mecenas|bir hami kazandı
 You’re invited|邀请你来玩|دعوت شده‌ای|أنت مدعو|คุณได้รับเชิญ|Te han invitado|Davet edildin
 2–4 players|2–4 人|۲ تا ۴ نفر|٢–٤ لاعبين|2–4 คน|2–4 jugadores|2–4 oyuncu
 Random first turn|随机先手|شروع تصادفی|بداية عشوائية|สุ่มคนเริ่ม|Inicio al azar|Rastgele başlangıç
