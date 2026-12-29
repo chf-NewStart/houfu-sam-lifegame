@@ -82,7 +82,9 @@ section{min-width:0;min-height:0}
   border-radius:50%;background:#77f4c3;color:#083b32;stroke-width:4;
   box-shadow:0 0 0 1px #12242b
 }
-.route.met{border-color:#77f4c3;box-shadow:inset 0 0 0 1px #77f4c3}
+:where(html:not(.hideHighlights)) .route.met{border-color:#77f4c3;box-shadow:inset 0 0 0 1px #77f4c3}
+.hideHighlights #routes .discountCard.met{border-color:var(--edge)}
+.hideHighlights #routes .discountCard.met>.ico{display:none}
 .route .requirements{justify-self:start;font-size:clamp(13px,1.23vw,18px)}
 #market{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:clamp(8px,1.25dvh,14px)}
 .card,.cardBack,.slot{position:relative;isolation:isolate;overflow:hidden;border-radius:11px;background:var(--ink)}
@@ -103,8 +105,10 @@ section{min-width:0;min-height:0}
   clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%);border-inline:1px solid #e0bc79bd}
 .card .cost{position:absolute;bottom:7%;left:0;width:100%;justify-content:center;font-size:1em;gap:.49em}
 .card .cost.n4{font-size:.9em;gap:.35em}
-.can{box-shadow:0 0 0 1px #5aefb4}
-.can:after{border-color:#5aefb4}
+:where(html:not(.hideHighlights)) .can{box-shadow:0 0 0 1px #5aefb4}
+:where(html:not(.hideHighlights)) .can:after{border-color:#5aefb4}
+/* Explicit silk selection reuses this badge to show the amount due. */
+.hideHighlights .card:not(.silkTarget) .ready{display:none}
 .ready{left:6%;top:42%;border-radius:50%;background:#6ef5bf;color:#103c32;width:1.26em;height:1.26em}
 .ready .ico{stroke-width:3;font-size:.9em}
 .suggested{outline:2px solid #ffe09f;outline-offset:2px}
@@ -636,7 +640,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 .coachSwitch b,.coachSwitch small{display:block}
 .coachSwitch small{color:var(--muted);font-size:13px;margin-top:2px}
 .switch{font-size:13px;font-weight:700;min-width:53px;padding:6px 10px;border-radius:22px;text-align:center;background:#344755}
-.on .switch{background:#7ae9c6;color:#103f37}
+.on .switch,.coachSwitch[aria-checked="true"] .switch{background:#7ae9c6;color:#103f37}
 .coach p{font-size:14px;margin-top:5px;line-height:1.45}
 .coach h3{margin:0 0 6px;font-size:12px}
 .coach .option{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px}

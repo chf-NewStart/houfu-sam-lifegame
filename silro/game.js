@@ -214,6 +214,26 @@
   const talkKey='silro-bot-comments';
   let talkOn=true;
   try { talkOn=localStorage.getItem(talkKey)!=='off'; } catch {}
+  // A personal display preference, independent of practice hints and room state.
+  const highlightKey='silro-board-highlights';
+  let highlightsOn=true;
+  function applyHighlights(on){
+    highlightsOn=on;
+    document.documentElement.classList.toggle('hideHighlights',!on);
+    const control=sheet.querySelector('[data-do="highlights"]');
+    if(!control)return;
+    control.setAttribute('aria-checked',String(on));
+    control.querySelector('.switch').textContent=on?'On':'Off';
+  }
+  try { applyHighlights(localStorage.getItem(highlightKey)!=='off'); } catch {}
+  window.addEventListener('storage',e=>{
+    if(e.key===highlightKey)applyHighlights(e.newValue!=='off');
+  });
+  function highlightSwitch(){
+    return `<button type="button" class="coachSwitch" data-do="highlights" role="switch" aria-checked="${highlightsOn}" aria-labelledby="highlightLabel" aria-describedby="highlightHelp">
+      <span><b id="highlightLabel">Board highlights</b><small id="highlightHelp">Cards you can buy and patron requirements you’ve met</small></span>
+      <span class="switch" aria-hidden="true">${highlightsOn?'On':'Off'}</span></button>`;
+  }
   const soundKey='silro-sound';
   // Start with sound enabled. Always honor a player's explicit in-game mute.
   const nativeSound=window.webkit?.messageHandlers?.coinClick;
@@ -1895,6 +1915,7 @@
   function roomMenu(){
     modal('Your room',`<p>Playing as <b>${names(view())}</b>. Reopen this link in the same browser to return to your seat. Rooms expire after 24 hours without a move.</p>
       ${join(online.names,(name,i)=>line(name,roomLevel(i)?levels[roomLevel(i)]+' bot':i===0?'Host':i===view()?'You':'Guest'))}
+      ${highlightSwitch()}
       ${button('close','Back to table','mainBtn wide')}
       ${button('history','Game history','quiet wide')}
       ${button('roomhome','Back to lobby','link wide')}
@@ -1903,6 +1924,7 @@
   function rules(){
     modal('How to play',`
       <div class="rulesLanguage"><h3>Silk Road trade</h3>${lang.select()}</div>
+      ${highlightSwitch()}
       <p>When anyone reaches <b>${state?.target??A.TARGET} points</b> or more, finish the round so everyone gets the same number of turns. High score wins. Fewer purchased cards break a tie. Players still tied share the win.</p>
       <div class="flow"><span>Take goods</span> → <span>Buy cards</span> → <span>Win patrons</span></div>
       <div class="goodsKey">${join(colors,(label,i)=>`<span>${gem(i)}${i===5?'Silk · wild':label}</span>`)}</div>
@@ -1935,6 +1957,10 @@
     switch(op){
       case 'close': close(); break;
       case 'phase': phaseGuide(); break;
+      case 'highlights':
+        applyHighlights(!highlightsOn);
+        try { localStorage.setItem(highlightKey,highlightsOn?'on':'off'); } catch {}
+        break;
       case 'sound':
         soundOn=!soundOn;
         try { localStorage.setItem(soundKey,soundOn?'on':'off'); } catch {}

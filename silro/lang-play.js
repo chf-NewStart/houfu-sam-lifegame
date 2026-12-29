@@ -6,6 +6,8 @@
     'Dealing…':['发牌中…','در حال پخش کارت‌ها…','جارٍ توزيع البطاقات…','กำลังแจกไพ่…','Repartiendo…','Kartlar dağıtılıyor…'],
     'Game board':['棋盘','صفحهٔ بازی','لوحة اللعب','กระดานเกม','Tablero de juego','Oyun tahtası'],
     'Market':['市场','بازار','السوق','ตลาด','Mercado','Pazar'],
+    'Board highlights':['棋盘高亮','برجسته‌سازی روی صفحه','تمييز عناصر اللوحة','ไฮไลต์บนกระดาน','Resaltado del tablero','Tahta vurguları'],
+    'Cards you can buy and patron requirements you’ve met':['标出可购买的牌和已满足的贵族条件','کارت‌های قابل خرید و شرط‌های حامیان که برآورده کرده‌اید','البطاقات التي يمكنك شراؤها وشروط النبلاء التي حققتها','ไพ่ที่ซื้อได้และเงื่อนไขผู้อุปถัมภ์ที่คุณทำได้แล้ว','Cartas que puedes comprar y requisitos de nobles cumplidos','Alabileceğin kartlar ve karşıladığın soylu koşulları'],
     'Language':['语言','زبان','اللغة','ภาษา','Idioma','Dil'],
     'Languages':['语言','زبان‌ها','اللغات','ภาษา','Idiomas','Diller'],
     'Choose language':['选择语言','انتخاب زبان','اختر اللغة','เลือกภาษา','Elegir idioma','Dil seç'],
