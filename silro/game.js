@@ -349,9 +349,17 @@
     nextClink=(nextClink+1)%clinks.length;
     playClip(clip,opponent ? .40 : .72);
   }
+  // A take that immediately returns only unneeded colors is indistinguishable
+  // from just taking the rest. Keep the full action for the engine and exports.
+  function displayedMove(action){
+    const {take,give}=action;
+    if(!take || !give || take.includes(2) || give.some((n,i)=>n>take[i])) return action;
+    const kept=take.map((n,i)=>n-give[i]);
+    return kept.some(Boolean) ? {...action,take:kept,give:undefined} : action;
+  }
   function opponentSounds(action,silkChanged){
     const turn=state;
-    let remaining=(action.type==='take' ? sum(action.take) : 0)+(silkChanged?1:0);
+    let remaining=(action.type==='take' ? sum(displayedMove(action).take) : 0)+(silkChanged?1:0);
     function next(){
       if(!soundOn || document.hidden || state!==turn || !remaining) return;
       tokenSound(true);
@@ -429,7 +437,7 @@
     history.push({before,seat:before.turn,action,card,charter,comment,gold:state.bank[5]!==before.bank[5]});
   }
   function moveText(entry,short=false,actor=names(entry.seat??entry.before.turn)){
-    const {before,action:a,charter}=entry;
+    const {before,charter}=entry, a=displayedMove(entry.action);
     const card=before ? find(before,a.id) : entry.card;
     const label=card && (before?boardLabels(before)[card.art]:'Lv '+card.tier+' '+colors[card.bonus]);
     const title=card && (short?label:ports[card.art]+' · '+label);
@@ -562,7 +570,7 @@
     const payment=purchaseFlight(action);
     close();
     const human=active();
-    const autoTake=action.type==='take' && !action.take.every((v,i)=>v===take[i]);
+    const autoTake=action.type==='take' && !take.some(Boolean);
     // Playing through a replanning question silently dismisses it.
     if(human && priorities.length && practiceFocus()?.ask) priorities.push({ply:state.ply,kind:'skip'});
     advance(action);
@@ -723,6 +731,7 @@
       ${watch && watch!==reason && includeWatch?`<p class="watch">${watch}</p>`:''}`;
   }
   function coachOption(s,action,feedback,includeWatch){
+    action=displayedMove(action);
     const c=find(s,action.id);
     const label=c && boardLabels(s)[c.art];
     const title={
@@ -828,6 +837,7 @@
       'Patron '+c.name+', '+count(c.points,'point')+' for discounts of '+discountLabel(c.cost,bonus))) ||
       '<small class="noPatrons">All patrons claimed</small>';
   }
+  const firstFlag='<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V3m0 1h15l-3 5 3 5H5"/></svg>';
   function player(seat){
     const p=state.players[seat], now=!dealing && seat===state.turn && !state.over;
     const viewer=seat===view();
@@ -836,7 +846,9 @@
     const reading=envoyNames[coachSeat] || shahNames[playerShah(seat)];
     const sub=now?(reading?'Thinking…':turnLabel()):reading || (difficulty?levels[difficulty]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron'));
     const heading=coachSeat?'who coachSeat':difficulty==='shah'?'who shahSeat':'who';
-    const header=button('stats '+seat,`${face(seat)}<span class="identity"><b>${names(seat)}</b><span>${now?'<i></i>':''}${sub}</span></span><span class="score">${icon('trophy')}<b>${p.score}</b><span> / ${state.target}</span></span>`,heading,false,names(seat)+', '+sub+', '+count(p.score,'point')+'. View collection');
+    const first=seat===state.first;
+    const badge=first?`<span class="firstPlayer" title="First player">${firstFlag}</span>`:'';
+    const header=button('stats '+seat,`<span class="seatPortrait">${face(seat)}${badge}</span><span class="identity"><b>${names(seat)}</b><span>${now?'<i></i>':''}${sub}</span></span><span class="score">${icon('trophy')}<b>${p.score}</b><span> / ${state.target}</span></span>`,heading,false,names(seat)+', '+sub+(first?' · First player':'')+', '+count(p.score,'point')+'. View collection');
     const slots=join([0,1,2],i=>{
       const c=p.reserved[i];
       if(!c) return '<span class="slot">'+icon('reserve')+'</span>';
@@ -852,8 +864,15 @@
       ${button('stats '+seat,`<span class="rLabel">Reserved</span><span class="rCount">${icon('reserve')}${p.reserved.length}</span><span class="patronCount">${Art.patronSeal}<b>${p.charters.length}</b></span>`,'reservedBtn',false,'View '+names(seat)+' reserved cards, '+p.reserved.length+' · '+count(p.charters.length,'patron'))}
       <div class="slots">${slots}</div></div></div>`;
   }
-  function validTake(){
-    return A.moves(state).some(a=>a.type==='take' && a.take.every((n,i)=>n===take[i]));
+  function selectedTake(options=A.moves(state)){
+    const count=sum(take);
+    if(!count) return;
+    const exact=options.find(a=>a.take?.every((n,i)=>n===take[i]));
+    if(exact || sum(me().tokens)+count!==10) return exact;
+    // Complete a legal multicolor take, then return exactly the colors skipped.
+    // This also works when fewer than three colors remain in the bank.
+    const full=options.find(a=>a.take?.every((n,i)=>n<=1 && n>=take[i]));
+    if(full) return {...full,give:full.take.map((n,i)=>n-take[i])};
   }
   function choose(i){
     if(i===5) return silk('reserve');
@@ -862,7 +881,8 @@
     if(take[i]){
       take[i] = sum(take)===1 && state.bank[i]>=4 ? 2 : 0;
     } else {
-      if(validTake()) take=zero();
+      // A shortcut still allows a third pick to exchange an older token.
+      if(take.includes(2) || sum(take)===3) take=zero();
       take[i]=1;
     }
     if(take[i]) tokenSound();
@@ -880,13 +900,23 @@
       'token color'+i+(take[i]?' selected':''),!n || !active(),label);
   }
   function renderBank(){
-    const choosing=sum(take)>0 || silkMode;
-    const pass=active() && A.moves(state)[0]?.type==='pass';
+    const picked=sum(take), choosing=picked>0 || silkMode;
+    const options=active()?A.moves(state):[];
+    const pass=options[0]?.type==='pass';
+    const selection=selectedTake(options);
+    const space=10-sum(me().tokens);
+    const colorsLeft=state.bank.slice(0,5).filter(Boolean).length;
+    const canFill=(space===1 || space===2) && space<=colorsLeft;
+    const goal=canFill?(space===1?'Take 1 to reach 10':'Take 2 to reach 10'):'Take 3 different';
+    const alternative=canFill && space<colorsLeft?'or take more to swap':'or 2 alike from 4+';
+    const takeLabel=selection?'Take goods':picked===2?'Pick 1 more color':
+      space===2 || colorsLeft===2?'Pick 1 more token':
+      take.some((v,i)=>v && state.bank[i]>=4)?'2 alike or 3 different':'Pick 2 more colors';
     const bank=$('#bank');
     bank.className='panel'+(choosing?' choosing':state.over || pass?' finished':'');
     const base=pass?button('pass','Pass turn','mainBtn'):state.over?button('result',online?'Rematch':'See results','mainBtn'):
-      `<div class="bankTitle"><h2>Token bank</h2><span>${active()?'Take 3 different<br>or 2 alike from 4+':turnLabel()}</span></div>`;
-    const control=choosing ? `<div class="takeButtons">${button('cancel',icon('close'),'cancel',false,'Clear selection')}${button('take',validTake()?'Take goods':sum(take)===1 && take.some((v,i)=>v && state.bank[i]>=4)?'2 alike or 3 different':sum(take)===1?'Pick 2 more colors':'Pick 1 more color','mainBtn',!validTake())}</div>` : base;
+      `<div class="bankTitle"><h2>Token bank</h2><span>${active()?goal+'<br>'+alternative:turnLabel()}</span></div>`;
+    const control=choosing ? `<div class="takeButtons">${button('cancel',icon('close'),'cancel',false,'Clear selection')}${button('take',takeLabel,'mainBtn',!selection)}</div>` : base;
     bank.innerHTML=`<div class="bankControl">${control}</div><div class="pool">${join(state.bank,coinStack)}</div>`;
     const silkButton=bank.querySelector('[data-do="chip 5"]');
     silkButton.setAttribute('aria-pressed',String(silkMode==='reserve'));
@@ -1024,6 +1054,7 @@
     const remark=saveWarning?'':tableComment();
     const list=saveWarning?'Storage full · New moves saved in memory only':entries.length?join(entries,(e,i)=>`<span class="entry">${moveText(e,true)}</span>${i?'':remark}`):empty+remark;
     $('#log').innerHTML=button('history',`<span class="logHead">${icon('time')}<span>Move history</span>${icon('next')}</span><span class="logs">${list}</span>`,'panel history'+(remark?' chatting':''),false,'Move history');
+    if(online && !state.over) online.reactions?.attach($('#log'));
   }
   const marketHeaders=join(['A','B','C','D'],letter=>`<span class="marketLetter">${letter}</span>`);
   function render(dealt,payment,opening){
@@ -1186,7 +1217,8 @@
     const envoy=playerEnvoy(seat);
     const difficulty=roomLevel(seat) || (seat&&!local()?levelAt(seat):null);
     const opponent=envoyNames[envoy] || shahNames[playerShah(seat)] || (difficulty?levels[difficulty]+' bot':'');
-    modal(names(seat),`<div class="subtitle">${opponent?`<span>${opponent}</span> · `:''}${count(p.score,'point')}</div>
+    const starter=seat===state.first?`<span class="firstPlayerLabel">${firstFlag}First player</span>`:'';
+    modal(names(seat),`<div class="subtitle">${opponent?`<span>${opponent}</span> · `:''}${count(p.score,'point')}${starter}</div>
       ${seat===view()&&(online||!local())?button('portrait',face(seat)+'Choose a portrait','avatarLink'):''}
       ${line('Tokens · '+sum(p.tokens)+'/10',sum(p.tokens)?price(p.tokens):'None')}
       ${line('Discounts',sum(p.bonus)?discountCards(p.bonus):'None')}
@@ -1833,7 +1865,7 @@
       <div class="flow"><span>Take goods</span> → <span>Buy cards</span> → <span>Win patrons</span></div>
       <div class="goodsKey">${join(colors,(label,i)=>`<span>${gem(i)}${i===5?'Silk · wild':label}</span>`)}</div>
       ${smallTitle('Choose one action per turn')}
-      <p><b>Take goods.</b> Take one token of each of three different colors. If fewer colors remain, take one of each. Or tap one stack twice for a pair when it has at least four tokens. Tap a selected pair to clear it. Return any excess above ten tokens.</p>
+      <p><b>Take goods.</b> Take one token of each of three different colors. If fewer colors remain, take one of each. Or tap one stack twice for a pair when it has at least four tokens. Tap a selected pair to clear it. Return any excess above ten tokens. <span>With 8 tokens you can take just 2 different colors. With 9 you can take just 1 token.</span></p>
       <p><b>Buy a card.</b> B‑II means column B, level II. The price is at the bottom. The symbol at the top right gives a permanent discount of one in that color. The top left number is its score. Cards with a green check are affordable.</p>
       <p><b>Reserve.</b> Set aside a face-up card or draw privately from a tier deck. Take one silk token if available. It can pay for any one good. Hold up to three cards. Tap your reserve to buy one later.</p>
       ${smallTitle('Patrons')}
@@ -1877,7 +1909,13 @@
       case 'chip': choose(i);break;
       case 'wallet': silk('buy');break;
       case 'cancel': take=zero(); clearSilk(); renderBank(); break;
-      case 'take': if(validTake()) submit({type:'take',take}); break;
+      case 'take': {
+        if(!active()) break;
+        const action=selectedTake();
+        if(action?.give) confirmMove(action);
+        else if(action) submit(action);
+        break;
+      }
       case 'give': {
         const total=me().tokens[i]+(pending.take?.[i]||(!pending.take && i===5 && state.bank[5]?1:0));
         const max=sum(A.discards(state,pending)[0]);

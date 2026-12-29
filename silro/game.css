@@ -174,6 +174,15 @@ section{min-width:0;min-height:0}
 .player.current{border-color:var(--gold);background:#1a3246}
 .player.current .identity b{color:#ffdb96}
 .who{width:100%;gap:13px}
+.seatPortrait{position:relative;display:flex;flex:none;grid-row:1/3}
+.firstPlayer{
+  position:absolute;top:0;left:0;transform:translate(-22%,-36%);z-index:2;
+  display:grid;place-items:center;width:clamp(15px,56%,23px);aspect-ratio:1;
+  border-radius:50%;background:#102333;color:#ffdb8a;border:1px solid currentColor;box-shadow:0 1px 3px #04091688
+}
+.firstPlayer .ico{width:90%;height:90%}
+.firstPlayerLabel{display:inline-flex;align-items:center;gap:4px;margin-inline-start:.75em;color:var(--gold);font-weight:650}
+.firstPlayerLabel .ico{font-size:1.15em}
 .portrait{width:clamp(42px,6.5dvh,70px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:1px solid var(--gold);flex:none}
 
 .identity{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%}

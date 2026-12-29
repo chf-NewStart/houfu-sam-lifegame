@@ -33,6 +33,9 @@
       if(token) poll();
     }
   };
+  // Reactions don't take the turn lock or consume the board revision on ACK.
+  // The next poll can still pick up a concurrent move.
+  const reactions=api.reactions=window.SilRoReactions(api,kind=>request('react',{reaction:kind}));
   function invite(){return inviteBase+'#'+room}
   // Leave the page that opened the lobby immediately behind it in Safari.
   // A seat is kept until the user explicitly leaves or closes the room.
@@ -90,6 +93,7 @@
     }finally{clearTimeout(expiry)}
   }
   function closeRoom(message){
+    reactions.reset();
     clearTimeout(timer);token=null;
     save(room,null);if(read('lastRoom')===room)save('lastRoom',null);
     $('#sheet').close();table.hidden=true;window.SilRoTurns.clear();
@@ -98,6 +102,8 @@
   function update(data){
     failures=0;status('');
     if(data.unchanged){
+      if(data.rev!=null)rev=data.rev;
+      reactions.receive(data.reactions);
       if(error){error='';render()}
       return;
     }
@@ -117,10 +123,13 @@
     if(data.status==='lobby'){
       delay=1250;stage='waiting';render();
     }else{
-      delay=data.status==='finished'?1000:data.state.turn===api.seat?3500:1250;
+      delay=data.status==='finished'?1000:1200;
+      const initial=stage==='loading';
+      if(data.status!=='playing')reactions.reset();
       data.opening=stage==='waiting';
       stage='board';lobby.hidden=true;lobby.replaceChildren();table.hidden=false;
       draw(data);
+      if(data.status==='playing')reactions.receive(data.reactions,initial);
     }
   }
   function failure(e,op){
