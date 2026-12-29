@@ -225,7 +225,7 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
   .menuActions>*,.menuLinks button{min-height:44px}
   .menuFan{font-size:min(21vw,13.6dvh)}
 }
-/* Continue and Last result add a sixth row. Keep the actions in reach. */
+/* Continue adds a sixth row for an unfinished game. */
 @media(min-height:536px) and (max-height:1130px){
   .menuContent:has([data-do=resume]){padding-block:0;--menu-gap:clamp(7px,1.05dvh,11px)}
   .menuContent:has([data-do=resume]) .menuFan{font-size:min(21vw,clamp(38px,22dvh - 100px,119px))}

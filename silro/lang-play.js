@@ -32,7 +32,6 @@
     'Reload to see your latest game.':['刷新页面查看最新对局。','برای دیدن آخرین بازی، صفحه را تازه کن.','أعد تحميل الصفحة لرؤية آخر لعبة.','โหลดหน้าใหม่เพื่อดูเกมล่าสุด','Recarga la página para ver tu última partida.','Son oyununu görmek için sayfayı yenile.'],
     'Couldn’t discard game':['无法放弃本局','حذف بازی ممکن نشد','تعذّر حذف اللعبة','ลบเกมไม่ได้','No se pudo descartar la partida','Oyun silinemedi'],
     'Check your browser storage and try again.':['请检查浏览器存储设置后重试。','فضای ذخیره‌سازی مرورگر را بررسی کن و دوباره تلاش کن.','تحقق من مساحة تخزين المتصفح وحاول مجددًا.','ตรวจสอบพื้นที่เก็บข้อมูลของเบราว์เซอร์แล้วลองอีกครั้ง','Comprueba el almacenamiento del navegador e inténtalo de nuevo.','Tarayıcı depolama ayarlarını kontrol edip tekrar dene.'],
-    'Last result':['上局结果','نتیجهٔ آخرین بازی','نتيجة آخر مباراة','ผลเกมล่าสุด','Último resultado','Son sonuç'],
     'New game options':['新局选项','تنظیمات بازی نو','خيارات لعبة جديدة','ตั้งค่าเกมใหม่','Configurar partida','Yeni oyun ayarları'],
     'Start game':['开始游戏','شروع بازی','ابدأ اللعب','เริ่มเกม','Empezar','Oyuna başla'],
     'Play again':['再来一局','بازی دوباره','العب مجددًا','เล่นอีกครั้ง','Jugar de nuevo','Tekrar oyna'],

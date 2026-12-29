@@ -47,11 +47,10 @@
 @media(hover:hover){.reactionChoice:hover{background:#edca8626;transform:translateY(-2px)}}
 .reactionFace{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .who .portrait:has(.reactionFace){
-  position:relative;z-index:1;background:#21364a;border-color:#ffe19f;box-shadow:0 0 0 1px #fbc16b,0 0 10px #ffac42a3;
-  transform:scale(1.16);animation:reactNod .38s ease-out
+  position:relative;z-index:1;background:#21364a;border-color:#ffe19f;box-shadow:0 0 0 1px #fbc16b,0 0 10px #ffac42a3
 }
 .who .editableFace:has(.reactionFace)::after{visibility:hidden}
-.who .portrait:has(.reactionFace[data-reaction=angry]){box-shadow:0 0 0 1px #f17865,0 0 11px #f4614188;animation:reactShake .38s ease-out}
+.who .portrait:has(.reactionFace[data-reaction=angry]){box-shadow:0 0 0 1px #f17865,0 0 11px #f4614188}
 .reactionAnnouncement{position:fixed;pointer-events:none;z-index:19}
 .reactionAnnouncement:not(.failed){width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
 .reactionAnnouncement.failed{
@@ -59,6 +58,4 @@
   color:var(--cream);padding:8px 12px;background:#122538;border-radius:12px;border:1px solid var(--gold)
 }
 @keyframes showReactions{from{transform:scale(.93);opacity:0}}
-@keyframes reactNod{from{transform:scale(1)}48%{transform:scale(1.24) rotate(-6deg)}76%{transform:scale(1.13) rotate(3deg)}}
-@keyframes reactShake{20%,60%{transform:scale(1.2) rotate(-8deg)}40%,80%{transform:scale(1.2) rotate(8deg)}}
-@media(prefers-reduced-motion:reduce){.who .portrait:has(.reactionFace),.reactionPicker:not([hidden]){animation:none!important}}
+@media(prefers-reduced-motion:reduce){.reactionPicker:not([hidden]){animation:none!important}}

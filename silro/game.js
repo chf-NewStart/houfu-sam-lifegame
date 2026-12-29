@@ -1793,7 +1793,6 @@
             ${button('new',icon('plus')+'Start new game',running?'menuSecondary':'menuPrimary')}
             ${button('quick',`<span class="botFace">${Art.face(Art.botFace('standard'))}</span>Quick game · 1v1`,'quickGame',false,'Quick game · 1v1 · Standard bot')}
             <a class="menuSecondary friendLink" href="${friends}" rel="noreferrer">${icon('person')}Play with friends</a>
-            ${state?.over?button('resume',icon('trophy')+'Last result','menuSecondary'):''}
           </div>
           <div class="menuLinks">
             ${button('matches',icon('time')+'Match history')}

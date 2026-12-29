@@ -137,13 +137,25 @@ window.SilRoReactions = (room, send) => {
     const entry = visible.get(seat);
     if(!entry)return;
     clearTimeout(entry.timer);
+    entry.pulse?.cancel();
     entry.avatar?.querySelector('.reactionFace')?.remove();
     visible.delete(seat);
   }
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function show(seat,kind,bot=false){
     remove(seat);
-    visible.set(seat,{kind,bot,timer:setTimeout(()=>remove(seat),3000)});
+    const entry = {kind,bot,timer:setTimeout(()=>remove(seat),3000)};
+    visible.set(seat,entry);
     paint(seat);
+    // Pulse once on arrival. Repainting the table only restores the expression.
+    if(!reducedMotion.matches){
+      entry.pulse = entry.avatar?.closest('.portrait')?.animate?.([
+        {transform:'scale(1)'},
+        {transform:'scale(1.15)',offset:0.3},
+        {transform:'scale(1.15)',offset:0.5},
+        {transform:'scale(1)'}
+      ],{duration:700,easing:'ease-in-out'});
+    }
     announcement.textContent = room.names[seat]+' · '+tr(faces[kind]);
   }
   async function react(kind){
