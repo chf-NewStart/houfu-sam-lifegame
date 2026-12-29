@@ -1,0 +1,117 @@
+/* The private-table entrance shares the board's navy, gold and type. */
+#lobby[hidden]{display:none}
+#lobby{
+  width:min(100%,460px);min-height:var(--h);margin:auto;display:flex;
+  padding:clamp(16px,4dvh,44px) clamp(12px,4vw,28px);font-size:16px;text-align:center;
+}
+#lobby .roomBody{width:100%;min-width:0;margin:auto}
+#lobby .arcadeExit{display:flex;width:fit-content;align-items:center;min-height:44px;margin:4px auto 0;color:var(--gold);font-size:15px;font-weight:600;text-decoration:none}
+#lobby .roomBar{position:relative;display:grid;align-items:center;min-height:44px;margin-bottom:clamp(18px,3dvh,34px)}
+#lobby .roomBar .roomBack{
+  position:absolute;left:-5px;gap:0;width:auto;padding-right:8px;
+  min-height:44px;margin:0;color:#f3d59d;font-size:16px;font-weight:600
+}
+#lobby .roomBack+.roomBrand{padding-inline:68px}
+#lobby .roomBrand{
+  display:flex;align-items:center;justify-content:center;gap:10px;color:#f8d99e;
+  font:500 24px/1 var(--serif);letter-spacing:.055em
+}
+#lobby .roomBrand::before,#lobby .roomBrand::after{
+  content:'';height:1px;background:var(--gold);opacity:.35;flex:1
+}
+#lobby .roomBrand .compass{font-size:1.35em}
+#lobby .roomFan{
+  display:flex;align-items:center;justify-content:center;
+  font-size:min(11vw,6.3dvh,50px);height:3.8em;margin:0 auto .68em
+}
+#lobby .roomCard{
+  position:relative;isolation:isolate;overflow:hidden;border-radius:.22em;
+  width:2.55em;aspect-ratio:.79;background:var(--sea);
+  border:1px solid #f4c378a6;box-shadow:0 .12em .3em #0007
+}
+#lobby .roomCard:first-child{transform:translate(.69em,.16em) rotate(-15deg)}
+#lobby .roomCard:last-child{transform:translate(-.69em,.16em) rotate(15deg)}
+#lobby .roomCard:nth-child(2){z-index:1;transform:translateY(-.18em)}
+/* Start in one small stack. The three cards settle into the static fan. */
+@media(prefers-reduced-motion:no-preference){
+  #lobby .dealFan .roomCard{animation:spreadCards 590ms cubic-bezier(.2,.8,.26,1) both}
+  #lobby .dealFan .roomCard:first-child{--stack:2.55em;--spread:.61em;--angle:-16deg;animation-delay:70ms}
+  #lobby .dealFan .roomCard:last-child{--stack:-2.55em;--spread:-.61em;--angle:16deg;animation-delay:120ms}
+  #lobby .dealFan .roomCard:nth-child(2){animation-name:liftCard}
+}
+@keyframes spreadCards{
+  from{transform:translate(var(--stack),.17em) rotate(0deg)}
+  74%{transform:translate(var(--spread),.12em) rotate(var(--angle))}
+}
+@keyframes liftCard{
+  from{transform:translateY(.1em)}
+  64%{transform:translateY(-.25em)}
+}
+#lobby .roomCard .gem{
+  box-sizing:content-box;position:absolute;font-size:.44em;right:.35em;top:.35em;
+  padding:.17em;background:#102034;border-radius:50%;border:1px solid #f3d39b
+}
+#lobby .roomCard:first-child .gem{right:auto;left:.35em}
+#lobby .roomTitle{font:500 clamp(28px,8.8vw,40px)/1.15 var(--serif);color:var(--cream)}
+#lobby .roomMeta{font-size:15px;color:#c5d4df;margin-top:8px}
+#lobby .roomMeta span{color:var(--gold);margin-inline:4px}
+#lobby form{margin-top:clamp(23px,4dvh,37px);text-align:left}
+#lobby label{display:block;font-weight:650;margin-bottom:7px}
+#lobby input{
+  appearance:none;display:block;width:100%;background:var(--sea);border:1px solid #627385;
+  font:inherit;font-size:17px;border-radius:10px;padding:0 15px;min-height:52px;
+  color:var(--paper);user-select:text;-webkit-user-select:text
+}
+#lobby input::placeholder{color:var(--muted)}
+#lobby input:focus{outline:2px solid var(--gold);outline-offset:2px}
+#lobby button{
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;
+  width:100%;border-radius:10px;font-weight:700;margin-top:16px;line-height:1.2;text-align:center
+}
+#lobby button .ico{font-size:19px}
+#lobby .roomPrimary{background:var(--gold);color:#261b0d}
+#lobby .roomSecondary{border:1px solid #eaca8373;color:#f6d492;background:#27303a}
+#lobby .roomText{min-height:44px;font-size:15px;font-weight:550;color:#c3cfdf;margin-top:6px}
+#lobby .roomHint{color:#b4c4d6;margin-top:12px;font-size:14px;text-wrap:balance}
+#lobby .roomFeedback:not(:empty){
+  color:#8feac8;font-size:15px;margin-top:13px;user-select:text;-webkit-user-select:text;
+  overflow-wrap:anywhere
+}
+#lobby .roomFeedback.roomError{color:#ffb4a9}
+#lobby .roomSeats{padding:0;list-style:none;border-top:1px solid var(--line);margin:clamp(16px,3.5dvh,32px) 0 0}
+#lobby .roomSeats li{
+  display:flex;align-items:center;min-height:clamp(52px,8dvh,68px);gap:12px;
+  border-bottom:1px solid var(--line);padding-inline:4px;text-align:left
+}
+#lobby .roomFace{
+  flex:none;display:grid;place-items:center;overflow:hidden;width:clamp(36px,5dvh,42px);
+  aspect-ratio:1;border-radius:50%;border:1px solid #eec578;
+}
+#lobby .roomName{font-weight:650;min-width:0;overflow-wrap:anywhere}
+#lobby .roomYou,#lobby .roomHost{font-weight:650;font-size:14px;color:#8feac8;flex:none}
+#lobby .roomHost{margin-left:auto;color:var(--gold)}
+#lobby .roomOpen{color:var(--muted)}
+#lobby .roomOpen .roomFace{border:1px dashed #718799;color:#8ca0b3;font-size:19px}
+#lobby .roomActions{display:flex;gap:10px;margin-top:clamp(16px,3.5dvh,32px)}
+#lobby .roomActions button{margin-top:0;flex:1}
+#lobby .roomWait{margin-top:16px;min-height:48px;display:grid;place-items:center;color:var(--cream)}
+@media(hover:hover){
+  #lobby button:enabled:hover{filter:brightness(1.12)}
+}
+@media(max-width:370px){
+  #lobby .roomBack+.roomBrand::before,#lobby .roomBack+.roomBrand::after{display:none}
+  #lobby .roomMeta,#lobby .roomActions button{font-size:14px}
+  #lobby .roomSeats li{gap:7px;padding-inline:0}
+}
+@media(max-height:680px){
+  #lobby{padding-block:12px}
+  #lobby .roomBar{margin-bottom:9px}
+  #lobby .roomBrand{font-size:21px}
+  #lobby .roomMeta,#lobby .roomHint{margin-top:6px}
+  #lobby .roomActions,#lobby .roomSeats,#lobby button:not(.roomText){margin-top:12px}
+  #lobby .roomActions button:not(.roomText){margin-top:0}
+  #lobby .roomSeats li{min-height:47px}
+}
+@media(max-height:500px){
+  #lobby .roomFan{display:none}
+}

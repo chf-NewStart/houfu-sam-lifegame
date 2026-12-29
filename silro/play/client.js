@@ -1,0 +1,186 @@
+// Only the invitation is shared. Each browser keeps a separate seat token.
+(() => {
+  'use strict';
+  const $=s=>document.querySelector(s), lobby=$('#lobby'), table=$('.shell');
+  const roomId=/^[a-f0-9]{32}$/;
+  const read=k=>{try{return localStorage.getItem('silro-'+k)}catch{return null}};
+  const save=(k,v)=>{try{if(v)localStorage.setItem('silro-'+k,v);else localStorage.removeItem('silro-'+k);return true}catch{return false}};
+  const arcadePath='/silro/play/';
+  const onArcade=location.pathname.startsWith(arcadePath);
+  const base=location.origin+(onArcade?arcadePath:'/');
+  const service='https://silro.chf702.chatgpt.site';
+  const endpoint=(onArcade?service:'')+'/api/rooms';
+  // A returning player keeps the original origin and its stored seat token.
+  // Share only the public room ID on the arcade, never the local seat token.
+  const inviteBase=location.origin===service?'https://lifegameproject.com'+arcadePath:base;
+  // A private launch is a same-tab navigation. Remember only that fact on
+  // this browser history entry. The practice address never enters an invite.
+  const fromPractice=location.hash==='#practice'||history.state?.fromPractice===true;
+  function replaceAddress(url){history.replaceState({fromPractice},'',url)}
+  if(location.hash==='#practice')replaceAddress(base);
+  const roomFromHash=location.hash.slice(1);
+  let room=roomId.test(roomFromHash)?roomFromHash:'',token=room&&read(room);
+  let rev,stage='loading',name=read('nickname')||'',notice='',error='',timer,delay=1400,epoch=0,failures=0;
+  let draw,unlock,showHistory,archiveLast;
+  const api=window.SilRoRoom={
+    names:[],seat:-1,busy:false,send,
+    mount(update,onGesture,history,archive){
+      draw=update;unlock=onGesture;showHistory=history;archiveLast=archive;
+      if(roomFromHash && !room){stage='closed';error='This invitation is incomplete.'}
+      else stage=token?'loading':room?'join':'create';
+      render();
+      if(token) poll();
+    }
+  };
+  function invite(){return inviteBase+'#'+room}
+  // Leave the page that opened the lobby immediately behind it in Safari.
+  // A seat is kept until the user explicitly leaves or closes the room.
+  function switchTable(id=''){
+    replaceAddress(base+(id?'#'+id:''));
+    location.reload();
+  }
+  function goBack(){
+    if(stage!=='create'){switchTable();return}
+    if(fromPractice && history.length>1){history.back();return}
+    // Standalone invite tabs may have no browser history to go back to.
+    stage='home';error='';notice='';render();
+  }
+  function render(){
+    if(stage==='board') return;
+    window.SilRoLobby.render({stage,name,error,notice,busy:api.busy,seat:api.seat,names:api.names,url:invite()},send);
+    if(stage==='create'||stage==='home'||stage==='closed'){
+      const recent=read('lastRoom');
+      const extra=(label,action)=>{
+        const b=document.createElement('button');
+        b.type='button';b.className='roomText';b.textContent=label;b.onclick=action;b.disabled=api.busy;
+        lobby.querySelector('.roomBody').append(b);
+      };
+      if(roomId.test(recent)&&read(recent))extra('Return to my table',()=>switchTable(recent));
+      // Restore also needs to be reachable on a new device.
+      extra('Game history',()=>showHistory(true));
+    }
+    if(onArcade){
+      const exit=document.createElement('a');
+      exit.href='/#arcade';
+      exit.className='arcadeExit';
+      exit.textContent=window.SilRoText.tr('Back to the arcade');
+      lobby.querySelector('.roomBody').append(exit);
+    }
+  }
+  function status(text){
+    const el=$('#syncStatus');
+    el.hidden=!text;el.textContent=text;
+  }
+  function schedule(){
+    clearTimeout(timer);
+    if(!token||api.busy||document.hidden||stage==='closed'||stage==='error')return;
+    timer=setTimeout(poll,failures?Math.min(10000,1200*2**failures):delay);
+  }
+  async function request(op,extra){
+    const controller=new AbortController();
+    const expiry=setTimeout(()=>controller.abort(),12000);
+    try{
+      const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+        credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal,
+        body:JSON.stringify({op,room:room||undefined,token:token||undefined,rev,...extra})});
+      const data=await res.json();
+      if(!res.ok)throw Object.assign(new Error(data.error||'Please try again.'),{status:res.status});
+      return data;
+    }finally{clearTimeout(expiry)}
+  }
+  function closeRoom(message){
+    clearTimeout(timer);token=null;
+    save(room,null);if(read('lastRoom')===room)save('lastRoom',null);
+    $('#sheet').close();table.hidden=true;
+    stage='closed';error='';notice=message;status('');render();
+  }
+  function update(data){
+    failures=0;status('');
+    if(data.unchanged){
+      if(error){error='';render()}
+      return;
+    }
+    if(data.token){
+      room=data.room;token=data.token;
+      replaceAddress(base+'#'+room);
+      if(!save(room,token))notice='Storage unavailable. Keep this tab open to keep your seat.';
+      save('nickname',name);
+    }
+    if(data.lastFinished)archiveLast({...data.lastFinished,mySeat:data.seat});
+    rev=data.rev;api.seat=data.seat;api.names=data.names;
+    if(data.status==='closed'){closeRoom(data.seat===-1?'You left the table.':'The host closed this room.');return}
+    save('lastRoom',room);
+    error='';
+    if(data.status==='lobby'){
+      delay=1250;stage='waiting';render();
+    }else{
+      delay=data.status==='finished'?2200:data.state.turn===api.seat?3500:1250;
+      stage='board';lobby.hidden=true;lobby.replaceChildren();table.hidden=false;
+      draw(data);
+    }
+  }
+  function failure(e,op){
+    const lost=!e.status || e.status>=500;
+    if(token && (e.status===401||e.status===404)){closeRoom(e.message);return}
+    if(lost)failures++;
+    const message=lost?(token?'Connection interrupted. Reconnecting…':'Couldn’t connect. Please try again.'):e.message;
+    if(stage==='board'){
+      status(message);
+      // Recheck the authoritative position after a lost acknowledgement.
+      if(op!=='poll')rev=undefined;
+    }else{
+      if(stage==='join' && (e.status===404 || e.status===409 && /full|started|closed/.test(e.message)))stage='closed';
+      if(stage==='loading' && failures>=2)stage='error';
+      error=message;render();
+    }
+  }
+  async function poll(){
+    if(!token||api.busy||document.hidden)return;
+    clearTimeout(timer);
+    const turn=++epoch;
+    try{
+      const data=await request('poll');
+      if(turn===epoch)update(data);
+    }catch(e){if(turn===epoch)failure(e,'poll')}
+    finally{if(turn===epoch)schedule()}
+  }
+  async function share(native){
+    const url=invite();
+    if(native && navigator.share){
+      try{await navigator.share({title:'SilRo',text:window.SilRoText.tr('Join my SilRo table'),url});return}
+      catch(e){if(e.name==='AbortError')return}
+    }
+    try{await navigator.clipboard.writeText(url);notice='Invite link copied.'}
+    catch{notice=url}
+    render();
+  }
+  async function send(op,value){
+    if(api.busy)return;
+    if(op==='back'){goBack();return}
+    if(op==='setup'){stage='create';render();return}
+    if(op==='home'){switchTable();return}
+    unlock();
+    if(op==='retry'){stage='loading';error='';failures=0;render();poll();return}
+    if(op==='share'||op==='copy'){share(op==='share');return}
+    if(op==='leave' && api.seat===0 && !confirm(window.SilRoText.tr('Close this room for everyone?')))return;
+    if(op==='create'||op==='join')name=value;
+    epoch++;clearTimeout(timer);api.busy=true;notice='';error='';
+    if(stage==='board'){
+      table.inert=true;status(op==='move'?'Sending move…':'Updating room…');
+    }else render();
+    try{
+      const data=await request(op,op==='move'?{action:value}:op==='create'||op==='join'?{name}:undefined);
+      api.busy=false;update(data);
+    }catch(e){
+      api.busy=false;failure(e,op);
+    }finally{
+      table.inert=false;
+      if(token && rev===undefined)poll();
+      else schedule();
+    }
+  }
+  addEventListener('hashchange',()=>location.reload());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else poll()});
+  addEventListener('online',poll);
+  addEventListener('pageshow',e=>{if(e.persisted)poll()});
+})();

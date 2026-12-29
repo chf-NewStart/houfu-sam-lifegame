@@ -1,0 +1,16 @@
+.shell[hidden],#syncStatus[hidden]{display:none}
+#syncStatus{
+  position:fixed;z-index:12;bottom:max(env(safe-area-inset-bottom),10px);left:50%;transform:translateX(-50%);
+  border:1px solid #cda76f70;background:#102435;border-radius:12px;padding:9px 14px;text-align:center;
+  color:#ffdf96;max-width:94vw;width:max-content;box-shadow:0 3px 16px #02091680;pointer-events:none
+}
+.onlineTurn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cbd8e4;font-size:14px;max-width:190px}
+.onlineTurn.mine{color:#8de3b8;font-weight:700}
+nav{min-width:0}
+nav button{flex:none}
+.identity b,.roomMenu .line>span{unicode-bidi:isolate}
+.roomMenu .line>span,.roomMenu .line strong,dialog .line>span{overflow-wrap:anywhere}
+@media(max-width:570px){
+  nav .mainBtn{padding-inline:9px}
+  .onlineTurn{padding:0 4px;font-size:12px;white-space:normal;line-height:1.1;max-height:2.3em;overflow-wrap:anywhere;text-align:center}
+}

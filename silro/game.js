@@ -18,7 +18,7 @@
   const lang = window.SilRoText;
   lang.start();
   const colors = ['Porcelain', 'Glass', 'Tea', 'Spices', 'Gem', 'Silk'];
-  const levels = {easy:'Easy', standard:'Standard', expert:'Expert', coach:'Coach', local:'Pass & play'};
+  const levels = {easy:'Easy', standard:'Standard', expert:'Expert', coach:'Envoy', local:'Pass & play'};
   const envoys = [null, '張騫', '班超', '甘英'];
   const envoyNames = [null, 'Zhang Qian', 'Ban Chao', 'Gan Ying'];
   const captains = {easy:'Lin', standard:'Karim', expert:'Soraya', coach:envoys[1], local:'Player 2'};
@@ -40,7 +40,7 @@
   const sum = list => list.reduce((a,b)=>a+b,0);
   const count = (n,thing) => n+' '+thing+(n === 1 ? '' : 's');
   const list = amounts => amounts.map((v,i)=>v ? v+' '+colors[i] : '').filter(Boolean).join(', ');
-  // Only a mixed table needs extra save data. The first Coach is always Zhang Qian.
+  // Only a mixed table needs extra save data. The first Envoy is always Zhang Qian. Keep 'coach' as the saved level ID.
   const difficulties=Object.keys(levels).filter(k=>k!=='local');
   const validLineup=(list,n)=>Array.isArray(list) && list.length===n-1 && list.every(v=>difficulties.includes(v));
   const levelAt=seat=>botLevels?.[seat-1]??mode;
@@ -656,7 +656,7 @@
     const p=state.players[seat], now=!dealing && seat===state.turn && !state.over;
     const viewer=seat===view();
     const coachSeat=online?0:envoyIndex(mode,seat,botLevels);
-    const sub=now?(coachSeat?'Thinking…':turnLabel()):coachSeat?envoyNames[coachSeat]+' · Coach':seat&&!local()?levels[levelAt(seat)]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron');
+    const sub=now?(coachSeat?'Thinking…':turnLabel()):coachSeat?envoyNames[coachSeat]:seat&&!local()?levels[levelAt(seat)]+' bot':count(p.bought.length,'card')+' · '+count(p.charters.length,'patron');
     const header=button('stats '+seat,`${face(seat)}<span class="identity"><b>${names(seat)}</b><span>${now?'<i></i>':''}${sub}</span></span><span class="score">${icon('trophy')}<b>${p.score}</b><span> / ${state.target}</span></span>`,coachSeat?'who coachSeat':'who',false,names(seat)+', '+sub+', '+count(p.score,'point')+'. View collection');
     const slots=join([0,1,2],i=>{
       const c=p.reserved[i];
@@ -863,7 +863,10 @@
     $('.shell main').inert=dealing;
     const stage=phaseNames[phase(state)];
     $('header').innerHTML=`
-      <h1><a class="arcadeHome" href="/#arcade" aria-label="Back to the arcade" title="Back to the arcade">${Art.camel}<span data-brand translate="no">${lang.brand}</span></a></h1>
+      <h1 aria-labelledby="gameTitle"><a class="arcadeHome" href="/#arcade" aria-label="Back to the arcade" title="Back to the arcade">
+        <span class="arcadeLabel">${icon('back')}Arcade</span>
+        ${Art.camel}<span id="gameTitle" data-brand translate="no">${lang.brand}</span>
+      </a></h1>
       <div class="round">${button('phase',`<small>Round ${state.round}</small><b>${stage}${icon('next')}</b>`,'phaseButton',false,'Round '+state.round+', '+stage+'. Show phase tips')}<span>${icon('trophy')} Goal ${state.target}</span></div>
       <nav>${button('sound',icon(soundOn?'sound':'mute'),'navBtn',false,soundLabel())}
       ${online?`<span class="onlineTurn ${active()?'mine':''}">${turnLabel()}</span>`:
@@ -1004,7 +1007,9 @@
   }
   function stats(seat){
     const p=state.players[seat];
-    modal(names(seat),`<div class="subtitle">${seat&&!local()?levels[levelAt(seat)]+' bot · ':''}${count(p.score,'point')}</div>
+    const envoy=online?0:envoyIndex(mode,seat,botLevels);
+    const opponent=envoy?envoyNames[envoy]:seat&&!local()&&!online?levels[levelAt(seat)]+' bot':'';
+    modal(names(seat),`<div class="subtitle">${opponent?`<span>${opponent}</span> · `:''}${count(p.score,'point')}</div>
       ${line('Tokens · '+sum(p.tokens)+'/10',sum(p.tokens)?price(p.tokens):'None')}
       ${line('Discounts',sum(p.bonus)?discountCards(p.bonus):'None')}
       ${smallTitle('Reserved · '+p.reserved.length+'/3')}
@@ -1505,11 +1510,12 @@
     const {level,first,players,botLevels:lineup}=settings;
     const starters=seats(level,players,lineup).map(name=>players>2?name.replace('Player ','P'):name);
     const detail={easy:'Build your first discounts',standard:'Practice timing your purchases',expert:'Plan around blocks and counterplay',
-      coach:'Zhang Qian · Highest difficulty',local:players+' people on this device'};
+      coach:'<span>Envoy</span><span> · <span>Highest difficulty</span></span>',local:players+' people on this device'};
     function opponent(v){
       const localPlay=v==='local';
       const avatar=localPlay?`<span class="portrait">${icon('person')}</span>`:portrait(v);
-      const title=v==='coach'?`<em class="envoy" lang="zh-Hant">${envoys[1]}</em> Coach${players>2?'<span> · '+(players-1)+' bots</span>':''}`:
+      const title=v==='coach'?join(envoys.slice(1,players),(name,i)=>
+        `<span class="envoyName"><em class="envoy" lang="zh-Hant">${name}</em> <span>${envoyNames[i+1]}</span></span>`):
         localPlay?levels[v]:players>2?`${levels[v]}<span> · ${players-1} bots</span>`:`<span>${captains[v]} · </span>${levels[v]}`;
       return button('level '+v,`${avatar}<span><b>${title}</b><small>${detail[v]}</small></span>${level===v?icon('check'):''}`,level===v?'picked':'');
     }
@@ -1520,7 +1526,7 @@
     }
     const scroll=sheet.querySelector('.gameOptions')?.scrollTop || 0;
     modal('New game',`<div class="gameOptions">
-      <div class="setupLink"><a class="quiet friendLink" href="https://silro.chf702.chatgpt.site/${window.webkit?.messageHandlers?.haptic?'':'#practice'}" rel="noreferrer">${icon('person')}Play with friends</a>${button('matches',icon('time')+'Match history','quiet matchLink')}${lang.select()}</div>
+      <div class="setupLink"><a class="quiet friendLink" href="/silro/play/#practice" rel="noreferrer">${icon('person')}Play with friends</a>${button('matches',icon('time')+'Match history','quiet matchLink')}${lang.select()}</div>
       ${smallTitle('Players')}<div class="seg">${join([2,3,4],n=>button('players '+n,n+' players',players===n?'picked':''))}</div>
       <div class="lineupTitle">${smallTitle('Play against')}${players>2&&level!=='local'?button('mix',lineup?'All bots':'Set each bot','mixBtn'):''}</div>
       ${lineup?lineupOptions(lineup):`<div class="choices">${join(Object.keys(levels),opponent)}</div>`}
@@ -1529,6 +1535,9 @@
       ${history.length&&!state.over?'<p class="note">This match will be saved in History.</p>':''}
       ${button('start','Start game','mainBtn wide')}`,'setup');
     sheet.querySelector('.gameOptions').scrollTop=scroll;
+  }
+  function arcadeExit(){
+    return `<a class="link wide arcadeExit" href="/#arcade">${icon('back')}Back to the arcade</a>`;
   }
   function result(){
     const winner=state.winner;
@@ -1542,7 +1551,8 @@
       ${online && view()!==0 ? '<p>The host can start a rematch.</p>' : button('again','Play again','mainBtn wide')}
       <div class="btns resultWatch">${rewatchButton()}${button('analysis',icon('chart')+'Stats','quiet')}</div>
       <div class="postBottom">${button('review -1','Final board','link')}${copyButton('now','link')}</div>
-      <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${online?button('room','Room options','link'):button('new','New game options','link')}</div>`);
+      <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${online?button('room','Room options','link'):button('new','New game options','link')}</div>
+      ${arcadeExit()}`);
   }
   function roomMenu(){
     modal('Your room',`<p>Playing as <b>${names(view())}</b>. Reopen this link in the same browser to return to your seat. Rooms expire after 24 hours without a move.</p>
@@ -1566,12 +1576,12 @@
       <p>Every patron is worth <b>3 points</b>. Own 4 cards in each of two shown colors or 3 cards in each of three. Tokens and reservations don’t count.</p>
       <p>${patronRule()} Keep your cards.</p>
       ${online ? smallTitle('With friends')+'<p>The first player is chosen at random. Only you can see your blind draws during play. Tap History to see the moves. Finished matches can be reviewed or copied for analysis.</p>' : `${smallTitle('Practice')}
-      <p>Choose 2, 3 or 4 players under New game. Play against bots or pass the device between friends. Coach is the highest bot difficulty. Practice hints work with any bot. Turn them on under Hint for strategy questions and warnings about a missed win or an avoidable loss this round.</p>
+      <p>Choose 2, 3 or 4 players under New game. Play against bots or pass the device between friends. Envoy is the highest difficulty. Practice hints work with any bot. Turn them on under Hint for strategy questions and warnings about a missed win or an avoidable loss this round.</p>
       <p>Tap a player for their collection. In solo games, Undo rewinds your move and all bot replies. Open Game analysis after a match to see key moves. Tap History to review turns, retry a move or copy your game into chat. Games save on this device.</p>`}
       ${smallTitle('Why I built SilRo')}
       <p>Splendor inspired SilRo. I suck at it, and I wanted to practice without waiting ten minutes for someone to move on Board Game Arena.</p>
       ${button('close','Back to game','mainBtn wide')}
-      <a class="link wide arcadeExit" href="/#arcade">${icon('back')}Back to the arcade</a>`);
+      ${arcadeExit()}`);
   }
   document.addEventListener('click',event=>{
     // Keep the board visible if Safari restores this page from its back cache.

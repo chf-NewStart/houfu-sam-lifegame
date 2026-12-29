@@ -1037,6 +1037,10 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
 @font-face{font-family:Envoys;src:url(envoys.woff) format('woff');font-display:swap}
 .choices [data-do="level coach"] b,.envoy,.player .who.coachSeat .identity b{color:#ff8784}
 .envoy{font:normal 1.27em/1 Envoys,"Kaiti TC",serif;vertical-align:-.065em}
+.choices [data-do="level coach"] b{display:flex;align-items:center;gap:clamp(8px,3vw,18px)}
+.choices .envoyName{display:inline-flex;flex-direction:column;align-items:center;gap:2px}
+.choices .envoyName>span{font-size:12px;white-space:nowrap}
+:root:lang(zh) :is(.envoyName>span,.lineup .envoy+span){display:none}
 .player .who.coachSeat .identity b{font:400 clamp(17px,2vw,25px)/1.06 Envoys,"Kaiti TC",serif}
 @container seat (max-width:235px){
   .player .who.coachSeat .identity b{font-size:clamp(15px,9cqw,20px)}
@@ -1047,9 +1051,19 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
 @media(max-height:774px){
   .gameOptions .choices [data-do="level coach"]{gap:4px;padding-inline:5px}
   .gameOptions .choices .envoy{font-size:1.16em}
+  .gameOptions .choices [data-do="level coach"] b{gap:3px}
+  .gameOptions .choices b .envoyName{display:inline-flex}
+  .gameOptions .choices b .envoyName:only-child>span{display:block;font-size:11px}
+  :root:lang(zh) .gameOptions .choices b .envoyName>span{display:none}
 }
-@media(max-height:774px) and (max-width:382px){
+@media(max-width:382px){
   .gameOptions .choices [data-do="level coach"] .portrait{display:none}
+}
+@media(max-height:774px){
+  .gameOptions .choices [data-do="level coach"]:has(.envoyName:nth-child(3)) .portrait{display:none}
+  .gameOptions .choices .envoyName:not(:only-child) .envoy{white-space:nowrap;font-size:clamp(13px,3.9vw,17px)}
+  .gameOptions .choices [data-do="level coach"] small{display:block;font-size:11px;text-align:center}
+  .gameOptions .choices [data-do="level coach"] small span+span{display:none}
 }
 
 /* Keep language selection off the active board. */
@@ -1146,6 +1160,50 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
   .postBottom .link{font-size:13px}
 }
 
-.arcadeHome,.arcadeExit{display:inline-flex;align-items:center;gap:inherit;color:inherit;text-decoration:none;min-height:38px}
+.arcadeHome,.arcadeExit{display:inline-flex;align-items:center;gap:inherit;color:inherit;text-decoration:none;min-height:40px}
+.arcadeLabel{display:flex;align-items:center;justify-content:center;gap:3px;letter-spacing:0;
+  font:650 14px/1.15 DM,system-ui,sans-serif;white-space:nowrap;color:var(--gold);
+  background:#1b2b3b;box-shadow:inset 0 0 0 1px #edca866b;border-radius:9px;
+  padding:0 13px 0 8px;min-height:40px;margin-right:10px}
+.arcadeLabel .ico{font-size:1.25em;stroke-width:2.4}
 .arcadeExit{justify-content:center;gap:4px;color:var(--gold)}
 .arcadeHome:hover,.arcadeExit:hover{color:#fff6df}
+.arcadeHome:hover .arcadeLabel{color:var(--cream);background:#2a3c4b}
+.arcadeHome:focus-visible,.arcadeExit:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:9px}
+/* On phones the entire signature is the return button. */
+@media(max-width:970px){
+  header .round span:last-child{display:none}
+}
+@media(max-width:870px){
+  nav .navBtn span{display:none}
+  nav .navBtn{min-width:36px}
+}
+@media(max-width:720px){
+  header h1:has(.arcadeHome){padding:0;margin:0}
+  header .arcadeHome{display:grid;grid-template-columns:auto auto;gap:0 2px;justify-items:center;
+    border-radius:8px;padding:3px 5px 3px 3px;line-height:1;
+    background:#1b2b3b;box-shadow:inset 0 0 0 1px #edca866b}
+  .arcadeHome .caravanMark{grid-area:1/1/3/2;width:clamp(22px,7vw,34px)}
+  .arcadeHome [data-brand]{grid-area:1/2;align-self:end}
+  .arcadeHome .arcadeLabel{grid-area:2/2;align-self:start;min-height:0;
+    padding:0;margin:0;gap:0;box-shadow:none;background:none;font-size:clamp(10px,2.8vw,13px)}
+  header .arcadeHome:hover{background:#2a3c4b}
+}
+@media(max-width:570px){
+  header:has(.arcadeHome){gap:5px}
+  header:has(.arcadeHome) nav{gap:0;min-width:0}
+  :root header:has(.arcadeHome) nav .navBtn{min-width:27px;width:9vw}
+}
+@media(max-width:400px){
+  header .arcadeHome{gap:0;padding:2px 4px}
+  .arcadeHome .caravanMark{grid-area:1/1;width:19px}
+  .arcadeHome [data-brand]{font-size:15px;align-self:center}
+  .arcadeHome .arcadeLabel{grid-area:2/1/3/3;align-self:center;font-size:11.5px}
+  header nav .mainBtn{padding-inline:5px;font-size:13px}
+}
+@media(max-width:369px){
+  :root header:has(.arcadeHome) nav .mainBtn{max-width:48px;white-space:normal;text-align:center;line-height:1.1;padding-inline:3px}
+}
+@media(max-height:550px) and (min-width:571px){
+  header .arcadeHome,.arcadeHome .arcadeLabel{min-height:30px}
+}

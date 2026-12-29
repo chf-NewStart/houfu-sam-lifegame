@@ -1,0 +1,112 @@
+// The lobby only renders guest controls. The room client owns invites and polling.
+(() => {
+  'use strict';
+  const {icon, gem, camel, face, place} = window.Art;
+  const shareIcon = '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V2m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/></svg>';
+  let fanShown=false;
+  const brand = `<div class="roomBrand">${camel}SilRo</div>`;
+  const fan = `<div class="roomFan" aria-hidden="true">${[[5,2],[0,1],[15,3]].map(([art,suit])=>
+    `<span class="roomCard">${place(art)}${gem(suit)}</span>`).join('')}</div>`;
+  const feedback = '<div class="roomFeedback" aria-live="polite"></div>';
+  const title = text => `<div class="roomTitle" role="heading" aria-level="1">${text}</div>`;
+  const button = (action,content,style='roomPrimary',disabled=false) =>
+    `<button type="${action==='create'||action==='join'?'submit':'button'}" data-room-action="${action}"
+      class="${style}" ${disabled?'disabled':''}>${content}</button>`;
+
+  function entry(joining) {
+    return `${fan}${title(joining?'You’re invited':'Play with friends')}
+      <p class="roomMeta">2–4 players <span>·</span> Random first turn</p>
+      <form novalidate>
+        <label for="guestName">Your nickname</label>
+        <input id="guestName" name="nickname" enterkeyhint="go" type="text" required dir="auto"
+          autocomplete="nickname" autocorrect="off" spellcheck="false" placeholder="Up to 12 characters">
+        ${feedback}
+        ${joining?button('join','Join room'):button('create','Create room')}
+      </form>
+      <p class="roomHint">${joining?'No account needed.':'Send the invite link to up to three friends.'}</p>`;
+  }
+
+  function waiting({seat, names}) {
+    const host=seat===0, full=names.length===4, ready=names.length>1;
+    const chairs=[15,17,16,18].map((portrait,index)=>{
+      if(index>=names.length) return `<li class="roomOpen"><span class="roomFace">${icon('person')}</span>Open seat</li>`;
+      return `<li><span class="roomFace">${face(portrait)}</span>
+        <bdi class="roomName"></bdi>${seat===index?'<span class="roomYou">You</span>':''}
+        ${index===0?'<span class="roomHost">Host</span>':''}</li>`;
+    }).join('');
+    const invite = full ? '<p class="roomHint">All four seats are taken.</p>' :
+      `<div class="roomActions">${button('share',shareIcon+'Share invite',ready?'roomSecondary':'roomPrimary')}
+        ${button('copy',icon('copy')+'Copy link','roomSecondary')}</div>
+       <p class="roomHint">Anyone with the link can join until the game starts.</p>`;
+    return `${title(ready?'Your table':'Waiting for friends')}
+      <p class="roomMeta" role="status">${names.length} of 4 seats filled <span>·</span> Random first turn</p>
+      <ul class="roomSeats" aria-label="Players">${chairs}</ul>
+      ${invite}${feedback}
+      ${host?button('start','Start game','roomPrimary',!ready):'<p class="roomWait">Waiting for the host to start…</p>'}
+      ${button('leave',host?'Close room':'Leave room','roomText')}`;
+  }
+
+  function content(model) {
+    switch(model.stage) {
+      case 'home': return fan+title('Play with friends')+button('setup','Create a room')+
+        '<p class="roomHint">To join a table, open your friend’s invite link.</p>';
+      case 'create': case 'join': return entry(model.stage==='join');
+      case 'waiting': return waiting(model);
+      case 'closed': return title(model.error?'Can’t join this table':'Room closed')+feedback+button('home','Back to home');
+      case 'error': return title('Couldn’t open room')+feedback+button('retry','Try again')+button('home','Back to home','roomText');
+      default: return '<p role="status">Opening room…</p>';
+    }
+  }
+
+  function render(model,dispatch) {
+    const root=document.getElementById('lobby');
+    const previous=root.querySelector('#guestName');
+    const sameForm=previous && root.dataset.stage===model.stage;
+    const returnFocus=sameForm && previous===document.activeElement && !model.busy;
+    root.dataset.stage=model.stage;
+    root.hidden=false;
+    const back=['create','join','waiting'].includes(model.stage)
+      ?button('back',icon('back')+'Back','roomBack'):'';
+    root.innerHTML=`<div class="roomBody"><div class="roomBar">${back}${brand}${window.SilRoText.select()}</div>${content(model)}</div>`;
+    const cards=root.querySelector('.roomFan');
+    if(cards && !fanShown){
+      cards.classList.add('dealFan');
+      fanShown=true;
+    }
+    const input=root.querySelector('#guestName');
+    const status=root.querySelector('.roomFeedback');
+    function message(text,error=false) {
+      if(!status) return;
+      status.textContent=text || '';
+      status.classList.toggle('roomError',error);
+      status.setAttribute('role',error?'alert':'status');
+    }
+    if(model.busy) root.querySelectorAll('button,input').forEach(el=>el.disabled=true);
+    if(input) {
+      input.value=sameForm?previous.value:model.name || '';
+      if(returnFocus) {
+        input.focus({preventScroll:true});
+        input.setSelectionRange(previous.selectionStart,previous.selectionEnd);
+      }
+      input.oninput=()=>message('');
+    }
+    root.querySelectorAll('.roomName').forEach((label,i)=>{ label.textContent=model.names[i]; });
+    message(model.error || model.notice,!!model.error);
+    root.onsubmit=event=>{
+      event.preventDefault();
+      if(!input || model.busy) return;
+      const name=input.value.normalize('NFKC').trim().replace(/ +/g,' ');
+      if(!/^(?:[\p{L}\p{N}]\p{M}{0,3}|[ _-]){1,12}$/u.test(name)) {
+        message(name?'Use 1–12 letters, numbers, spaces, hyphens or underscores.':'Enter a nickname to play.',true);
+        input.focus();
+        return;
+      }
+      dispatch(model.stage,name);
+    };
+    root.onclick=event=>{
+      const target=event.target.closest('button[data-room-action]');
+      if(target?.type==='button' && !target.disabled && !model.busy) dispatch(target.dataset.roomAction);
+    };
+  }
+  window.SilRoLobby={render};
+})();

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://silro.chf702.chatgpt.site; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a1622">
+  <meta name="description" content="Join friends for a Silk Road game for two to four players. No account needed.">
+  <meta name="apple-mobile-web-app-title" content="SilRo">
+  <title>SilRo · Play with friends</title>
+  <link rel="canonical" href="https://lifegameproject.com/silro/play/">
+  <meta property="og:title" content="SilRo · Play with friends">
+  <meta property="og:description" content="Join friends for a Silk Road game for two to four players. No account needed.">
+  <meta property="og:image" content="https://lifegameproject.com/assets/arcade/silro.webp">
+  <meta property="og:url" content="https://lifegameproject.com/silro/play/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../sigil.png?v=24">
+  <link rel="apple-touch-icon" href="../sigil.png?v=24">
+  <link rel="stylesheet" href="../game.css?v=25">
+  <link rel="stylesheet" href="../multiplayer.css?v=23">
+  <link rel="stylesheet" href="../deal.css?v=16">
+  <link rel="stylesheet" href="../pay.css?v=20">
+  <link rel="stylesheet" href="../caravan.css?v=24">
+  <link rel="stylesheet" href="../table.css?v=20">
+  <link rel="stylesheet" href="lobby.css?v=25">
+  <link rel="stylesheet" href="board.css?v=25">
+  <script defer src="../engine.js?v=13"></script>
+  <script defer src="../history-backup.js?v=23"></script>
+  <script defer src="../art.js?v=24"></script>
+  <script defer src="../places.js?v=10"></script>
+  <script defer src="../faces.js"></script>
+  <script defer src="../analysis.js?v=13"></script>
+  <script defer src="../postgame.js?v=21"></script>
+  <script defer src="../lang.js?v=16"></script>
+  <script defer src="../lang-names.js?v=15"></script>
+  <script defer src="../lang-review.js?v=23"></script>
+  <script defer src="../lang-play.js?v=25"></script>
+  <script defer src="../lang-coach.js?v=24"></script>
+  <script defer src="../lang-room.js?v=15"></script>
+  <script defer src="../deal.js?v=19"></script>
+  <script defer src="../pay.js?v=20"></script>
+  <script defer src="../patrons.js?v=18"></script>
+  <script defer src="lobby.js?v=25"></script>
+  <script defer src="client.js?v=25"></script>
+  <script defer src="../game.js?v=25"></script>
+</head>
+<body>
+  <div id="lobby"></div>
+  <div id="syncStatus" role="status" hidden></div>
+  <div class="shell" hidden>
+    <header></header>
+    <main aria-label="Game board">
+      <div class="table">
+        <section id="routes" aria-label="Patrons"></section>
+        <section id="market" aria-label="Market"></section>
+        <section id="bank" aria-label="Token bank"></section>
+      </div>
+      <div class="side">
+        <section id="home"></section>
+        <section id="away"></section>
+        <section id="away2" hidden></section>
+        <section id="away3" hidden></section>
+        <section id="log"></section>
+      </div>
+    </main>
+  </div>
+  <dialog aria-labelledby="dialogTitle" id="sheet"></dialog>
+  <audio data-coin src="../coin.wav" preload="auto" hidden></audio>
+  <audio data-coin src="../coin-2.wav" preload="auto" hidden></audio>
+  <audio data-coin src="../coin-3.wav" preload="auto" hidden></audio>
+  <audio data-effect="card-slide" src="../card-slide.wav" preload="auto" hidden></audio>
+  <audio data-effect="card-land" src="../card-land.wav" preload="auto" hidden></audio>
+  <audio data-effect="shuffle" src="../shuffle.wav" preload="auto" hidden></audio>
+  <audio data-effect="deal" src="../deal.wav" preload="auto" hidden></audio>
+  <audio data-effect="silk-pay" src="../silk-pay.wav" preload="auto" hidden></audio>
+  <audio data-effect="patron" src="../patron.wav" preload="auto" hidden></audio>
+  <div class="sr" role="status" aria-live="polite" id="announce"></div>
+  <noscript>Turn on JavaScript to play SilRo.</noscript>
+</body>
+</html>
