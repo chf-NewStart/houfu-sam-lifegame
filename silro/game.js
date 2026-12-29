@@ -309,8 +309,9 @@
     const remark=$('#log .remark');
     $('#announce').textContent=div.textContent+' · '+lang.tr(turnLabel())+(remark?' · '+lang.tr(remark.getAttribute('aria-label') || remark.textContent):'');
   }
-  function close(){sheet.close();sheet.innerHTML='';}
+  function close(){pauseWatch();sheet.close();sheet.innerHTML='';}
   function modal(title,body,cls='',dismiss=true){
+    pauseWatch();
     sheet.className=cls;
     sheet.innerHTML=`${dismiss?button('close',icon('close'),'close','','Close'):''}<h2 id="dialogTitle">${title}</h2>${body}`;
     if(!sheet.open) sheet.showModal();
@@ -873,11 +874,12 @@
   const archiveKey='silro-records-v1';
   const record=()=>({rules:state.rules,...(online?{names:online.names}:{}),...(state.players.length>2?{count:state.players.length}:{}),
     seed:state.seed,first:state.first,mode,actions:history.map(h=>h.action)});
-  let reviewing, frame=0, savedGames=[];
+  let reviewing, frame=0, savedGames=[], watchTimer=null, watchSpeed=1;
   try{savedGames=JSON.parse(readSave(archiveKey))||[];}catch{}
+  const archiveRecord=()=>({...record(),date:Date.now(),scores:state.players.map(p=>p.score),over:state.over});
   function archive(){
     if(!history.length) return;
-    saveArchived({...record(),date:Date.now(),scores:state.players.map(p=>p.score),over:state.over});
+    saveArchived(archiveRecord());
   }
   function saveArchived(entry){
     if(savedGames.some(last=>(last.rules??1)===entry.rules && last.seed===entry.seed && last.mode===entry.mode &&
@@ -888,6 +890,15 @@
     catch{saveWarning=true;}
   }
   const copyButton = (source, cls='quiet') => button('copy '+source,icon('copy')+'Copy game',cls);
+  function winRate(){
+    if(online)return '';
+    const {games,wins,rate}=window.SilRoReport.winStats(savedGames,state.over?archiveRecord():null);
+    if(!games)return '';
+    return `<details class="winRate"><summary>
+      <span><b>${rate}%</b> <span>Win rate</span></span>
+      <span><span>Wins</span> <bdi>${wins}/${games}</bdi> · <span>Bot games</span></span>
+    </summary><small><span>On this device</span> · <span>Shared wins count. Only the first result per deal counts.</span></small></details>`;
+  }
   function moves(){
     const past=join(savedGames,(m,i)=>{
       const date=new Date(m.date).toLocaleDateString(undefined,{month:'short',day:'numeric'});
@@ -905,7 +916,7 @@
       <span class="switch">${talkOn?'On':'Off'}</span>`,'coachSwitch'+(talkOn?' on':''),false,talkOn?'Turn off bot comments':'Turn on bot comments');
     const warning=coaching?null:danger();
     const recent=join([...history].reverse(),e=>`<div class="logRow"><small>${e.before.round}</small><div>${moveText(e)}${coaching?'':quote(e.comment,e.before.turn===e.comment?.seat,true)}</div></div>`);
-    modal('Game history',`${now}${talk}
+    modal('Game history',`${winRate()}${now}${talk}
       ${warning?smallTitle('On the table now')+quote(warning,false,true):''}
       ${past?smallTitle('Saved on this device')+'<div class="savedList">'+past+'</div>':''}
       ${recent?smallTitle('Current moves')+recent:!past?'<p>Your previous games will appear here.</p>':''}`);
@@ -928,33 +939,38 @@
     showFrame(index<0?reviewing.entries.length:0);
   }
   const analysisButton=()=>button('analysis',icon('chart')+'Game analysis','quiet wide');
+  const rewatchButton=()=>button('rewatch',icon('play')+'Rewatch','quiet');
   function quickRead({edge,move,moment,next}){
     return `<div class="quickRead" aria-label="Game summary"><p>${edge}</p>
       ${move?`<p><b>Move #${move}</b> ${moment}</p>`:''}
       <p><b>Next game</b> ${next}</p></div>`;
   }
   const lineColors=['#f2ca83','#75dace','#acb7ff','#ff9891'];
-  function scoreGraph(scores,seat,round,target){
-    const last=scores.length-1, high=Math.max(target,...scores[last]);
+  function scoreGraph(frames,seat,move){
+    // Plot each move so a paused replay can mark the exact scores even
+    // halfway through a round. The horizontal labels still use rounds.
+    const scores=frames.map(s=>s.players.map(p=>p.score));
+    const last=scores.length-1, high=Math.max(frames[0].target,...scores[last]);
+    const round=frames[Math.max(0,move-1)].round;
     const x=n=>22+298*n/last, y=v=>86-75*v/high;
     const order=scores[0].map((_,i)=>i).filter(i=>i!==seat).concat(seat);
     const ticks=[0,Math.floor(high/2),high];
-    return `<svg class="scoreChart" viewBox="0 0 334 106" role="img" aria-label="Scores by round. Round ${round} highlighted.">
+    return `<svg class="scoreChart" data-move="${move}" viewBox="0 0 334 106" role="img" aria-label="Scores by round. Round ${round} highlighted.">
       ${join(ticks,n=>`<path d="M22 ${y(n)}H320" stroke="#ffffff24"/><text x="16" y="${y(n)+4}" text-anchor="end">${n}</text>`)}
-      <path d="M${x(round)} 4V86" stroke="${lineColors[seat]}" stroke-dasharray="3 3" opacity=".7"/>
-      ${join(order,i=>`<path d="M22 86${join(scores.slice(1),(v,n)=>'H'+x(n+1)+'V'+y(v[i]))}" stroke="${lineColors[i]}" fill="none" opacity="${i===seat?1:.74}" stroke-width="${i===seat?2.7:2}" stroke-linejoin="round"/>
-        <circle cx="${x(round)}" cy="${y(scores[round][i])}" r="${i===seat?4:3}" stroke="#102232" stroke-width="1.4" fill="${lineColors[i]}"/>`)}
-      <text x="22" y="102">Start</text><text x="320" y="102" text-anchor="end">Round ${last}</text>
-      ${x(round)>72&&x(round)<240?`<text x="${x(round)}" y="102" text-anchor="middle">R${round}</text>`:''}
+      <path d="M${x(move)} 4V86" stroke="${lineColors[seat]}" stroke-dasharray="3 3" opacity=".7"/>
+      ${join(order,i=>`<path d="M22 86${join(scores.slice(1),(v,n)=>v[i]===scores[n][i]?'':'H'+x(n+1)+'V'+y(v[i]))}H320" stroke="${lineColors[i]}" fill="none" opacity="${i===seat?1:.74}" stroke-width="${i===seat?2.7:2}" stroke-linejoin="round"/>
+        <circle cx="${x(move)}" cy="${y(scores[move][i])}" r="${i===seat?4:3}" stroke="#102232" stroke-width="1.4" fill="${lineColors[i]}"/>`)}
+      <text x="22" y="102">Start</text><text x="320" y="102" text-anchor="end">Round ${frames[last].round}</text>
+      ${x(move)>72&&x(move)<240?`<text x="${x(move)}" y="102" text-anchor="middle">R${round}</text>`:''}
       </svg>`;
   }
   function afterGame(seat=reviewing.focusSeat??0,index=reviewing.focusIndex??0){
     const {game,frames}=reviewing,final=frames.at(-1);
     if(!final.over)return;
     const who=gameNames(game);
-    const {stats,scores,highlights,summary}=window.SilRoReport(reviewing,seat,who,ports,
+    const {stats,highlights,summary}=window.SilRoReport(reviewing,seat,who,ports,
       online&&reviewing.current?view():undefined,boardLabels);
-    const h=highlights[index],round=h?.round||final.round;
+    const h=highlights[index];
     reviewing.focusSeat=seat;reviewing.focusIndex=index;reviewing.decision=h;
     const names=join(stats,(p,i)=>button('focusseat '+i,
       `<span style="--seat:${lineColors[i]}">${who[i]}</span><b>${p.score}</b>`,'summarySeat'+(seat===i?' chosen':'')));
@@ -975,12 +991,15 @@
         <div class="btns">${button('inspectmove','View position','quiet')}
           ${!online && game.mode!=='local' && seat===0?button('trymove','Retry #'+h.move,'mainBtn'):''}</div>`:
         '';
+    const back=button('backanalysis',reviewing.fromResult?'Back to results':icon('back')+'Back to replay','link');
     modal('Game analysis',`
       <div class="scoreTabs">${names}</div>
+      ${scoreGraph(frames,seat,reviewing.cursor??h?.move??frames.length-1)}
+      <div class="watchReturn">${reviewing.fromResult?rewatchButton():back}${copyButton('review','link')}</div>
+      ${game.mode!=='local'?winRate():''}
       ${quickRead(summary)}
-      ${scoreGraph(scores,seat,round,final.target)}
       ${notes}
-      <div class="postBottom">${button('backanalysis',reviewing.fromResult?'Back to results':'Back to replay','link')}${copyButton('review','link')}</div>`,'postGame');
+      ${reviewing.fromResult?back:''}`,'postGame');
   }
   async function copyGame(b,source){
     const match=source==='review'?reviewing:replay(-1);
@@ -1008,10 +1027,77 @@
     $('#announce').textContent='Game copied. Paste it into chat for coaching.';
     b.copyTimer=setTimeout(()=>{ b.innerHTML=icon('copy')+'Copy game'; },3000);
   }
+  // Playback has its own clock. Navigating a saved deal never steps the live
+  // table, schedules replies or writes a new result.
+  function watchIcon(playing){
+    const control=sheet.querySelector('[data-do=playback]');
+    if(!control)return;
+    const label=playing?'Pause':frame===reviewing.entries.length?'Rewatch':'Play';
+    control.setAttribute('aria-label',label);
+    control.innerHTML=playing?'<span class="pauseBars"></span>':icon('play');
+  }
+  function pauseWatch(){
+    if(watchTimer===null)return;
+    clearTimeout(watchTimer);
+    watchTimer=null;
+    watchIcon(false);
+  }
+  function playWatch(){
+    clearTimeout(watchTimer);
+    if(frame===reviewing.entries.length)paintFrame(0);
+    watchIcon(true);
+    const tick=()=>{
+      if(!sheet.open || !sheet.classList.contains('recap') || document.hidden)return pauseWatch();
+      paintFrame(frame+1);
+      if(frame===reviewing.entries.length)return pauseWatch();
+      watchTimer=setTimeout(tick,1400/watchSpeed);
+    };
+    watchTimer=setTimeout(tick,1400/watchSpeed);
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseWatch();});
+  window.addEventListener('pagehide',pauseWatch);
+  sheet.addEventListener('close',()=>{if(!sheet.open)pauseWatch();});
+  sheet.addEventListener('input',e=>{
+    if(e.target.matches('.watchSeek'))showFrame(e.target.valueAsNumber);
+  });
+  sheet.addEventListener('change',e=>{
+    if(!e.target.matches('.watchSpeed'))return;
+    watchSpeed=Number(e.target.value);
+    if(watchTimer!==null)playWatch();
+  });
   function showFrame(n,inspect=false){
+    pauseWatch();
+    const {frames,entries}=reviewing;
+    if(!sheet.matches('[open].recap')){
+      modal('<span class="watchRound"></span><span class="steps"><b></b></span>',`
+        <div class="watchControls" dir="ltr">
+          ${button('step -1',icon('back'),'previous',true,'Previous move')}
+          ${button('playback','','mainBtn',!entries.length,'Play')}
+          ${button('step 1',icon('next'),'following',false,'Next move')}
+          <select class="watchSpeed" aria-label="Playback speed">
+            ${join([0.5,1,2,4],v=>`<option value="${v}" ${watchSpeed===v?'selected':''}>${v}×</option>`)}
+          </select>
+          ${frames.at(-1).over?button('stats',icon('chart')+'Stats','link',false,'Stats'):''}
+        </div>
+        <input class="watchSeek" type="range" min="0" max="${entries.length}" dir="ltr" aria-label="Jump to move">
+        <div class="watchFrame"></div>`,'recap');
+    }
+    paintFrame(n,inspect);
+    watchIcon(false);
+  }
+  function paintFrame(n,inspect=false){
     const {game,frames,entries,current}=reviewing;
     frame=n;
     const s=frames[n], who=gameNames(game);
+    const actor=n?entries[n-1].before.turn:-1;
+    sheet.querySelector('.watchRound').textContent=inspect?'Before move #'+(n+1):'Round '+(n?frames[n-1].round:s.round);
+    sheet.querySelector('.steps b').textContent='Move '+n+' / '+entries.length;
+    sheet.querySelector('.watchSeek').value=n;
+    for(const [cls,pos] of [['previous',n-1],['following',n+1]]){
+      const el=sheet.querySelector('.watchControls .'+cls);
+      el.dataset.do='step '+pos;
+      el.disabled=!frames[pos];
+    }
     const text=n?moveText(entries[n-1],false,who[entries[n-1].before.turn]):'Opening deal';
     const options=join(s.charters,c=>`<div>${c.name} · ${c.points}${discountCards(c.cost)}</div>`);
     const people=join(s.players,(p,i)=>{
@@ -1020,8 +1106,10 @@
     });
     const practice=!online && game.mode!=='local' && s.turn===0 && !s.over && (!current || n<entries.length);
     const analyze=!online && game.mode!=='local' && n>0 && entries[n-1].before.turn===0;
-    modal(inspect?'Before move #'+(n+1):'Round '+(n?frames[n-1].round:s.round),`
-      <div class="steps">${button('step '+(n-1),icon('back'),'quiet',!n,'Previous move')}<b>Move ${n} / ${entries.length}</b>${button('step '+(n+1),icon('next'),'quiet',n===entries.length,'Next move')}</div>
+    // Keep the controls mounted so dragging the timeline, keyboard focus and
+    // the user's scroll position survive frame changes.
+    sheet.querySelector('.watchFrame').innerHTML=`
+      <div class="watchScores">${join(s.players,(p,i)=>`<div class="${actor===i?'moving':''}" style="--seat:${lineColors[i]}"><span>${who[i]}</span><b>${p.score}</b></div>`)}</div>
       <div class="recMove">${s.rules===1?'Earlier patron rules · ':''}${s.target!==A.TARGET?'Goal '+s.target+' · ':''}${text}</div>
       <div class="recGoals">${options}</div>
       <div class="recCards">${marketHeaders}${join([2,1,0],t=>join(s.rows[t],c=>card(c,false)))}</div>
@@ -1030,7 +1118,7 @@
       <div class="btns">${button('history','History','link')}${copyButton('review')}${!current || frames.at(-1).over ?button('export','Export','quiet'):''}</div>
       ${frames.at(-1).over?analysisButton():''}
       ${practice?button('branch','Play from here','mainBtn wide'):''}
-      ${analyze?button('analyze',icon('hint')+'Coach this move','mainBtn wide'):''}`,'recap');
+      ${analyze?button('analyze',icon('hint')+'Coach this move','mainBtn wide'):''}`;
   }
   function branch(){
     archive();
@@ -1122,8 +1210,8 @@
       ${join(state.players,(p,i)=>line(names(i)+' · '+count(p.bought.length,'card')+' · '+count(p.charters.length,'patron'),award(p.score)))}
       ${quickRead(summary)}
       ${online && view()!==0 ? '<p>The host can start a rematch.</p>' : button('again','Play again','mainBtn wide')}
-      ${analysisButton()}
-      <div class="btns">${button('review -1','Review game','quiet')}${copyButton('now')}</div>
+      <div class="btns resultWatch">${rewatchButton()}${button('analysis',icon('chart')+'Stats','quiet')}</div>
+      <div class="postBottom">${button('review -1','Final board','link')}${copyButton('now','link')}</div>
       ${online?button('room','Room options','link wide'):button('new','New game options','link wide')}`);
   }
   function roomMenu(){
@@ -1215,7 +1303,15 @@
         }
         break;
       case 'route': route(i); break;
-      case 'stats': stats(i);break;
+      case 'stats':
+        if(id!==undefined)stats(i);
+        else{
+          reviewing.fromResult=false;
+          reviewing.backFrame=frame;
+          reviewing.cursor=frame;
+          afterGame();
+        }
+        break;
       case 'history': moves();break;
       case 'talk':
         talkOn=!talkOn;
@@ -1224,14 +1320,23 @@
         sheet.querySelector('[data-do=talk]').focus({preventScroll:true});
         break;
       case 'review': review(i);break;
+      case 'rewatch':
+        if(!sheet.classList.contains('postGame'))reviewing={...replay(-1),focusSeat:online?view():0};
+        showFrame(0);
+        playWatch();
+        break;
+      case 'playback': if(watchTimer===null)playWatch();else pauseWatch();break;
       case 'analysis':
         if(!sheet.classList.contains('recap')){
           if(!state?.over)return;
           reviewing={...replay(-1),fromResult:true,focusSeat:online?view():0};
-        }else if(reviewing.backFrame===undefined)reviewing.backFrame=frame;
+        }else{
+          reviewing.backFrame=frame;
+          reviewing.cursor=undefined;
+        }
         afterGame();break;
       case 'focusseat': afterGame(i,0);break;
-      case 'focusmove': afterGame(reviewing.focusSeat,i);break;
+      case 'focusmove': reviewing.cursor=undefined;afterGame(reviewing.focusSeat,i);break;
       case 'inspectmove': showFrame(reviewing.decision.move-1,true);break;
       case 'trymove':
         if(online||reviewing.game.mode==='local'||reviewing.focusSeat!==0)return;

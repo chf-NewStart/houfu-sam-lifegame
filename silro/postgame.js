@@ -217,6 +217,50 @@
     if(!highlights.length && lessons.length)highlights.push(lessons[0]);
     return {stats,scores,highlights,summary:summarize(match,seat,names,stats,highlights[0])};
   }
+  // The archive is newest first. A retry can finish differently, but only the
+  // original completed attempt at a deal belongs in the practice record.
+  function winStats(savedGames,current){
+    const seen=new Set();
+    let wins=0,shared=0;
+    function countGame(game){
+      if(!game?.over || game.names || !['easy','standard','expert','coach'].includes(game.mode))return;
+      const {seed,mode,scores,actions}=game;
+      if(!Number.isInteger(seed) || !Array.isArray(scores))return;
+      const count=game.count??scores.length,first=game.first??0;
+      if(count!==scores.length || count<2 || count>4 || !Number.isInteger(first) ||
+          first<0 || first>=count || !scores.every(n=>Number.isInteger(n) && n>=0))return;
+      const key=[game.rules??1,seed,mode,count,first].join(':');
+      if(seen.has(key))return;
+      const high=Math.max(...scores);
+      if(scores[0]===high){
+        const tied=scores.flatMap((score,i)=>score===high?[i]:[]);
+        if(tied.length===1)wins++;
+        else{
+          // Seats rotate after every action, including a pass or blind draw.
+          // Only a tie for first needs the move log. No deck replay is needed.
+          if(!Array.isArray(actions) || !actions.length)return;
+          const buys=Array(count).fill(0);
+          for(let i=0;i<actions.length;i++){
+            if(!actions[i]?.type)return;
+            if(actions[i].type==='buy')buys[(first+i)%count]++;
+          }
+          const fewest=Math.min(...tied.map(i=>buys[i]));
+          if(buys[0]===fewest){
+            wins++;
+            if(tied.some(i=>i!==0 && buys[i]===fewest))shared++;
+          }
+        }
+      }
+      seen.add(key);
+    }
+    if(Array.isArray(savedGames)){
+      for(let i=savedGames.length-1;i>=0;i--)countGame(savedGames[i]);
+    }
+    countGame(current);
+    const games=seen.size;
+    return {games,wins,shared,rate:games?Math.round(100*wins/games):null};
+  }
+  report.winStats=winStats;
   root.SilRoReport=report;
   if(typeof module!=='undefined'&&module.exports)module.exports=report;
 })(globalThis);

@@ -499,8 +499,47 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 .past{width:100%;padding:12px 0;border-top:1px solid var(--line)}
 .past small{display:block;color:var(--muted)}.past b{margin-left:auto;color:var(--gold)}
 .recap{width:min(510px,96vw);padding:16px}
-.recap h2{font-size:22px}
-.steps .quiet{min-height:36px;padding:0 17px}
+.recap h2{font-size:22px;display:flex;align-items:baseline;gap:5px 12px;flex-wrap:wrap;margin-bottom:9px}
+.recap .steps{font:14px DM,system-ui,sans-serif;color:var(--muted)}
+.watchControls,.watchScores,.watchReturn,.winRate summary{display:flex;align-items:center;gap:6px}
+.watchControls{justify-content:center}
+.watchControls button,.watchSpeed{display:flex;align-items:center;justify-content:center;min-width:42px;min-height:42px;padding:0;border-radius:10px}
+.watchControls .ico{font-size:22px}
+.watchControls .mainBtn{min-width:50px;min-height:42px}
+.watchControls .mainBtn .ico{fill:currentColor;font-size:18px}
+.watchControls .link{gap:5px;margin-left:auto;white-space:normal;font-size:14px;text-align:center}
+.watchControls .link .ico{font-size:16px}
+.pauseBars{height:16px;width:13px;border-inline:4px solid currentColor}
+.watchSpeed{cursor:pointer;min-width:65px;height:42px;font:650 16px DM,system-ui,sans-serif;padding-inline:7px 2px;background:#102232;color:var(--cream);border:1px solid var(--line)}
+.watchSeek{display:block;margin:0 0 3px;width:100%;height:32px;accent-color:var(--gold);cursor:pointer}
+.watchScores>div{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;background:#07172566;border-radius:7px;font-size:13px;padding:5px;color:var(--seat)}
+.watchScores span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watchScores b{color:var(--cream);font-size:16px}
+.watchScores .moving{box-shadow:inset 0 0 0 1px var(--seat)}
+.watchReturn,.winRate summary{justify-content:space-between}
+.watchReturn .quiet{min-height:40px;padding:0 12px}
+.winRate{margin:10px 0;padding:10px 12px;border-radius:9px;background:#091a2985}
+.winRate summary{cursor:pointer;list-style:none;color:var(--muted);font-size:13px;flex-wrap:wrap;gap:4px 8px;position:relative;padding-inline-end:16px}
+.winRate summary::-webkit-details-marker{display:none}
+.winRate summary:after{content:'⌄';color:var(--gold);position:absolute;inset-inline-end:0}
+.winRate[open] summary:after{transform:rotate(180deg)}
+.winRate summary>span:first-child{margin-inline-end:auto;color:var(--paper)}
+.winRate b{color:var(--gold);font-size:19px;vertical-align:middle;margin-inline-end:3px}
+.winRate small{display:block;color:var(--muted);margin-top:7px;font-size:12px;line-height:1.45}
+.resultWatch button,.watchReturn button{white-space:normal;text-align:center;line-height:1.2}
+@media(max-width:480px){
+  .watchScores>div{flex-direction:column;gap:1px;padding:3px;font-size:12px;align-self:stretch}
+  .watchScores span{max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere}
+}
+@media(max-width:400px){
+  .watchControls{gap:3px}
+  .watchControls .link .ico{display:none}
+  .watchSpeed{min-width:60px;padding-inline:3px}
+}
+@media(max-width:368px){
+  .watchControls .link{font-size:0;gap:0}
+  .watchControls .link .ico{display:block;font-size:21px}
+}
 .recMove{display:block;text-align:center;min-height:32px;margin-top:7px;font-size:14px}
 .recMove .cost{font-size:14px;vertical-align:text-bottom}
 .recGoals>div{text-align:center;font-size:12px;color:#ffdfa2;flex:1;background:var(--patron-bg);
@@ -544,7 +583,6 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .labels span:nth-child(2) small{font-size:.9em}
   .labels{font-size:clamp(9px,2.56vw,13px)}
   .inventory{grid-template-columns:2.18fr repeat(6,1fr)}
-  .recap .steps .quiet{min-height:40px}
 }
 @media(max-width:369px){.labels small{display:none}}
 .takeButtons .mainBtn:disabled{white-space:normal;line-height:1.2;text-align:center;color:var(--cream);background:transparent;box-shadow:none;opacity:1;max-width:105px;padding:0 4px;font-size:13px}
@@ -900,7 +938,7 @@ dialog.postGame{width:min(530px,96vw);padding:clamp(15px,4vw,24px);overflow-wrap
 .summarySeat.chosen{border-color:#f7e4bc91;background:#ffffff08}
 .summarySeat span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
 .summarySeat span:before{display:inline-block;content:'';height:10px;width:10px;background:var(--seat);border-radius:50%;margin-right:7px}
-.summarySeat b{font-size:18px;color:var(--cream);line-height:1.2}
+.summarySeat b{font-size:18px;color:var(--cream);line-height:1.2;white-space:nowrap}
 .scoreChart{display:block;width:100%;margin:9px auto 0;max-height:150px}
 .scoreChart text{fill:#c2d0dd;font:500 12px DM,system-ui,sans-serif}
 .postGame p{font-size:14px;line-height:1.43;margin-top:8px}
@@ -1031,7 +1069,7 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
 :root:lang(th) :is(h1,h2,h3,.seg button,.entry,.choices,.mainBtn){line-height:1.42}
 /* All locales use the same A–D seats and card coordinates. Mirror language
    and reading order, never the price stacks or the physical game grid. */
-:root[dir="rtl"] :is(.shell,.cost,.flow,.requirements,.recBoard,.scoreChart,.card,.inventory,.roomFan,.pile,.starters,.goodsKey){direction:ltr}
+:root[dir="rtl"] :is(.shell,.cost,.flow,.requirements,.recBoard,.recCards,.scoreChart,.card,.inventory,.roomFan,.pile,.starters,.goodsKey){direction:ltr}
 :root[dir="rtl"] :is(.round,.identity,.entry,.remark,.labels,.bankTitle,.takeButtons,.logHead,.priorityQuestion){direction:rtl;unicode-bidi:isolate}
 :root[dir="rtl"] :is(h1,h2,h3,.identity b,.routeName,.mainBtn,.phaseButton,.choices){font-family:system-ui,sans-serif;letter-spacing:0}
 :root[dir="rtl"] .close{left:10px;right:auto}

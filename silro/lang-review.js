@@ -6,6 +6,18 @@
   add('Copy game','复制棋局|کپی بازی|نسخ اللعبة|คัดลอกเกม|Copiar partida|Oyunu kopyala');
   add('Game history','对局记录|تاریخچه بازی|سجل اللعب|ประวัติเกม|Historial|Oyun geçmişi');
   add('History','记录|تاریخچه|السجل|ประวัติ|Historial|Geçmiş');
+  add('Rewatch','回放|بازپخش|الإعادة|ดูย้อนหลัง|Repetición|Tekrar izle');
+  add('Final board','终局牌面|صفحهٔ پایانی|اللوحة النهائية|กระดานสุดท้าย|Tablero final|Son tahta');
+  add('Stats','统计|آمار|الإحصاءات|สถิติ|Estadísticas|İstatistik');
+  add('Play','播放|پخش|تشغيل|เล่น|Reproducir|Oynat');
+  add('Pause','暂停|مکث|إيقاف مؤقت|หยุดชั่วคราว|Pausa|Duraklat');
+  add('Playback speed','播放速度|سرعت پخش|سرعة التشغيل|ความเร็วในการเล่น|Velocidad de reproducción|Oynatma hızı');
+  add('Jump to move','跳转到指定步数|رفتن به حرکت|انتقل إلى حركة|ข้ามไปยังตา|Ir a la jugada|Hamleye git');
+  add('Win rate','胜率|درصد برد|نسبة الفوز|อัตราชนะ|Tasa de victorias|Kazanma oranı');
+  add('Bot games','人机对局|بازی با ربات‌ها|مباريات ضد الروبوتات|เกมกับบอต|Partidas contra bots|Botlarla oyunlar');
+  add('Wins','胜局|بردها|الانتصارات|ชนะ|Victorias|Galibiyet');
+  add('Shared wins count. Only the first result per deal counts.','共同获胜也算胜局。每次发牌只计首次结果。|برد مشترک هم حساب می‌شود. برای هر دست فقط اولین نتیجه ثبت می‌شود.|يُحتسب الفوز المشترك. تُحتسب النتيجة الأولى فقط لكل توزيعة.|นับการชนะร่วมด้วย แต่ละชุดไพ่นับเฉพาะผลครั้งแรก|Las victorias compartidas cuentan. Solo se cuenta el primer resultado de cada reparto.|Ortak galibiyetler de sayılır. Her dağıtımda yalnızca ilk sonuç sayılır.');
+  add('On this device','本机|روی این دستگاه|على هذا الجهاز|บนอุปกรณ์นี้|En este dispositivo|Bu cihazda');
   add('Saved on this device','本机保存|ذخیره‌شده روی این دستگاه|محفوظة على هذا الجهاز|บันทึกในอุปกรณ์นี้|Guardadas en este dispositivo|Bu cihazda kayıtlı');
   add('Completed games will appear here.','已完成的对局会显示在这里。|بازی‌های تمام‌شده اینجا نمایش داده می‌شوند.|ستظهر الألعاب المكتملة هنا.|เกมที่เล่นจบจะแสดงที่นี่|Aquí verás las partidas terminadas.|Biten oyunlar burada görünür.');
   add('Your previous games will appear here.','之前的对局会显示在这里。|بازی‌های قبلی‌ات اینجا نمایش داده می‌شوند.|ستظهر ألعابك السابقة هنا.|เกมก่อนหน้าจะแสดงที่นี่|Aquí verás tus partidas anteriores.|Önceki oyunların burada görünür.');
