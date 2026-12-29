@@ -184,7 +184,8 @@ section{min-width:0;min-height:0}
 .inventory{display:grid;grid-template-columns:2.7fr repeat(6,1fr);width:100%;min-height:0}
 .labels,.column{display:grid;grid-template-rows:1.18fr 1fr 1fr;align-items:center}
 .labels,.reservedBtn{color:#bfccdb;font-size:clamp(12px,1.06vw,15px)}
-.labels small{font-size:.81em;color:var(--muted)}
+.labels>span:last-child{white-space:nowrap}
+.labels small{font-size:inherit;font-weight:700;color:var(--cream)}
 .column{justify-items:center;position:relative}
 .column:after{content:'';position:absolute;inset:0 2px;background:#00000016;border-radius:8px;pointer-events:none}
 .column .gem{font-size:clamp(19px,2.75dvh,29px)}
@@ -326,7 +327,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .identity span{font-size:11px}.identity b{font-size:clamp(17px,2.5vw,23px)}
   .inventory{height:100%;grid-template-columns:2fr repeat(6,1fr)}
   .labels,.column{grid-template-rows:1.2fr 1fr 1fr}
-  .labels{font-size:clamp(12px,1.7vw,15px)}.labels small{display:none}
+  .labels{font-size:clamp(12px,1.7vw,15px)}
   .column .gem{font-size:clamp(18px,2.8vw,27px)}
   .column b{font-size:clamp(14px,1.9vw,19px)}
   .reserves{border:0;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:0}
@@ -358,6 +359,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 @media(max-width:570px){
   :root{--gap:clamp(4px,.84dvh,9px);--rad:8px}
   .shell{height:min(var(--h),218vw);min-height:550px}
+  [data-players="2"] .inventory{line-height:1.02}
   header{gap:9px;height:clamp(45px,6dvh,60px)}
   header:after{display:none}
   h1{font-size:clamp(15px,4.4vw,23px);letter-spacing:.09em;gap:4px}
@@ -366,7 +368,8 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   nav .navBtn{min-width:clamp(32px,9vw,45px)}
   nav .mainBtn{min-height:36px;padding:0 10px;font-size:14px}
   nav .mainBtn .ico{display:none}
-  main{grid-template-rows:clamp(66px,10.4dvh,92px) clamp(47px,6.8dvh,70px) minmax(0,1fr) clamp(58px,8.2dvh,82px) clamp(66px,10.4dvh,92px) clamp(36px,5.7dvh,60px)}
+  /* Leave room for the portrait and checked requirements as their width grows. */
+  main{grid-template-rows:clamp(66px,10.4dvh,92px) clamp(max(47px,12vw),6.8dvh,70px) minmax(0,1fr) clamp(58px,8.2dvh,82px) clamp(66px,10.4dvh,92px) clamp(36px,5.7dvh,60px)}
   .player{grid-template-columns:22% 1fr auto;padding:3px 5px;gap:4px}
   .who{display:flex;flex-direction:column;gap:1px;justify-content:center;height:100%;position:relative}
   .who .portrait{width:clamp(24px,3.7dvh,34px);border-width:1px}
@@ -485,7 +488,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .route .award{grid-column:3}
 }
 @media(max-width:570px){
-  .route{grid-template-columns:auto 1fr auto;padding:3px 4px;gap:0 4px}
+  .route{grid-template-columns:auto 1fr auto;grid-template-rows:2fr 3fr;padding:3px 4px;gap:0 4px}
   .route .award{grid-column:3;grid-row:1;align-self:center}
   .route .requirements{grid-column:2/4;gap:.44em;font-size:clamp(11px,3.15vw,15px)}
   .line .requirements{font-size:clamp(13px,4.1vw,17px)}
@@ -581,13 +584,9 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   dialog.recap .recCards .card.still:not(.collection *) .cost.n4{display:grid;gap:2px 7px;bottom:5%}
   dialog.recap .recCards .card.still:not(.collection *) .details{font-size:13.5cqw}
   .recCards .card:before{background:linear-gradient(180deg,#0004,transparent 24%,transparent 48%,#071326df 77%,#0b1b2a)}
-  .labels small{display:block;font-size:9px;color:#bbcad4}
-  .labels span:nth-child(2){display:flex;align-items:center;gap:3px;flex-wrap:wrap;line-height:1}
-  .labels span:nth-child(2) small{font-size:.9em}
   .labels{font-size:clamp(9px,2.56vw,13px)}
   .inventory{grid-template-columns:2.18fr repeat(6,1fr)}
 }
-@media(max-width:369px){.labels small{display:none}}
 .takeButtons .mainBtn:disabled{white-space:normal;line-height:1.2;text-align:center;color:var(--cream);background:transparent;box-shadow:none;opacity:1;max-width:105px;padding:0 4px;font-size:13px}
 @media(max-width:570px){.takeButtons .mainBtn:disabled{max-width:none;font-size:14px}}
 
@@ -678,12 +677,9 @@ dialog:has(.patronFace) p{color:#f0dfd6}
   .route .seal{width:clamp(42px,5.25vw,75px)}
   .route .requirements{font-size:clamp(14px,min(1.6vw,2dvh),19px)}
   .route{padding-block:5px}
-  .inventory{grid-template-columns:1.95fr repeat(6,minmax(0,1fr));gap:2px;align-self:stretch;container-type:size}
+  .inventory{grid-template-columns:2.35fr repeat(6,minmax(0,1fr));gap:2px;align-self:stretch;container-type:size}
   .labels,.column{grid-template-rows:58% 42%}
   .labels>span:first-child{display:none}
-  .labels>span:last-child{grid-area:1/1}
-  .labels>span:nth-child(2){grid-area:2/1}
-  .labels small{display:block}
   .column{--w:min(10.6cqw,37cqh);place-items:center;isolation:isolate}
   .column:after{display:none}
   .column b,.column b.none{color:#fff;display:grid;place-items:center;font-size:clamp(12px,min(5.2cqw,17cqh),21px);font-weight:750;
@@ -719,7 +715,6 @@ dialog:has(.patronFace) p{color:#f0dfd6}
   #bank.choosing .bankControl,#bank.finished .bankControl{width:var(--side);height:var(--log)}
   .player{padding:clamp(11px,1.1vw,18px);gap:clamp(6px,1.1dvh,14px)}
   .labels,.reservedBtn{font-size:clamp(11px,1.02vw,15px)}
-  .labels small{font-size:11px}
   .reserves{padding-top:10px}
   .who{gap:8px}.who .portrait{width:clamp(38px,4.7vw,64px)}
   .score{gap:4px}.score span{font-size:12px}
@@ -994,12 +989,12 @@ dialog.postGame .lessonHead .card.still .cost.n3{font-size:.98em;gap:.27em}
 
 /* Leave a clear strip on all four edges, inside the phone's safe area.
    Repeat whole motifs. Fine lines alone vanish at phone scale. */
-:root{--loom:clamp(10px,1.65dvh,17px);--selvage:var(--loom)}
+:root{--loom:clamp(12px,2.1dvh,21px);--selvage:var(--loom)}
 @media(max-width:970px),(max-aspect-ratio:999/1000){
-  :root{--loom:clamp(8px,1.3dvh,14px)}
+  :root{--loom:clamp(10px,1.65dvh,18px)}
 }
 @media(max-width:570px){
-  :root{--loom:clamp(7px,1.15dvh,10px);--selvage:clamp(6px,1.9vw,9px)}
+  :root{--loom:clamp(8px,1.35dvh,12px);--selvage:clamp(7px,2.25vw,10px)}
 }
 @media(max-height:550px){
   :root{--loom:5px;--selvage:7px}
@@ -1012,16 +1007,16 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
 .shell[data-players]::before{
   content:"";position:fixed;pointer-events:none;
   inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  border:var(--loom) solid transparent;border-inline-width:var(--selvage);
+  border:var(--loom) solid #763342;border-inline-width:var(--selvage);
   border-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='192' height='192' viewBox='0 0 192 192'>\
   <defs><g id='edge'>\
-    <path fill='%237e3439' d='M0 0h160v32H0z'/>\
+    <path fill='%2388373e' d='M0 0h160v32H0z'/>\
     <path stroke='%23d8ac65' stroke-width='3' d='M0 1.5h160M0 30.5h160'/>\
     <path stroke='%23172239' stroke-width='2' d='M0 5h160M0 27h160'/>\
     <path fill='%23ecc587' d='M0 16l16-13 16 13-16 13zM56 16 76 3l20 13-20 13zm64 0 20-13 20 13-20 13z'/>\
     <path fill='%23123047' d='M5 16l11-9 11 9-11 9zM62 16l14-9 14 9-14 9zm64 0 14-9 14 9-14 9z'/>\
-    <path fill='%2356afa3' d='M11 16l5-5 5 5-5 5zM69 16l7-5 7 5-7 5z'/>\
-    <path fill='%23d86548' d='M133 16l7-5 7 5-7 5z'/>\
+    <path fill='%236bc3b3' d='M11 16l5-5 5 5-5 5zM67 16l9-6 9 6-9 6z'/>\
+    <path fill='%23ee7c53' d='M131 16l9-6 9 6-9 6z'/>\
     <path fill='%23e8ad71' d='M37 16l7-8 7 8-7 8zm64 0 7-8 7 8-7 8z'/>\
   </g></defs>\
   <use href='%23edge'/><use href='%23edge' transform='rotate(90 96 96)'/>\
@@ -1104,6 +1099,10 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
 .roomHistory .copyRow button{padding-inline:9px}
 .setupLink .matchLink .ico{font-size:19px}
 .matchFilters,.matchRow{display:flex;align-items:center}
+.backupRow{display:flex;justify-content:center;gap:12px;border-top:1px solid var(--line);margin-top:6px}
+.backupRow button{padding:5px 10px;min-height:44px;white-space:normal;text-align:center;line-height:1.2}
+#backupStatus:empty{display:none}
+#backupStatus:not(:empty){margin:3px 0 9px;color:var(--cream);text-align:center}
 .matchFilters{padding:4px;gap:3px;background:#0b1b29;border-radius:12px;margin:12px 0 4px}
 .matchFilters button,.matchTool,.matchResult{display:flex;justify-content:center;align-items:center;gap:5px}
 .matchFilters button{flex:1 1 0;padding:6px 3px;min-height:36px;min-width:0;color:var(--muted);border-radius:8px;text-align:center;overflow-wrap:anywhere;font-size:14px;font-weight:650}

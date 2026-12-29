@@ -4,6 +4,12 @@
   const rows = {};
   const add = (en, labels) => { rows[en] = labels.split('|'); };
   add('Match history','对局回顾|سوابق بازی‌ها|سجل المباريات|ประวัติการเล่น|Mis partidas|Maç geçmişi');
+  add('Back up','备份|پشتیبان‌گیری|نسخ احتياطي|สำรองข้อมูล|Crear copia|Yedekle');
+  add('Restore','恢复|بازیابی|استعادة|กู้คืน|Restaurar|Geri yükle');
+  add('Reading…','正在读取…|در حال خواندن…|جارٍ القراءة…|กำลังอ่าน…|Leyendo…|Okunuyor…');
+  add('Matches added','新增对局|بازی‌های افزوده‌شده|المباريات المضافة|เกมที่เพิ่ม|Partidas añadidas|Eklenen maçlar');
+  add('Choose a valid SilRo history backup.','请选择有效的 SilRo 对局备份。|یک نسخهٔ پشتیبان معتبر از سوابق SilRo انتخاب کنید.|اختر نسخة احتياطية صالحة لسجل SilRo.|เลือกไฟล์สำรองประวัติ SilRo ที่ถูกต้อง|Elige una copia válida del historial de SilRo.|Geçerli bir SilRo geçmiş yedeği seçin.');
+  add('Could not save. Check device storage.','无法保存，请检查设备存储空间。|ذخیره نشد. فضای دستگاه را بررسی کنید.|تعذّر الحفظ. تحقّق من مساحة التخزين.|บันทึกไม่ได้ โปรดตรวจสอบพื้นที่ว่างในเครื่อง|No se pudo guardar. Revisa el espacio disponible.|Kaydedilemedi. Cihazın depolama alanını kontrol edin.');
   add('Tap a score to replay.','点比分看回放。|برای بازپخش روی امتیاز بزن.|اضغط على النتيجة لمشاهدة الإعادة.|แตะคะแนนเพื่อดูย้อนหลัง|Toca el marcador para ver la repetición.|Tekrar izlemek için skora dokun.');
   add('Current game','当前对局|بازی فعلی|المباراة الحالية|เกมปัจจุบัน|Partida actual|Bu oyun');
   add('Starred','收藏|ستاره‌دار|المفضلة|ติดดาว|Favoritas|Favoriler');

@@ -228,7 +228,7 @@
     const join=(...v)=>v.join(pick('，','، ','، ',' ',', ',', '));
     let m;
     if((m=s.match(/^Round (\d+), (.+)\. Show phase tips$/)))return join(tr('Round '+m[1]),tr(m[2]),pick('查看阶段提示','راهنمای مرحله','اعرض نصائح المرحلة','ดูคำแนะนำ','Ver consejos','Evre ipuçları'));
-    if((m=s.match(/^Tokens (.+)\. Discounts (.+)\. View collection$/)))return join(tr('Tokens')+' '+tr(m[1]),tr('Discounts')+' '+tr(m[2]),pick('查看收藏','نمایش مجموعه','عرض المجموعة','ดูไพ่','Ver colección','Koleksiyonu göster'));
+    if((m=s.match(/^Discounts (.+)\. Tokens (\(\d+\)) (.+)\. View collection$/)))return join(tr('Discounts')+' '+tr(m[1]),tr('Tokens')+' '+m[2]+' '+tr(m[3]),pick('查看收藏','نمایش مجموعه','عرض المجموعة','ดูไพ่','Ver colección','Koleksiyonu göster'));
     if((m=s.match(/^(.+?), (.+), (\d+ points?)\. View collection$/)))return join(tr(m[1]),tr(m[2]),tr(m[3]),pick('查看收藏','نمایش مجموعه','عرض المجموعة','ดูไพ่','Ver colección','Koleksiyonu göster'));
     if((m=s.match(/^Patron (.+), (\d+ points?) for discounts of (.+)$/)))return join(tr('Patron')+' '+tr(m[1]),tr(m[2]),tr('Cards required')+' '+tr(m[3]));
     if((m=s.match(/^(Reserved )?(.+?), (\w+) discount, (\d+ points?), costs (.+?)(, affordable)?$/)))return join(...[m[1]&&tr('Reserved'),tr(m[2]),tr('Discount')+' '+tr(m[3]),tr(m[4]),tr('Card cost')+' '+tr(m[5]),m[6]&&pick('可购买','قابل خرید','يمكن شراؤها','ซื้อได้','Disponible','Alınabilir')].filter(Boolean));

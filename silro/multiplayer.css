@@ -81,9 +81,7 @@
     container-type:size;grid-template-columns:2.05fr repeat(6,minmax(0,1fr));gap:2px}
   .player .labels,.player .column{grid-template-rows:56% 44%;min-height:0}
   .player .labels{font-size:clamp(10px,4.1cqw,15px);line-height:1.15}
-  .player .labels>span:first-child,.player .labels small{display:none}
-  .player .labels>span:last-child{grid-area:1/1}
-  .player .labels>span:nth-child(2){grid-area:2/1}
+  .player .labels>span:first-child{display:none}
   .player .column{--w:min(10cqw,39cqh,41px);--symbol:min(5cqw,18cqh,20px);isolation:isolate;place-items:center}
   .player .column:after{display:none}
   .player .column b,.player .column b.none{display:grid;place-items:center;color:#fff;line-height:1;

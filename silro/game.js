@@ -664,10 +664,11 @@
       if(c.blind && (!viewer || cover)) return button('stats '+seat,roman[c.tier],'slot blind',false,'Private card');
       return button('card '+c.id,`${Art.place(c.art)}<b>${c.points||''}</b>${gem(c.bonus)}`,'slot held'+(viewer && A.payment(p,c)?' can':''),false,'Reserved '+cardLabel(c));
     });
+    const total=sum(p.tokens);
     const hand=button('stats '+seat,`
-        <span class="labels"><span></span><span>Tokens <small>${sum(p.tokens)}/10</small></span><span>Discounts</span></span>
-        ${join(p.tokens,(v,i)=>`<span class="column color${i}${viewer&&i===5&&v?' hasSilk':''}">${gem(i)}<b class="coin ${v?'':'none'}">${v}</b><b class="discount ${p.bonus[i]?'':'none'}">${p.bonus[i]|| (i===5?'–':0)}</b></span>`)}`,
-        'inventory',false,'Tokens '+(list(p.tokens)||'none')+'. Discounts '+(list(p.bonus)||'none')+'. View collection');
+        <span class="labels"><span></span><span>Discounts</span><span>Tokens <small>(${total})</small></span></span>
+        ${join(p.tokens,(v,i)=>`<span class="column color${i}${viewer&&i===5&&v?' hasSilk':''}">${gem(i)}<b class="discount ${p.bonus[i]?'':'none'}">${p.bonus[i]|| (i===5?'–':0)}</b><b class="coin ${v?'':'none'}">${v}</b></span>`)}`,
+        'inventory',false,'Discounts '+(list(p.bonus)||'none')+'. Tokens ('+total+') '+(list(p.tokens)||'none')+'. View collection');
     return `<div class="player panel ${now?'current':''}">${header}${hand}<div class="reserves">
       ${button('stats '+seat,`<span class="rLabel">Reserved</span><span class="rCount">${icon('reserve')}${p.reserved.length}</span><span class="patronCount">${Art.patronSeal}<b>${p.charters.length}</b></span>`,'reservedBtn',false,'View '+names(seat)+' reserved cards, '+p.reserved.length+' · '+count(p.charters.length,'patron'))}
       <div class="slots">${slots}</div></div></div>`;
@@ -1034,9 +1035,7 @@
   function archive(){
     if(history.length)saveArchived(archiveRecord());
   }
-  const sameMatch=(last,entry)=>(last.rules??1)===(entry.rules??1) && last.seed===entry.seed && last.mode===entry.mode &&
-    last.botLevels?.join()===entry.botLevels?.join() && (last.count??2)===(entry.count??2) &&
-    last.first===entry.first && JSON.stringify(last.actions)===JSON.stringify(entry.actions);
+  const {sameMatch}=window.SilRoBackup;
   function writeArchive(){
     try{localStorage.setItem(archiveKey, JSON.stringify(savedGames));archiveDirty=false;}
     catch{archiveDirty=true;saveWarning=true;}
@@ -1047,6 +1046,61 @@
     savedGames.unshift(entry);
     writeArchive();
   }
+  // The file contains only the replay archive, never a room credential, the
+  // live table or browser preferences. Filters apply to the view only.
+  async function backupHistory(){
+    readArchive();
+    const status=$('#backupStatus');
+    status.textContent='';
+    const json=JSON.stringify({format:'silro-history',version:1,matches:savedGames});
+    const name='SilRo-history-'+new Date().toISOString().slice(0,10)+'.json';
+    const native=window.webkit?.messageHandlers?.shareGame;
+    if(native)return native.postMessage(json);
+    const file=new File([json],name,{type:'application/json'});
+    try{
+      if(navigator.share && navigator.canShare?.({files:[file]})){
+        await navigator.share({files:[file]});
+        return;
+      }
+    }catch(e){
+      if(e.name==='AbortError')return;
+    }
+    downloadFile(file);
+  }
+  async function restoreHistory(input){
+    const file=input.files[0];
+    if(!file)return;
+    input.value='';
+    const status=$('#backupStatus');
+    status.textContent='Reading…';
+    let merged;
+    try{
+      if(file.size>window.SilRoBackup.maxBytes)throw Error('File too large');
+      const text=await file.text();
+      if(!input.isConnected || !sheet.open)return;
+      readArchive();
+      merged=window.SilRoBackup.merge(text,savedGames);
+    }catch{
+      status.textContent='Choose a valid SilRo history backup.';
+      return;
+    }
+    // Commit first so the visible list also stays unchanged on quota failure.
+    const added=merged.length-savedGames.length;
+    try{
+      localStorage.setItem(archiveKey,JSON.stringify(merged));
+    }catch{
+      status.textContent='Could not save. Check device storage.';
+      return;
+    }
+    savedGames=merged;
+    archiveDirty=false;
+    moves(matchOnly);
+    $('#backupStatus').textContent='Matches added · '+added;
+    $('#backupStatus').scrollIntoView({block:'nearest'});
+  }
+  sheet.addEventListener('change',event=>{
+    if(event.target.id==='restoreFile')restoreHistory(event.target);
+  });
   const copyButton = (source, cls='quiet') => button('copy '+source,icon('copy')+'Copy game',cls);
   // Keep displayed indices stable across filters and concurrent saves.
   let matches=[], matchFilter='all', matchLimit=20, matchOnly=false;
@@ -1102,7 +1156,12 @@
       const result=matchResult(game);
       return {game,index,result,won:result==='Won'||result==='Shared win'};
     });
-    const past=`<div class="matchList">${matchList()}</div>`;
+    const past=`<div class="matchList">${matchList()}</div>
+      <div class="backupRow">
+        ${button('backup','Back up','link',!savedGames.length)}${button('restore','Restore','link')}
+        <input type="file" accept=".json,application/json" hidden id="restoreFile">
+      </div>
+      <p id="backupStatus" role="status" class="note"></p>`;
     const recent=state && !matchOnly ? join([...history].reverse(),e=>`<div class="logRow"><small>${online?e.round:e.before.round}</small><div>${moveText(e)}${online||coaching?'':quote(e.comment,e.before.turn===e.comment?.seat,true)}</div></div>`) : '';
     const now=!online && !matchOnly?`${smallTitle('Current game')}<div class="btns copyRow">${history.length?button('review -1','Review this game','mainBtn'):''}${copyButton('now')}</div>
       <p class="note">Paste into chat for coaching. Includes the table and moves.</p>`:'';
@@ -1350,10 +1409,16 @@
     const json=JSON.stringify(report);
     const share=window.webkit?.messageHandlers?.shareGame;
     if(share) return share.postMessage(json);
+    downloadFile(new File([json],'SilRo-'+game.seed+'.json',{type:'application/json'}));
+  }
+  function downloadFile(file){
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));
-    a.download='SilRo-'+game.seed+'.json';a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    a.href=URL.createObjectURL(file);
+    a.download=file.name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
   function hint(){
     if(!active()) return;
@@ -1550,6 +1615,8 @@
       }
       case 'filter': matchFilter=id;matchLimit=20;redrawMatches(b.dataset.do);break;
       case 'star': toggleStar(i);break;
+      case 'backup': backupHistory();break;
+      case 'restore': $('#restoreFile').click();break;
       case 'copyMatch': copyGame(b,i);break;
       case 'moreMatches': {
         const scroll=sheet.querySelector('.savedList').scrollTop;
