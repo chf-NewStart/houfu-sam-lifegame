@@ -69,7 +69,19 @@
     `<button type="button" data-do="${action}" class="${cls}" ${disabled?'disabled':''} ${label?'aria-label="'+label+'"':''}>${txt}</button>`;
   const line = (a,b) => `<div class="line"><span>${a}</span><strong>${b}</strong></div>`;
   const price = (cost,one=false) => `<span class="cost n${cost.filter(Boolean).length}" aria-label="${list(cost)}">${join(cost,(v,i)=>v?`<span class="color${i}">${gem(i)}${one && v===1?'':v}</span>`:'')}</span>`;
-  const discountCards = amounts => `<span class="requirements" role="img" aria-label="${amounts.map((v,i)=>v ? count(v,colors[i]+' card') : '').filter(Boolean).join(', ')}">${join(amounts,(v,i)=>v?`<span class="discountCard color${i}">${v}${gem(i)}</span>`:'')}</span>`;
+  // Only patron requirements receive a comparison. Collections and gaps use
+  // the same card symbols but already show actual or missing counts.
+  const discountLabel = (amounts,bonus) => amounts.map((v,i)=>v ?
+    count(v,colors[i]+' card')+(bonus?.[i]>=v?' (met)':'') : '').filter(Boolean).join(', ');
+  const patronMet = (c,bonus) => c.cost.every((n,i)=>bonus[i]>=n);
+  function discountCards(amounts,bonus){
+    const cards=join(amounts,(v,i)=>{
+      if(!v)return '';
+      const met=bonus?.[i]>=v;
+      return `<span class="discountCard color${i}${met?' met':''}">${v}${gem(i)}${met?icon('check'):''}</span>`;
+    });
+    return `<span class="requirements" role="img" aria-label="${discountLabel(amounts,bonus)}">${cards}</span>`;
+  }
   const award = n => `<span class="award">${icon('trophy')}${n}</span>`;
   const goals = () => state.players.some(p => p.score>=state.target);
   // Practice cues only. Derive them from the position so undo and replay agree.
@@ -445,10 +457,11 @@
     if(active() && state.rules>=6 && !action.patron){
       const options=A.eligiblePatrons(state,action);
       if(options.length>1){
+        // Each option qualifies after this move, before the purchase is committed.
         patronTurn={state,action,options};
         modal('Choose one patron',`<p>Each gives you 3 points. The others stay on the table.</p>
           <div class="choices">${join(options,c=>button('claim '+c.id,
-            '<span class="seal">'+Art.face(c.art)+'</span><b>'+c.name+'</b>'+discountCards(c.cost)+icon('next')))}</div>`,'claimPatron');
+            '<span class="seal">'+Art.face(c.art)+'</span><b>'+c.name+'</b>'+discountCards(c.cost,c.cost)+icon('next')))}</div>`,'claimPatron');
         return;
       }
     }
@@ -632,9 +645,11 @@
     return delay+ms;
   }
   function routes(){
+    const {bonus}=me();
     $('#routes').innerHTML=join(state.charters,(c,i)=>button('route '+i,
-      `<span class="seal">${Art.face(c.art)}</span><span class="routeName"><small>${Art.patronSeal}<span>Patron</span></small>${c.name}</span>${discountCards(c.cost)}${award(c.points)}`,
-      'route',false,'Patron '+c.name+', '+count(c.points,'point')+' for discounts of '+list(c.cost))) ||
+      `<span class="seal">${Art.face(c.art)}</span><span class="routeName"><small>${Art.patronSeal}<span>Patron</span></small>${c.name}</span>${discountCards(c.cost,bonus)}${award(c.points)}`,
+      patronMet(c,bonus)?'route met':'route',false,
+      'Patron '+c.name+', '+count(c.points,'point')+' for discounts of '+discountLabel(c.cost,bonus))) ||
       '<small class="noPatrons">All patrons claimed</small>';
   }
   function player(seat){
@@ -978,7 +993,7 @@
     const c=state.charters[i];
     modal(c.name,`<div class="seal patronFace">${Art.face(c.art)}</div><div class="subtitle">Patron · ${count(c.points,'point')}</div>
       <p>Own ${c.cost.filter(Boolean).length===2?'four cards of each color below':'three cards of each color below'}. Only purchased cards count. You keep them.</p>
-      ${line('Cards required',discountCards(c.cost))}
+      ${line('Cards required',discountCards(c.cost,me().bonus))}
       ${join(seatOrder(),s=>{
         const gap=c.cost.map((n,i)=>Math.max(0,n-state.players[s].bonus[i]));
         return line(names(s)+(s===0&&!local()?' need':' needs'),sum(gap)?discountCards(gap):'Ready');
@@ -1292,7 +1307,9 @@
       el.disabled=!frames[pos];
     }
     const text=n?moveText(entries[n-1],false,who[entries[n-1].before.turn]):'Opening deal';
-    const options=join(s.charters,c=>`<div>${c.name} · ${c.points}${discountCards(c.cost)}</div>`);
+    const viewer=online&&current?view():game.mode==='local'?(game.mySeat??s.turn):0;
+    const {bonus}=s.players[viewer]??s.players[s.turn];
+    const options=join(s.charters,c=>`<div class="${patronMet(c,bonus)?'met':''}">${c.name} · ${c.points}${discountCards(c.cost,bonus)}</div>`);
     const people=join(s.players,(p,i)=>{
       const held=p.reserved.map(c=>c.blind && (i!==(online&&current?view():game.mode==='local'?-1:0))?'Private · '+roman[c.tier]:ports[c.art]+gem(c.bonus)).join(', ');
       return `<div class="recPlayer"><b>${who[i]} · ${p.score}</b><span>Tokens ${sum(p.tokens)?price(p.tokens):'–'}</span><span>Discounts ${sum(p.bonus)?discountCards(p.bonus):'–'}</span>${held?'<small>Reserved · '+held+'</small>':''}</div>`;

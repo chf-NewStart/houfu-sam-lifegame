@@ -74,6 +74,13 @@ section{min-width:0;min-height:0}
   background:linear-gradient(125deg,var(--mid),var(--sea));color:white;font-weight:780;
   text-shadow:0 1px 1px #0008}
 .discountCard .gem{position:absolute;font-size:.74em;right:-.31em;top:-.19em}
+.discountCard.met{border-color:#78ebc1}
+.discountCard.met>.ico{
+  position:absolute;left:-.39em;bottom:-.36em;width:.8em;height:.8em;
+  border-radius:50%;background:#77f4c3;color:#083b32;stroke-width:4;
+  box-shadow:0 0 0 1px #12242b
+}
+.route.met{border-color:#77f4c3;box-shadow:inset 0 0 0 1px #77f4c3}
 .route .requirements{justify-self:start;font-size:clamp(13px,1.23vw,18px)}
 #market{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:clamp(8px,1.25dvh,14px)}
 .card,.cardBack,.slot{position:relative;isolation:isolate;overflow:hidden;border-radius:11px;background:var(--ink)}
@@ -539,6 +546,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 .recMove .cost{font-size:14px;vertical-align:text-bottom}
 .recGoals>div{text-align:center;font-size:12px;color:#ffdfa2;flex:1;background:var(--patron-bg);
   border-radius:8px;box-shadow:inset 0 0 0 1px #d9a66599;padding:5px 0}
+.recGoals>div.met{box-shadow:inset 0 0 0 2px #77f4c3}
 .recGoals{margin-bottom:7px}
 .recGoals .requirements{display:flex;justify-content:center;font-size:12px;margin:5px 0 0}
 .recPlayer .requirements{font-size:11px;flex-wrap:wrap;vertical-align:middle}

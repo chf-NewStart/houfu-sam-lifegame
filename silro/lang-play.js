@@ -233,7 +233,9 @@
     if((m=s.match(/^Patron (.+), (\d+ points?) for discounts of (.+)$/)))return join(tr('Patron')+' '+tr(m[1]),tr(m[2]),tr('Cards required')+' '+tr(m[3]));
     if((m=s.match(/^(Reserved )?(.+?), (\w+) discount, (\d+ points?), costs (.+?)(, affordable)?$/)))return join(...[m[1]&&tr('Reserved'),tr(m[2]),tr('Discount')+' '+tr(m[3]),tr(m[4]),tr('Card cost')+' '+tr(m[5]),m[6]&&pick('可购买','قابل خرید','يمكن شراؤها','ซื้อได้','Disponible','Alınabilir')].filter(Boolean));
     if((m=s.match(/^(Easy|Standard|Expert|Coach) bot$/)))return pick(tr(m[1])+'电脑','ربات '+tr(m[1]),'روبوت '+tr(m[1]),'บอต'+tr(m[1]),'Bot '+tr(m[1]),tr(m[1])+' bot');
-    if((m=s.match(/^(\d+) (\w+) cards?(?:, |$)/)))return s.split(', ').map(v=>v.replace(/^(\d+) (\w+) cards?$/,(x,n,c)=>pick(n+' 张'+tr(c)+'牌',n+' کارت '+tr(c),n+' بطاقات '+tr(c),'ไพ่'+tr(c)+' '+n+' ใบ',n+' cartas de '+tr(c),n+' '+tr(c)+' kartı'))).join(', ');
+    if(/^\d+ \w+ cards?(?: \(met\))?(?:, |$)/.test(s))return s.split(', ').map(v=>v.replace(/^(\d+) (\w+) cards?( \(met\))?$/,(x,n,c,met)=>
+      pick(n+' 张'+tr(c)+'牌',n+' کارت '+tr(c),n+' بطاقات '+tr(c),'ไพ่'+tr(c)+' '+n+' ใบ',n+' cartas de '+tr(c),n+' '+tr(c)+' kartı')+
+      (met?' ('+tr('Ready')+')':''))).join(', ');
     if(s.startsWith('· '))return '· '+tr(s.slice(2));
     if(s.endsWith(' ·'))return tr(s.slice(0,-2))+' ·';
     return null;
