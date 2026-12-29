@@ -193,15 +193,13 @@ section{min-width:0;min-height:0}
 .column b{font-size:clamp(14px,1.95dvh,20px);font-weight:680}
 .column b.none{color:#96aabb;font-weight:450}
 .reserves{border-top:1px solid var(--line);padding-top:calc(var(--pad) * .82)}
-/* A bookmark counts cards in hand. A pearl seal counts patrons already won. */
+/* The bookmark counts reservations and the profile counts claimed patrons. */
 .reservedBtn{gap:.65em;flex:none;padding-right:.6em}
 .rLabel{display:none}
 .rCount,.patronCount{display:flex;align-items:center;gap:.16em;line-height:1;font-weight:650;white-space:nowrap}
-.rCount{color:var(--gold)}
-.patronCount{color:var(--cream)}
+.rCount,.patronCount{color:var(--gold)}
 .patronCount b{font-weight:inherit}
 .rCount .ico,.patronCount .patronSeal{font-size:1.2em}
-.patronCount .patronSeal{color:#e6aa8c}
 .slots{gap:8px;flex:1}
 .slot{border:1px dashed #b7cfe042;height:clamp(32px,4.45dvh,51px);flex:1;display:flex;align-items:center;justify-content:center;color:#778ea174;border-radius:6px;background:#0b18276b}
 .held,.blind{border-style:solid;color:var(--cream);text-shadow:0 1px 3px #000}

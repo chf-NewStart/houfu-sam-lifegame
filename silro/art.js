@@ -13,6 +13,7 @@
     back:'m15 6-6 6 6 6',
     next:'m9 6 6 6-6 6',
     close:'M6 6l12 12M18 6 6 18',
+    trash:'M3 6h18M9 6V3h6v3M5 6l1 13q0 2 2 2h8q2 0 2-2l1-13M10 10v7m4-7v7',
     reserve:'M6 3h12v18l-6-4-6 4Z',
     stack:'m12 2 10 5-10 5L2 7zm-10 10 10 5 10-5M2 17l10 5 10-5',
     trophy:'M6 3h12v5c0 5-3 7-6 7s-6-2-6-7zM6 5H2c0 4 2 6 5 6m11-6h4c0 4-2 6-5 6m-5 4v5m-4 1h8',
@@ -26,7 +27,7 @@
     play:'M6 3v18l15-9Z',
     coins:'M18 9A8 8 0 1 1 2 9a8 8 0 0 1 16 0ZM22 11a9 9 0 0 1-11 11'
   };
-  const icon = name => `<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`;
+  const icon = (name, extra='') => `<svg class="ico${extra?' '+extra:''}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`;
   const compass = `<svg class="compass" aria-hidden="true" viewBox="0 0 100 100" fill="none" stroke="currentColor">
     <circle cx="50" cy="50" r="36" stroke-width="2"/><circle cx="50" cy="50" r="32" stroke-dasharray="1 4"/>
     ${[0,90,180,270].map(a=>`<g transform="rotate(${a} 50 50)"><path d="m50 1-9 39L50 50l9-10Z" fill="#102131" stroke-width="1.8"/><path d="m50 1-9 39L50 50Z" fill="currentColor"/><path d="M59 40 78 22 60 41Z" stroke-width="3"/></g>`).join('')}
@@ -119,14 +120,7 @@
   const goods=[porcelain,glass,tea,spice,gemStone,silk];
   document.body.insertAdjacentHTML('afterbegin',`<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>${goods.join('')}</defs></svg>`);
   const gem = i => `<svg class="gem g${i}" aria-hidden="true" viewBox="-1 -1 42 42"><use href="#jewel${i}"/></svg>`;
-  // Keep the ivory centre visible even on a tiny patron nameplate.
-  const patronSeal = `<svg class="ico patronSeal" aria-hidden="true" viewBox="0 0 32 32">
-    <path d="M16 1 20.4 5.5 26.6 5.4 26.5 11.6 31 16 26.5 20.4 26.6 26.6 20.4 26.5 16 31 11.6 26.5 5.4 26.6 5.5 20.4 1 16 5.5 11.6 5.4 5.4 11.6 5.5Z" fill="currentColor"/>
-    <circle cx="16" cy="16" r="9.4" fill="#652a40"/>
-    <circle cx="16" cy="16" r="6.2" fill="#e1b490"/>
-    <circle cx="15.3" cy="15.1" r="5.4" fill="#fff0d6"/>
-    <circle cx="13.8" cy="13.5" r="2.1" fill="#fff"/>
-  </svg>`;
+  const patronSeal = icon('person','patronSeal');
   // A hand of decorative cards. Keep the pointer's track tied to the resting
   // fan, so lifting a card out from under a finger can't change the hit test.
   function bindFan(fan){

@@ -5,11 +5,13 @@
   const {icon, gem, compass} = Art;
   const $ = s => document.querySelector(s);
   const sheet = $('#sheet'), store = 'silro-table-v1';
+  let savedTable=null;
+  const legacyKey=key=>key.replace(/^silro-/, 'aurelia-');
   // Migrate each local record once. A newer SilRo save always takes precedence.
   function readSave(key) {
     const saved = localStorage.getItem(key);
     if (saved !== null) return saved;
-    const legacy = localStorage.getItem(key.replace(/^silro-/, 'aurelia-'));
+    const legacy = localStorage.getItem(legacyKey(key));
     if (legacy !== null) {
       try { localStorage.setItem(key, legacy); } catch {} // Still readable when storage is full.
     }
@@ -350,7 +352,9 @@
       const game=record();
       if(quickDefaults) game.quickDefaults=quickDefaults;
       if(priorities.length && !local()) game.priorities=priorities;
-      localStorage.setItem(store, JSON.stringify(game));
+      const raw=JSON.stringify(game);
+      localStorage.setItem(store,raw);
+      savedTable=raw;
     } catch { saveWarning=true; }
   }
   function loadMoves(game, actions, rules=(game.rules??1)===1 ? 3 : game.rules){
@@ -367,7 +371,8 @@
   }
   function restore(){
     try{
-      const game = JSON.parse(readSave(store));
+      savedTable=readSave(store);
+      const game = JSON.parse(savedTable);
       if (!game || !Object.hasOwn(levels,game.mode)) return false;
       if((game.rules??1)===1 && game.actions.length){
         // Recover any completed match under its original patron rules.
@@ -1643,6 +1648,33 @@
       <div class="btns">${button('preview','Show on board','quiet')}${button('playhint','Play move','mainBtn')}</div>
       ${local()?'':coachSwitch(coaching,'togglecoach')}`);
   }
+  function discardPractice(){
+    if(!practiceMenu || practiceMenu.hidden || !state || state.over) return;
+    try {
+      // A newer table started in another tab must survive this confirmation.
+      const legacy=legacyKey(store), old=localStorage.getItem(legacy);
+      if((localStorage.getItem(store)??old)!==savedTable){
+        modal('Game changed','<p>Reload to see your latest game.</p>');
+        return;
+      }
+      // Don't let migration restore a discarded table on the next visit.
+      if(old!==null && old!==savedTable) localStorage.setItem(store,'null');
+      else {
+        if(old!==null) localStorage.removeItem(legacy);
+        localStorage.removeItem(store);
+      }
+    } catch {
+      if(savedTable!==null){
+        modal('Couldn’t discard game','<p>Check your browser storage and try again.</p>');
+        return;
+      }
+    }
+    quickDefaults??=practiceDefaults();
+    savedTable=state=pending=suggestion=caution=null;
+    history=[]; priorities=[]; take=zero(); give=zero();
+    mode='standard'; botLevels=null; cover=false;
+    showPracticeMenu(true);
+  }
   function showPracticeMenu(fromGame=false){
     // Stop the opening deal and any pending bot turn before leaving the board.
     clearTimeout(timer);
@@ -1665,7 +1697,8 @@
           `<span class="menuCard">${Art.place(art)}<i>${gem(good)}</i></span>`)}</div>
         <div class="menuChoices">
           <div class="menuActions">
-            ${running?button('resume',icon('play')+'<span>Continue</span><small>Round '+state.round+'</small>','menuPrimary'):''}
+            ${running?button('resume',icon('play')+'<span>Continue</span><small>Round '+state.round+'</small>','menuPrimary')+
+              `<button type="button" data-do="discard-game" class="discardGame" aria-label="Discard game" title="Discard game">${icon('trash')}</button>`:''}
             ${button('new',icon('plus')+'Start new game',running?'menuSecondary':'menuPrimary')}
             ${button('quick',`<span class="botFace">${Art.face(Art.botFace('standard'))}</span>Quick game · 1v1`,'quickGame',false,'Quick game · 1v1 · Standard bot')}
             <a class="menuSecondary friendLink" href="${friends}" rel="noreferrer">${icon('person')}Play with friends</a>
@@ -1931,6 +1964,14 @@
       case 'usecoach': if(caution?.state===state) submit(caution.fix); break;
       case 'preview': take=suggestion.take?.slice() || zero(); close();render();break;
       case 'playhint': confirmMove(suggestion); suggestion=null;break;
+      case 'discard-game':
+        if(practiceMenu && !practiceMenu.hidden && state && !state.over){
+          modal('Discard game?',`<p>Only this unfinished game will be deleted.</p>
+            <div class="btns">${button('cancel-discard','Cancel','quiet')}${button('confirm-discard','Discard','mainBtn')}</div>`,'discardPrompt');
+        }
+        break;
+      case 'cancel-discard': close(); break;
+      case 'confirm-discard': discardPractice(); break;
       case 'resume':
         cover=local() && !!history.length && !state.over;
         refresh();break;

@@ -169,6 +169,20 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
   background:linear-gradient(120deg,#133340,#225a58,#133340);border:1px solid #8fdcc1;color:#ecfff7
 }
 #practiceMenu .menuPrimary small{border-color:#afffd580;font:600 .75em DM,sans-serif}
+.menuActions:has(.discardGame){grid-template-columns:minmax(0,1fr) 44px}
+.menuActions>:not(.menuPrimary,.discardGame){grid-column:1/-1}
+#practiceMenu .menuActions .discardGame{
+  color:#efb8a6;border:1px solid #e5aa9359;background:#281f254f;
+  padding:0;min-height:44px
+}
+#practiceMenu .discardGame:hover{background:#613835}
+.discardGame .ico{width:20px;height:20px}
+.discardPrompt .mainBtn{background:#f2b4a2}
+.discardPrompt .btns button{white-space:normal}
+@media(max-width:360px){
+  .menuActions [data-do=resume]{gap:6px;padding-inline:4px}
+  .menuActions [data-do=resume] small{padding-inline-start:6px}
+}
 :is(.menuActions,.menuLinks) .ico{color:inherit;flex:none;font-size:1em}
 
 /* The front of the silk stays pinned to the button. Only the two hanging
