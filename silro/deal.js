@@ -41,10 +41,12 @@
   function deal(onSound, onReady) {
     clear();
     const market = document.getElementById('market');
-    if (!market || reduced.matches) return onReady();
+    if (!market) return onReady();
     const decks = [...market.querySelectorAll(':scope > .deck')];
     const cards = [...market.querySelectorAll(':scope > .card')];
     if (decks.length !== 3 || cards.length !== 12) return onReady();
+    onSound?.('shuffle');
+    if (reduced.matches) return onReady();
 
     // Read all positions before inserting any animation layers.
     const origins = decks.map(d => d.getBoundingClientRect());
@@ -89,7 +91,6 @@
       duration = Math.max(duration, delay + travel);
       if (row === 0 && onSound) timers.push(setTimeout(() => onSound('deal'), delay));
     });
-    onSound?.('shuffle');
     // Animation start can lag behind the JS clock on an initial load.
     // Wait for both rows of animations, including their staggered delays.
     if (market.getAnimations) {

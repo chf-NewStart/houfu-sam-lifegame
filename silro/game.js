@@ -71,6 +71,7 @@
   const buzz = type => window.webkit?.messageHandlers?.haptic?.postMessage(type);
   const portrait = i => `<span class="portrait">${Art.face(i)}</span>`;
   const roomLevel = seat => online?.bots?.[seat - (online.names.length - online.bots.length)];
+  const hasBots = () => online ? !!online.bots?.length : !local();
   const playerEnvoy = seat => online ? (roomLevel(seat)==='coach'?Math.max(1,envoys.indexOf(names(seat))):0) : envoyIndex(mode,seat,botLevels);
   const playerShah = seat => online ? (roomLevel(seat)==='shah'?shahs.indexOf(names(seat)):0) : rivalIndex(mode,seat,botLevels,'shah');
   function tableFaces(){
@@ -90,6 +91,7 @@
       const seat=node.closest('.who')?.dataset.do.split(' ')[1]??view();
       node.innerHTML=Art.face(ids[seat]);
     }
+    reactions?.refresh();
   }
   function changePortrait(){
     const ids=tableFaces();
@@ -197,22 +199,26 @@
       players:!state || (!local() && state.rules<6) ? practiceSeats : state.players.length};
   }
   const practiceMenu=online?null:document.createElement('section');
+  const reactions=online ? online.reactions : window.SilRoReactions?.({
+    seat:0,
+    get portraits(){return tableFaces();},
+    get names(){return state.players.map((_,seat)=>names(seat));}
+  });
   let dealing=false, queuedRoomMatch=null, playingRoomTurn=false;
   const coachKey='silro-coach';
   const talkKey='silro-bot-comments';
   let talkOn=true;
   try { talkOn=localStorage.getItem(talkKey)!=='off'; } catch {}
   const soundKey='silro-sound';
-  // iOS doesn't expose the hardware Silent switch. A fresh visit needs
-  // an explicit speaker tap before any game can request media playback.
+  // Start with sound enabled. Always honor a player's explicit in-game mute.
   const nativeSound=window.webkit?.messageHandlers?.coinClick;
-  const tapForSound=!!nativeSound || /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  const iosAudio=/iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
-  let soundOn=!tapForSound;
-  if(!tapForSound) try { soundOn=readSave(soundKey)!=='off'; } catch {}
+  let soundOn=true, audioStarted=false;
+  try { soundOn=readSave(soundKey)!=='off'; } catch {}
   let priorAudioType;
   function mediaPlayback(enable){
-    if(!tapForSound || nativeSound) return;
+    if(!iosAudio || nativeSound) return;
     try {
       const session=navigator.audioSession;
       if(!session) return;
@@ -235,7 +241,10 @@
   const botBuffers=new Map(), pendingAudio=new Map(), coinSources=new Set();
   let nextClink=0, audioContext, botGain, pickTimer;
   function prepareBotAudio(){
-    if(soundOn && !document.hidden) mediaPlayback(true);
+    if(soundOn && !document.hidden){
+      audioStarted=true;
+      mediaPlayback(true);
+    }
     const Context=window.AudioContext || window.webkitAudioContext;
     if(!soundOn || document.hidden || window.webkit?.messageHandlers?.coinClick || !Context) return;
     try {
@@ -266,7 +275,7 @@
   }
   function restoreAudio(){
     if(document.hidden) pauseSound();
-    else if(audioContext || (tapForSound && soundOn)) prepareBotAudio();
+    else if(audioStarted && soundOn) prepareBotAudio();
   }
   function pauseSound(){
     silenceAudio();
@@ -483,6 +492,7 @@
   }
   function start(level='standard',players=practiceSeats,first=randomSeat(players),lineup=null){
     clearTimeout(timer);
+    reactions?.reset();
     archive();
     close(); history=[]; priorities=[]; take=zero(); cover=false;
     if(level==='local'||!validLineup(lineup,players))lineup=null;
@@ -591,6 +601,15 @@
       refresh(replacement(),false,payment);
       if(human && action.type==='buy' && last.gold) effect('silk-pay',payment&&!cover?215:0);
     }
+    if(!local()) reactToMove(last.before,action);
+  }
+  // Only live, completed moves can prompt a face. Restores and replays use
+  // advance() directly, so they never replay expressions or change a save.
+  function reactToMove(before,action){
+    if(!reactions?.botsEnabled || !hasBots() || !window.SilRoBotReaction || document.hidden)return;
+    const isBot=online ? seat=>!!roomLevel(seat) : seat=>seat!==0;
+    const face=window.SilRoBotReaction(before,action,state,isBot);
+    if(face)reactions.showBot(face.seat,face.kind,before.round);
   }
   // Coin picks update the table directly. A patron can still be earned
   // on a non-purchase turn when two patrons qualified on the prior turn.
@@ -689,6 +708,7 @@
     take=zero();
     if(state.over) archive();
     const travel=refresh(dealt,opening,payment);
+    if(justPlayed) reactToMove(before,last.action);
     if(justPlayed && last.seat===view() && !last.charter && last.action.type==='buy' && last.gold) effect('silk-pay',payment?215:0);
     if(opening)return;
     // Keep successive bot picks distinct when they arrive in a single poll.
@@ -714,6 +734,7 @@
   }
   function undo(){
     if(!canUndo()) return;
+    reactions?.reset();
     close(); clearTimeout(timer);
     if(state.over) archive();
     do { state=history.pop().before; } while(state.turn!==0);
@@ -1039,6 +1060,11 @@
     </div>`;
   }
   function renderLog(){
+    renderLogContent();
+    if(state.over) reactions?.reset();
+    else if(online || !local()) reactions?.attach($('#log'),hasBots());
+  }
+  function renderLogContent(){
     const entries=history.slice(-3).reverse();
     const focus=!saveWarning && practiceFocus();
     if(focus?.ask){
@@ -1054,7 +1080,6 @@
     const remark=saveWarning?'':tableComment();
     const list=saveWarning?'Storage full · New moves saved in memory only':entries.length?join(entries,(e,i)=>`<span class="entry">${moveText(e,true)}</span>${i?'':remark}`):empty+remark;
     $('#log').innerHTML=button('history',`<span class="logHead">${icon('time')}<span>Move history</span>${icon('next')}</span><span class="logs">${list}</span>`,'panel history'+(remark?' chatting':''),false,'Move history');
-    if(online && !state.over) online.reactions?.attach($('#log'));
   }
   const marketHeaders=join(['A','B','C','D'],letter=>`<span class="marketLetter">${letter}</span>`);
   function render(dealt,payment,opening){
@@ -1394,6 +1419,7 @@
     const warning=coaching||online||matchOnly?null:danger();
     modal(matchOnly?'Match history':'Game history',`${past}
       ${now}${talk}
+      ${!matchOnly && hasBots() && reactions ? reactions.botSwitch() : ''}
       ${warning?smallTitle('On the table now')+quote(warning,false,true):''}
       ${recent?smallTitle('Current moves')+recent:''}
       ${matchOnly?'<p class="note"><span>Saved on this device</span>'+(matches.length?' · <span>Tap a score to replay.</span>':'')+'</p>':''}`,
@@ -1737,6 +1763,7 @@
   function showPracticeMenu(fromGame=false){
     // Stop the opening deal and any pending bot turn before leaving the board.
     clearTimeout(timer);
+    reactions?.reset();
     SilRoDeal.clear(); SilRoPay.clear(); silenceAudio();
     dealing=false;
     close();
@@ -1895,7 +1922,7 @@
       case 'phase': phaseGuide(); break;
       case 'sound':
         soundOn=!soundOn;
-        if(!tapForSound) try { localStorage.setItem(soundKey,soundOn?'on':'off'); } catch {}
+        try { localStorage.setItem(soundKey,soundOn?'on':'off'); } catch {}
         b.innerHTML=icon(soundOn?'sound':'mute');
         b.setAttribute('aria-label',soundLabel());
         if(soundOn){ prepareBotAudio(); tokenSound(); }
