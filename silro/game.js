@@ -15,12 +15,8 @@
     }
     return legacy;
   }
-  const brand = /^zh\b/i.test(navigator.language)
-    ? (/^zh-(Hant|TW|HK|MO)\b/i.test(navigator.language) ? '絲路' : '丝路') : 'SilRo';
-  if(brand!=='SilRo'){
-    document.title=brand+' · SilRo';
-    $('meta[name="apple-mobile-web-app-title"]').content=brand;
-  }
+  const lang = window.SilRoText;
+  lang.start();
   const colors = ['Porcelain', 'Glass', 'Tea', 'Spices', 'Gem', 'Silk'];
   const levels = {easy:'Easy', standard:'Standard', expert:'Expert', coach:'Coach', local:'Pass & play'};
   const envoys = [null, '張騫', '班超', '甘英'];
@@ -276,9 +272,10 @@
   function announce(){
     const div=document.createElement('div');
     div.innerHTML=history.length ? moveText(history.at(-1)) : '';
-    div.querySelectorAll('.gem').forEach(g=>g.replaceWith(' '+colors[Number(g.classList[1][1])]+' '));
+    lang.paint(div);
+    div.querySelectorAll('.gem').forEach(g=>g.replaceWith(' '+lang.tr(colors[Number(g.classList[1][1])])+' '));
     const remark=$('#log .remark');
-    $('#announce').textContent=div.textContent+' · '+turnLabel()+(remark?' · '+(remark.getAttribute('aria-label') || remark.textContent):'');
+    $('#announce').textContent=div.textContent+' · '+lang.tr(turnLabel())+(remark?' · '+lang.tr(remark.getAttribute('aria-label') || remark.textContent):'');
   }
   function close(){sheet.close();sheet.innerHTML='';}
   function modal(title,body,cls='',dismiss=true){
@@ -676,7 +673,7 @@
   function render(dealt){
     const stage=phaseNames[phase(state)];
     $('header').innerHTML=`
-      <h1><a class="arcadeHome" href="/#arcade" aria-label="Back to the arcade" title="Back to the arcade">${compass}${brand}</a></h1>
+      <h1><a class="arcadeHome" href="/#arcade" aria-label="Back to the arcade" title="Back to the arcade">${compass}<span data-brand translate="no">${lang.brand}</span></a></h1>
       <div class="round">${button('phase',`<small>Round ${state.round}</small><b>${stage}${icon('next')}</b>`,'phaseButton',false,'Round '+state.round+', '+stage+'. Show phase tips')}<span>${icon('trophy')} Goal ${state.target}</span></div>
       <nav>${button('sound',icon(soundOn?'sound':'mute'),'navBtn',false,soundLabel())}
       ${online?`<span class="onlineTurn ${active()?'mine':''}">${turnLabel()}</span>`:
@@ -1003,7 +1000,7 @@
     }
     const scroll=sheet.querySelector('.gameOptions')?.scrollTop || 0;
     modal('New game',`<div class="gameOptions">
-      <a class="quiet friendLink" href="https://silro.chf702.chatgpt.site/${window.webkit?.messageHandlers?.haptic?'':'#practice'}" rel="noreferrer">${icon('person')}Play with friends</a>
+      <div class="setupLink"><a class="quiet friendLink" href="https://silro.chf702.chatgpt.site/${window.webkit?.messageHandlers?.haptic?'':'#practice'}" rel="noreferrer">${icon('person')}Play with friends</a>${lang.select()}</div>
       ${smallTitle('Players')}<div class="seg">${join([2,3,4],n=>button('players '+n,n+' players',players===n?'picked':''))}</div>
       ${smallTitle('Play against')}<div class="choices">${join(Object.keys(levels),opponent)}</div>
       ${smallTitle('First turn')}<div class="seg starters">${join([...starters,'Random'],starter)}</div>
@@ -1036,7 +1033,7 @@
   }
   function rules(){
     modal('How to play',`
-      <h3>Silk Road trade</h3>
+      <div class="rulesLanguage"><h3>Silk Road trade</h3>${lang.select()}</div>
       <p>When anyone reaches <b>${state.target} points</b> or more, finish the round so everyone gets the same number of turns. High score wins. Fewer purchased cards break a tie. Players still tied share the win.</p>
       <div class="flow"><span>Take goods</span> → <span>Buy cards</span> → <span>Win patrons</span></div>
       <div class="goodsKey">${join(colors,(label,i)=>`<span>${gem(i)}${i===5?'Silk · wild':label}</span>`)}</div>

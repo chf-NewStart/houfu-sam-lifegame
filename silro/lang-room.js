@@ -1,0 +1,60 @@
+// Private-table lobby, invite and connection states.
+(() => {
+  const rows={};
+  for (const line of `
+You’re invited|邀请你来玩|دعوت شده‌ای|أنت مدعو|คุณได้รับเชิญ|Te han invitado|Davet edildin
+2–4 players|2–4 人|۲ تا ۴ نفر|٢–٤ لاعبين|2–4 คน|2–4 jugadores|2–4 oyuncu
+Random first turn|随机先手|شروع تصادفی|بداية عشوائية|สุ่มคนเริ่ม|Inicio al azar|Rastgele başlangıç
+Your nickname|昵称|نام مستعار|اسمك المستعار|ชื่อเล่น|Tu apodo|Takma adın
+Up to 12 characters|最多 12 个字|حداکثر ۱۲ نویسه|حتى ١٢ حرفًا|สูงสุด 12 ตัวอักษร|Hasta 12 caracteres|En fazla 12 karakter
+Join room|加入房间|پیوستن به اتاق|انضم للغرفة|เข้าห้อง|Unirse a la sala|Odaya katıl
+Create room|创建房间|ساخت اتاق|أنشئ غرفة|สร้างห้อง|Crear sala|Oda kur
+No account needed.|无需注册。|حساب لازم نیست.|لا حاجة لحساب.|ไม่ต้องมีบัญชี|No necesitas cuenta.|Hesap gerekmez.
+Send the invite link to up to three friends.|邀请链接最多可发给三位朋友。|پیوند دعوت را برای حداکثر سه دوست بفرست.|أرسل رابط الدعوة لثلاثة أصدقاء كحد أقصى.|ส่งลิงก์เชิญให้เพื่อนได้สูงสุด 3 คน|Envía el enlace a un máximo de tres amigos.|Davet bağlantısını en fazla üç arkadaşına gönder.
+Open seat|空位|جای خالی|مقعد شاغر|ที่ว่าง|Asiento libre|Boş yer
+Host|房主|میزبان|المضيف|เจ้าห้อง|Anfitrión|Oda sahibi
+Guest|来宾|مهمان|ضيف|แขก|Invitado|Misafir
+All four seats are taken.|已满四人。|هر چهار جا پر است.|المقاعد الأربعة مشغولة.|ครบสี่คนแล้ว|La mesa está llena.|Dört yer de dolu.
+Share invite|分享邀请|ارسال دعوت|شارك الدعوة|แชร์คำเชิญ|Compartir invitación|Daveti paylaş
+Copy link|复制链接|کپی پیوند|انسخ الرابط|คัดลอกลิงก์|Copiar enlace|Bağlantıyı kopyala
+Anyone with the link can join until the game starts.|开局前，持链接者均可加入。|تا شروع بازی هر کس پیوند را داشته باشد می‌تواند وارد شود.|يمكن لكل من لديه الرابط الانضمام قبل بدء اللعب.|ใครมีลิงก์ก็เข้าร่วมได้ก่อนเริ่มเกม|Cualquiera con el enlace puede unirse antes de empezar.|Oyun başlayana kadar bağlantıyı alan herkes katılabilir.
+Your table|你的牌桌|میز تو|طاولتك|โต๊ะของคุณ|Tu mesa|Masan
+Waiting for friends|等待朋友|در انتظار دوستان|بانتظار الأصدقاء|รอเพื่อน|Esperando amigos|Arkadaşların bekleniyor
+Waiting for the host to start…|等待房主开始…|در انتظار شروع میزبان…|بانتظار بدء المضيف…|รอเจ้าห้องเริ่มเกม…|Esperando al anfitrión…|Oda sahibinin başlatması bekleniyor…
+Close room|关闭房间|بستن اتاق|أغلق الغرفة|ปิดห้อง|Cerrar sala|Odayı kapat
+Leave room|离开房间|ترک اتاق|غادر الغرفة|ออกจากห้อง|Salir de la sala|Odadan çık
+Create a room|创建房间|ساخت اتاق|أنشئ غرفة|สร้างห้อง|Crear una sala|Oda kur
+To join a table, open your friend’s invite link.|打开朋友发来的邀请链接即可加入。|برای پیوستن به میز، پیوند دعوت دوستت را باز کن.|افتح رابط دعوة صديقك للانضمام.|เปิดลิงก์เชิญจากเพื่อนเพื่อเข้าร่วม|Abre el enlace de invitación de tu amigo para unirte.|Katılmak için arkadaşının davet bağlantısını aç.
+Can’t join this table|无法加入牌桌|ورود به این میز ممکن نیست|تعذر الانضمام للطاولة|เข้าร่วมโต๊ะนี้ไม่ได้|No puedes unirte a la mesa|Bu masaya katılamadın
+Room closed|房间已关闭|اتاق بسته شد|أُغلقت الغرفة|ปิดห้องแล้ว|Sala cerrada|Oda kapandı
+Back to home|回到首页|بازگشت به خانه|الصفحة الرئيسية|กลับหน้าหลัก|Volver al inicio|Ana sayfaya dön
+Couldn’t open room|无法打开房间|اتاق باز نشد|تعذر فتح الغرفة|เปิดห้องไม่ได้|No se pudo abrir la sala|Oda açılamadı
+Try again|重试|تلاش دوباره|حاول مجددًا|ลองอีกครั้ง|Reintentar|Tekrar dene
+Opening room…|正在打开房间…|در حال باز کردن اتاق…|جارٍ فتح الغرفة…|กำลังเปิดห้อง…|Abriendo sala…|Oda açılıyor…
+Back|返回|بازگشت|رجوع|กลับ|Volver|Geri
+Use 1–12 letters, numbers, spaces, hyphens or underscores.|请输入 1–12 个字母、文字、数字、空格、连字符或下划线。|از ۱ تا ۱۲ حرف، عدد، فاصله، خط تیره یا زیرخط استفاده کن.|استخدم ١ إلى ١٢ حرفًا أو رقمًا أو مسافة أو شرطة أو شرطة سفلية.|ใช้ตัวอักษร ตัวเลข ช่องว่าง ขีดกลาง หรือขีดล่าง 1–12 ตัว|Usa entre 1 y 12 letras, números, espacios, guiones o guiones bajos.|1–12 harf, rakam, boşluk, tire veya alt çizgi kullan.
+Enter a nickname to play.|请输入昵称。|یک نام مستعار وارد کن.|أدخل اسمًا للعب.|ใส่ชื่อเล่นเพื่อเล่น|Escribe un apodo para jugar.|Oynamak için takma ad gir.
+This invitation is incomplete.|邀请链接不完整。|دعوت‌نامه ناقص است.|الدعوة غير مكتملة.|คำเชิญไม่สมบูรณ์|La invitación está incompleta.|Davet eksik.
+Return to my table|回到我的牌桌|بازگشت به میز من|عد إلى طاولتي|กลับไปที่โต๊ะ|Volver a mi mesa|Masama dön
+Invite link copied.|已复制邀请链接。|پیوند دعوت کپی شد.|تم نسخ رابط الدعوة.|คัดลอกลิงก์เชิญแล้ว|Enlace copiado.|Davet bağlantısı kopyalandı.
+That name is taken.|昵称已有人使用。|این نام گرفته شده است.|الاسم مستخدم.|ชื่อนี้มีคนใช้แล้ว|El apodo ya está en uso.|Bu ad alınmış.
+This game has started.|对局已开始。|بازی شروع شده است.|بدأت اللعبة.|เกมเริ่มแล้ว|La partida ya empezó.|Oyun başladı.
+This room is full.|房间已满。|اتاق پر است.|الغرفة ممتلئة.|ห้องเต็ม|La sala está llena.|Oda dolu.
+This room has expired or no longer exists.|房间已过期或不存在。|اتاق منقضی شده یا وجود ندارد.|انتهت صلاحية الغرفة أو لم تعد موجودة.|ห้องหมดอายุหรือไม่มีอยู่|La sala ha caducado o ya no existe.|Odanın süresi dolmuş veya oda artık yok.
+This room is closed.|房间已关闭。|اتاق بسته شده است.|الغرفة مغلقة.|ห้องปิดแล้ว|La sala está cerrada.|Oda kapalı.
+You left the table.|你已离开牌桌。|از میز خارج شدی.|غادرت الطاولة.|คุณออกจากโต๊ะแล้ว|Saliste de la mesa.|Masadan ayrıldın.
+The host closed this room.|房主已关闭房间。|میزبان اتاق را بست.|أغلق المضيف الغرفة.|เจ้าห้องปิดห้องแล้ว|El anfitrión cerró la sala.|Oda sahibi odayı kapattı.
+Connection interrupted. Reconnecting…|连接中断，正在重连…|ارتباط قطع شد. اتصال دوباره…|انقطع الاتصال. جارٍ الاتصال…|ขาดการเชื่อมต่อ กำลังเชื่อมต่อใหม่…|Conexión interrumpida. Reconectando…|Bağlantı kesildi. Yeniden bağlanılıyor…
+Couldn’t connect. Please try again.|连接失败，请重试。|ارتباط برقرار نشد. دوباره تلاش کن.|تعذر الاتصال. حاول مجددًا.|เชื่อมต่อไม่ได้ ลองอีกครั้ง|Sin conexión. Vuelve a intentarlo.|Bağlanılamadı. Tekrar dene.
+Updating room…|正在更新房间…|در حال به‌روزرسانی اتاق…|جارٍ تحديث الغرفة…|กำลังอัปเดตห้อง…|Actualizando sala…|Oda güncelleniyor…
+Close this room for everyone?|要为所有人关闭房间吗？|اتاق برای همه بسته شود؟|إغلاق الغرفة للجميع؟|ปิดห้องสำหรับทุกคนหรือไม่|¿Cerrar la sala para todos?|Oda herkes için kapatılsın mı?
+Join my SilRo table|来和我玩丝路|به میز SilRo من بیا|انضم لطاولتي في SilRo|มาเล่น SilRo ด้วยกัน|Únete a mi mesa de SilRo|SilRo masama katıl
+Wait for your turn.|请等待你的回合。|منتظر نوبتت بمان.|انتظر دورك.|รอตาของคุณ|Espera tu turno.|Sıranı bekle.
+Invite at least one friend.|请至少邀请一位朋友。|حداقل یک دوست دعوت کن.|ادعُ صديقًا واحدًا على الأقل.|เชิญเพื่อนอย่างน้อย 1 คน|Invita a un amigo como mínimo.|En az bir arkadaşını davet et.
+Storage unavailable. Keep this tab open to keep your seat.|无法存储。请保持页面打开以保留座位。|ذخیره ممکن نیست. برای حفظ صندلی این صفحه را باز نگه دار.|تعذر الحفظ. أبقِ الصفحة مفتوحة للاحتفاظ بمقعدك.|บันทึกไม่ได้ เปิดหน้านี้ไว้เพื่อรักษาที่นั่ง|Sin almacenamiento. Mantén abierta esta pestaña para no perder tu asiento.|Kayıt yapılamadı. Yerini korumak için sekmeyi açık tut.
+`.trim().split('\n')) {
+    const [en,...values]=line.split('|');
+    rows[en]=values;
+  }
+  SilRoText.add(rows,[[/^(\d+) of 4 seats filled$/,'已入座 $1/4','$1 از ۴ نفر','$1 من ٤ مقاعد','$1 จาก 4 ที่นั่ง','$1 de 4 plazas','$1/4 dolu']]);
+})();

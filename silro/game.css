@@ -562,7 +562,7 @@ button.picked{border-color:var(--gold);background:#d49d5220}
   .btns [data-do^="copy"] .ico{display:none}
 }
 @media(max-width:570px){
-  .history::after{content:'History ›';flex:none;color:var(--gold);font-size:12px;font-weight:650}
+  .history::after{content:var(--history-label,'History ›');flex:none;color:var(--gold);font-size:12px;font-weight:650}
 }
 .scene{position:absolute;top:50%;left:50%;width:max(100cqw,100cqh);aspect-ratio:1;transform:translate(-50%,-50%) scale(1.025);background-size:400% 400%;background-repeat:no-repeat}
 .scene0{background-image:url(pearl.webp)}
@@ -951,53 +951,43 @@ dialog.postGame .lessonHead .card.still .cost.n3{font-size:.98em;gap:.27em}
   .shell[data-players]{min-height:550px}
 }
 
-/* A narrow woven selvage on the table only. Each corner joins the same two
-   alternating rosettes. The center slice stays empty over the navy field. */
-.shell[data-players]::before{
-  content:"";position:fixed;inset:0;pointer-events:none;
-  --trim:clamp(8px,1.35dvh,16px);
-  border:var(--trim) solid transparent;
-  border-block-width:min(var(--trim),calc(var(--gap) - 2px));
-  border-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'>\
-  <defs>\
-    <g id='rose'>\
-      <path stroke='%23d3af73' stroke-width='1.5' d='M-18 0l5-3v-3h5v-3h5l3-3 3 3h5v3h5v3l5 3-5 3v3h-5v3h-5l-3 3-3-3h-5v-3h-5v-3z'/>\
-      <path fill='%23111e36' d='M-11 0l6-3 5-5 5 5 6 3-6 3-5 5-5-5z'/>\
-      <path fill='%23ecc483' d='M-5 0l5-4 5 4-5 4z'/>\
-    </g>\
-    <g id='rail'>\
-      <path stroke='%23bc975f' stroke-width='2' d='M0 2h96M0 30h96'/>\
-      <path stroke='%2384928c' stroke-dasharray='3 3' d='M0 5h96M0 27h96'/>\
-      <path fill='none' stroke='%23ac8158' stroke-width='2' d='M0 16h96M39 8l9 8 9-8M39 24l9-8 9 8'/>\
-      <path fill='%23d3af73' d='M44 16l4-4 4 4-4 4z'/>\
-      <use href='%23rose' x='24' y='16' fill='%23a44643'/>\
-      <use href='%23rose' x='72' y='16' fill='%232e8584'/>\
-    </g>\
-    <g id='side'>\
-      <path stroke='%23c8a263' stroke-width='2' fill='none' d='M32 2H2v30M32 30h-2v2'/>\
-      <path fill='%23934744' stroke='%23ccaa73' stroke-width='1.5' d='M16 4l4 4h4v4l4 4-4 4v4h-4l-4 4-4-4H8v-4l-4-4 4-4V8h4z'/>\
-      <path fill='%23296971' stroke='%23ebc684' stroke-width='2' d='M10 16l6-6 6 6-6 6z'/>\
-      <use href='%23rail' x='32'/>\
-    </g>\
-  </defs>\
-  <path fill='%231d304a' d='M0 0h160v160H0z'/>\
-  <use href='%23side'/><use href='%23side' transform='rotate(90 80 80)'/>\
-  <use href='%23side' transform='rotate(180 80 80)'/><use href='%23side' transform='rotate(270 80 80)'/>\
-  </svg>") 32 round;
-  opacity:.62;
-}
-/* Keep the horizontal trim within the existing space above the header and below the log. */
+/* Leave a clear strip on all four edges, inside the phone's safe area.
+   Repeat whole motifs. Fine lines alone vanish at phone scale. */
+:root{--loom:clamp(10px,1.65dvh,17px);--selvage:var(--loom)}
 @media(max-width:970px),(max-aspect-ratio:999/1000){
-  .shell[data-players]::before{--trim:clamp(2px,calc(3.35dvh - 24px),9px);border-inline-width:8px}
+  :root{--loom:clamp(8px,1.3dvh,14px)}
 }
-@media(max-width:570px),(max-height:650px){
-  .shell[data-players]::before{--trim:clamp(2px,calc(3dvh - 21px),4px);border-inline-width:4px;opacity:.45}
+@media(max-width:570px){
+  :root{--loom:clamp(7px,1.15dvh,10px);--selvage:clamp(6px,1.9vw,9px)}
 }
-@media(max-height:550px){.shell[data-players]::before{border-block-width:0}}
-
-.arcadeHome,.arcadeExit{display:inline-flex;align-items:center;gap:inherit;color:inherit;text-decoration:none;min-height:38px}
-.arcadeExit{justify-content:center;gap:4px;color:var(--gold)}
-.arcadeHome:hover,.arcadeExit:hover{color:#fff6df}
+@media(max-height:550px){
+  :root{--loom:5px;--selvage:7px}
+}
+body:has(.shell[data-players]){
+  padding-left:max(calc(var(--selvage) + 2px + env(safe-area-inset-left)),min(2vw,36px));
+  padding-right:max(calc(var(--selvage) + 2px + env(safe-area-inset-right)),min(2vw,36px));
+}
+body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
+.shell[data-players]::before{
+  content:"";position:fixed;pointer-events:none;
+  inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border:var(--loom) solid transparent;border-inline-width:var(--selvage);
+  border-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='192' height='192' viewBox='0 0 192 192'>\
+  <defs><g id='edge'>\
+    <path fill='%237e3439' d='M0 0h160v32H0z'/>\
+    <path stroke='%23d8ac65' stroke-width='3' d='M0 1.5h160M0 30.5h160'/>\
+    <path stroke='%23172239' stroke-width='2' d='M0 5h160M0 27h160'/>\
+    <path fill='%23ecc587' d='M0 16l16-13 16 13-16 13zM56 16 76 3l20 13-20 13zm64 0 20-13 20 13-20 13z'/>\
+    <path fill='%23123047' d='M5 16l11-9 11 9-11 9zM62 16l14-9 14 9-14 9zm64 0 14-9 14 9-14 9z'/>\
+    <path fill='%2356afa3' d='M11 16l5-5 5 5-5 5zM69 16l7-5 7 5-7 5z'/>\
+    <path fill='%23d86548' d='M133 16l7-5 7 5-7 5z'/>\
+    <path fill='%23e8ad71' d='M37 16l7-8 7 8-7 8zm64 0 7-8 7 8-7 8z'/>\
+  </g></defs>\
+  <use href='%23edge'/><use href='%23edge' transform='rotate(90 96 96)'/>\
+  <use href='%23edge' transform='rotate(180 96 96)'/><use href='%23edge' transform='rotate(270 96 96)'/>\
+  </svg>") 32 round;
+  opacity:.92;
+}
 
 /* The six name characters share a small brush-script subset. */
 @font-face{font-family:Envoys;src:url(envoys.woff) format('woff');font-display:swap}
@@ -1017,3 +1007,56 @@ dialog.postGame .lessonHead .card.still .cost.n3{font-size:.98em;gap:.27em}
 @media(max-height:774px) and (max-width:382px){
   .gameOptions .choices [data-do="level coach"] .portrait{display:none}
 }
+
+/* Keep language selection off the active board. */
+.setupLink,.rulesLanguage{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.setupLink .friendLink{flex:1;min-width:0;line-height:1.2;text-align:center}
+.rulesLanguage h3{margin:0}
+.languagePicker{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:6px;min-width:66px;min-height:44px;
+  padding:0 9px;border-radius:10px;border:1px solid var(--line);color:var(--gold);font:650 13px/1 DM,system-ui,sans-serif}
+.languagePicker .ico{font-size:19px}
+.languagePicker select{cursor:pointer;appearance:none;opacity:0;position:absolute;inset:0;width:100%;height:100%;font-size:16px}
+.languagePicker:focus-within{outline:2px solid var(--gold);outline-offset:1px}
+#lobby .roomBar .languagePicker{position:absolute;inset-inline-end:0;background:#0b1725}
+#lobby .roomBar .roomBack{left:auto;inset-inline-start:-5px}
+#lobby .roomBar .roomBrand{padding-inline:68px}
+#lobby .roomBar .roomBrand::before,#lobby .roomBar .roomBrand::after{display:none}
+:root:not(:lang(en)) :is(.choices b,.choices small,.round,.seg button,.priorityBar,.mainBtn,.quiet){line-height:1.25}
+:root:not(:lang(en)) :is(.gameOptions .seg button,.btns button,.gameOptions .choices,.priorityBar button){white-space:normal;overflow-wrap:anywhere}
+:root:not(:lang(en)) .gameOptions .seg button{padding-inline:3px;text-align:center}
+:root:not(:lang(en)) .choices button>span:not(.portrait){min-width:0;overflow-wrap:anywhere}
+:root:not(:lang(en)) dialog .btns button{padding-inline:7px;text-align:center}
+:root:not(:lang(en)) .round{letter-spacing:0}
+:root:is(:lang(zh),:lang(th),:lang(ar),:lang(fa)) h1,:root:not(:lang(en)) h3{letter-spacing:0}
+:root:lang(th) :is(h1,h2,h3,.seg button,.entry,.choices,.mainBtn){line-height:1.42}
+/* All locales use the same A–D seats and card coordinates. Mirror language
+   and reading order, never the price stacks or the physical game grid. */
+:root[dir="rtl"] :is(.shell,.cost,.flow,.requirements,.recBoard,.scoreChart,.card,.inventory,.roomFan,.pile,.starters,.goodsKey){direction:ltr}
+:root[dir="rtl"] :is(.round,.identity,.entry,.remark,.labels,.bankTitle,.takeButtons,.logHead,.priorityQuestion){direction:rtl;unicode-bidi:isolate}
+:root[dir="rtl"] :is(h1,h2,h3,.identity b,.routeName,.mainBtn,.phaseButton,.choices){font-family:system-ui,sans-serif;letter-spacing:0}
+:root[dir="rtl"] .close{left:10px;right:auto}
+:root[dir="rtl"] dialog h2{padding-right:0;padding-left:32px}
+:root[dir="rtl"] .choices .ico{margin-left:0;margin-right:auto}
+:root[dir="rtl"] :is(.line,.entry,.scoreTabs,.lesson p,.roomHint){text-align:start}
+:root[dir="rtl"] .roomBack .ico{transform:scaleX(-1)}
+:root[dir="rtl"] .matchText{direction:ltr;text-align:left}
+:root[dir="rtl"] .identity .envoy{direction:ltr}
+@media(max-width:570px){
+  :root:not(:lang(en)) header{gap:5px}
+  :root:not(:lang(en)) nav{gap:0}
+  :root:not(:lang(en)) nav .mainBtn{font-size:clamp(11px,3.3vw,14px);padding-inline:7px}
+  :root:not(:lang(en)) nav .navBtn{min-width:clamp(28px,8.5vw,42px)}
+  :root:not(:lang(en)) .round{font-size:clamp(9px,2.65vw,12px)}
+  :root:not(:lang(en)) :is(.labels,.identity b:not(.envoy)){overflow-wrap:anywhere}
+  :root:not(:lang(en)) .seg button{font-size:12px}
+  :root:not(:lang(en)) .choices button{font-size:13px}
+  :root:not(:lang(en)) .gameOptions .friendLink{font-size:13px}
+}
+@media(max-width:369px){
+  :root:not(:lang(en)) header .mainBtn{max-width:69px;white-space:normal;text-align:center}
+  :root:not(:lang(en)) .setup .choices button{font-size:12px;gap:3px}
+}
+
+.arcadeHome,.arcadeExit{display:inline-flex;align-items:center;gap:inherit;color:inherit;text-decoration:none;min-height:38px}
+.arcadeExit{justify-content:center;gap:4px;color:var(--gold)}
+.arcadeHome:hover,.arcadeExit:hover{color:#fff6df}
