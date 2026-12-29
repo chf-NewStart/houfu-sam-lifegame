@@ -1420,6 +1420,47 @@
     a.remove();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
+  function simpleExample(example,refs,opening,cue){
+    const wrap=body=>'<details class="simpleExample"><summary>Simple example</summary>'+body+'</details>';
+    const turns=(actions,move)=>join(actions,(a,i)=>line('Turn '+(i+1),
+      a.take?'<span>Take</span>'+price(a.take,true):move(a))+(a.give?line('Return',price(a.give)):''));
+    const condition='<small>Assume the card and goods stay available.</small>';
+    // Keep a lesson's own route intact, including any intermediate purchases.
+    if(cue?.sequence) return wrap(turns(cue.sequence,a=>'Buy '+cue.cards.find(x=>x.id===a.id).spot)+condition);
+    if(cue?.steps?.length>1 && !cue.detour){
+      return wrap(turns(cue.steps)+line('Turn '+(cue.steps.length+1),'Buy '+(cue.focus?.spot || cue.target))+condition);
+    }
+    if(!example) return '';
+    const {card:c,steps,paid,silk,gap,cheaper,charter,score}=example;
+    const target=refs[c.art];
+    let lines='';
+    if(steps){
+      lines=turns(steps,()=>'<span>'+opening+'</span>'+(silk?' + '+gem(5):''));
+      const reserved=steps[0].type==='reserve' && steps[0].id===c.id;
+      lines+=line('Turn '+(steps.length+1),'Buy '+(reserved?'reserved '+colors[c.bonus]+' #'+(me().reserved.length+1):target));
+      lines+=line('You pay',sum(paid)?price(paid):'Nothing');
+      lines+=condition;
+    }else if(gap){
+      lines=line(target,price(example.missing));
+      if(example.wild) lines+=line('Wild in hand',price([0,0,0,0,0,example.wild]));
+      lines+=line('Still needed',count(gap,'token'));
+    }else if(charter || c.points){
+      const earned=[me().score,c.points];
+      if(charter) earned.push(charter.points);
+      lines=line(target,award(c.points))+(charter?line(charter.name,award(charter.points)):'')+
+        line('Points','<bdi dir="ltr">'+earned.join(' + ')+' = '+score+'</bdi>');
+    }else{
+      const color=c.bonus;
+      lines=line('Buy '+target,'+ '+gem(color));
+      if(cheaper){
+        const due=cheaper.cost[color]-me().bonus[color];
+        lines+=line(refs[cheaper.art],'<bdi dir="ltr">'+due+' '+gem(color)+' → '+(due-1)+' '+gem(color)+'</bdi>');
+      }else{
+        lines+=line('Discount',discountCards(me().bonus.map((n,i)=>i===color?n+1:0)));
+      }
+    }
+    return wrap(lines);
+  }
   function hint(){
     if(!active()) return;
     const refs=boardLabels(state);
@@ -1427,23 +1468,18 @@
     // the reply search even when the lesson explored another route.
     const lesson=currentLesson();
     const search=state.rules>=6 && state.players.length===4;
-    const plan=bot.plan(state,refs,search?undefined:lesson?.action);
+    const plan=bot.plan(state,refs,search?undefined:lesson?.action,true);
     const cue=search || (lesson?.action && JSON.stringify(lesson.action)!==JSON.stringify(plan.action))?null:lesson;
     const {action}=plan;
     suggestion=action;
     const c=find(state,action.id);
     const labels={buy:'Buy '+refs[c?.art],reserve:'Reserve '+refs[c?.art],take:'Take goods',blind:'Reserve tier '+roman[action.tier]+' blind',pass:'Pass this turn'};
-    const route=cue?.sequence
-      ? join(cue.sequence,(a,i)=>line('Turn '+(i+1),a.take?price(a.take):'Buy '+cue.cards.find(x=>x.id===a.id).spot)+
-        (a.give?line('Return',price(a.give)):''))
-      : cue?.steps?.length>1 && !cue.detour
-      ? join(cue.steps,(a,i)=>line('Turn '+(i+1),price(a.take))+(a.give?line('Return',price(a.give)):''))+
-        line('Turn '+(cue.steps.length+1),'Buy '+(cue.focus?.spot || cue.target))
-      : (action.take?line('Take',price(action.take)):'')+(action.give?line('Return',price(action.give)):'');
-    modal('Move hint',`${search?'':phaseFocus(state,cue)}<div class="tip"><h3>${cue?.sequence?'One possible route':labels[action.type]}</h3>${c?card(c,false):''}
-      ${route}
+    const example=simpleExample(plan.example,refs,labels[action.type],cue);
+    modal('Move hint',`${search?'':phaseFocus(state,cue)}<div class="tip"><h3>${labels[action.type]}</h3>${c?card(c,false):''}
+      ${action.take?line('Take',price(action.take)):''}${action.give?line('Return',price(action.give)):''}
       ${action.type==='buy'?line('You pay',sum(A.payment(me(),c))?price(A.payment(me(),c)):'Nothing'):''}
       ${cue?.action?'':explainMove(plan)}</div>
+      ${example}
       <div class="btns">${button('preview','Show on board','quiet')}${button('playhint','Play move','mainBtn')}</div>
       ${local()?'':coachSwitch(coaching,'togglecoach')}`);
   }

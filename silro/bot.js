@@ -442,6 +442,14 @@
     return explainTake(result);
   }
 
+  // Reuse the same price comparison in the hint and its worked example.
+  function discountTarget({available,me}, {tokens,bank}, c) {
+    const rank = t => (t.points ? 20 : 0) + t.points -
+      route(t, me.bonus, tokens, bank).gap + (me.reserved.includes(t) ? 2 : 0);
+    return available.filter(other => other !== c && other.cost[c.bonus] > me.bonus[c.bonus])
+      .sort((a,b) => rank(b) - rank(a))[0];
+  }
+
   // Review a completed choice before committing it. evaluate() accounts for
   // returns, payment and patrons without drawing a single replacement.
   function review(ctx, move, locations) {
@@ -483,12 +491,7 @@
     const focusId = !finish && focus ? focus.id : null;
     function discountBenefit(c) {
       const color = colors[c.bonus];
-      const saved = available.filter(other => other !== c && other.cost[c.bonus] > me.bonus[c.bonus])
-        .sort((a,b) => {
-          const rank = t => (t.points ? 20 : 0) + t.points -
-            route(t, me.bonus, tokens, bank).gap + (me.reserved.includes(t) ? 2 : 0);
-          return rank(b) - rank(a);
-        })[0];
+      const saved = discountTarget(ctx,move,c);
       const aim = state.charters.filter(p => p.cost[c.bonus] > me.bonus[c.bonus])
         .sort((a,b) => shortfall(me.bonus,a) - shortfall(me.bonus,b) || b.points - a.points)[0];
       const subject = buying ? 'This saves' : 'Buying ' + name(c) + ' would save';
@@ -664,9 +667,39 @@
     if(!defense && pick) return pick;
     return {...evaluate(ctx,defense?.fix || action),ctx};
   }
-  function plan(state, locations, suggestion) {
+  // Work forward from the exact move on screen, including any returns. Only
+  // consider our own hand and visible targets. Never draw a replacement.
+  function playExample(move, focusId) {
+    const {ctx,action,tokens,bank,card,charter,score} = move;
+    const {state,me,available} = ctx;
+    if (action.type === 'buy') {
+      const cheaper = focusId && !charter && !card.points && discountTarget(ctx,move,card);
+      return {card, charter, score, cheaper};
+    }
+    if (!focusId || charter || action.type === 'pass') return null;
+    const target = available.find(c => c.id === focusId);
+    const after = {...state,bank,turn:0,players:[{...me,tokens}]};
+    // If either take covers the same gap, show three different goods first.
+    const choices = game.moves(after).filter(a=>a.take).sort((a,b)=>sum(b.take)-sum(a.take));
+    const rest = directRoute(after,target,choices,2);
+    if (!rest) {
+      const missing = target.cost.map((n,i)=>Math.max(0,n-me.bonus[i]-tokens[i]));
+      return {card:target,missing,wild:tokens[5],gap:sum(missing)-tokens[5]};
+    }
+    const hand = tokens.slice();
+    for (const a of rest) {
+      for (let i=0;i<6;i++) hand[i] += a.take[i] - (a.give?.[i] || 0);
+    }
+    const paid = game.payment({...me,tokens:hand},target);
+    return {card:target,steps:[action,...rest],paid,silk:tokens[5]>me.tokens[5]};
+  }
+
+  function plan(state, locations, suggestion, withExample=false) {
     const best = teachingMove(state, suggestion);
-    return best ? { action: best.action, ...review(best.ctx, best, locations) } : null;
+    if (!best) return null;
+    const result = {action:best.action,...review(best.ctx,best,locations)};
+    if (withExample) result.example = playExample(best,result.focusId);
+    return result;
   }
 
   function coach(state, action, locations, suggestion) {

@@ -631,6 +631,13 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 .coach .otherPick h3{color:#8cdcc7}
 .coach .watch{border-left:2px solid var(--gold);margin-top:12px;padding-left:10px}
 .tip .reason,.tip .watch{font-size:14px;margin-top:8px;line-height:1.45}
+.simpleExample{margin-top:14px;border-radius:11px;background:#0b1e2a99;padding:0 13px}
+.simpleExample summary{cursor:pointer;font-size:15px;font-weight:650;color:var(--gold);padding:12px 0}
+.simpleExample .line{font-size:14px;padding:8px 0;flex-wrap:wrap}
+.simpleExample .line strong{flex-wrap:wrap;justify-content:flex-end;margin-inline-start:auto}
+.simpleExample .cost{gap:.32em}
+.simpleExample bdi{display:inline-flex;align-items:center;gap:5px}
+.simpleExample small{display:block;color:var(--muted);padding:3px 0 12px;line-height:1.35}
 .coach .watch{border:0;margin-top:6px;padding:0}
 .coach .difference{border-left:2px solid var(--gold);padding:1px 0 1px 10px;color:var(--cream);margin-top:12px}
 @media(max-width:570px){
@@ -1007,7 +1014,8 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
 .shell[data-players]::before{
   content:"";position:fixed;pointer-events:none;
   inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  border:var(--loom) solid #763342;border-inline-width:var(--selvage);
+  /* Leave a little navy between the weave and the table without moving the cards. */
+  border:calc(var(--loom) * .88) solid #763342;border-inline-width:calc(var(--selvage) * .9);
   border-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='192' height='192' viewBox='0 0 192 192'>\
   <defs><g id='edge'>\
     <path fill='%2388373e' d='M0 0h160v32H0z'/>\
@@ -1022,7 +1030,7 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
   <use href='%23edge'/><use href='%23edge' transform='rotate(90 96 96)'/>\
   <use href='%23edge' transform='rotate(180 96 96)'/><use href='%23edge' transform='rotate(270 96 96)'/>\
   </svg>") 32 round;
-  opacity:.92;
+  opacity:.65;
 }
 
 /* The six name characters share a small brush-script subset. */

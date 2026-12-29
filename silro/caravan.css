@@ -10,6 +10,8 @@ header .caravanMark {
   flex: none;
   width: 1.72em;
   height: auto;
+  aspect-ratio: 1;
+  border-radius: 22%;
   pointer-events: none;
 }
 @media (max-width: 570px) {

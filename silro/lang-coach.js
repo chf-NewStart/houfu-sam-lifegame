@@ -37,6 +37,7 @@ Turn on coach|开启教练|فعال‌کردن مربی|تفعيل المدرب|
 Turn off coach|关闭教练|بستن مربی|إيقاف المدرب|ปิดโค้ช|Desactivar entrenador|Koçu kapat
 Hint|提示|راهنما|تلميح|คำใบ้|Pista|İpucu
 Move hint|走法提示|راهنمای حرکت|تلميح للحركة|คำใบ้ตานี้|Jugada sugerida|Hamle ipucu
+Simple example|简单示例|مثال ساده|مثال بسيط|ตัวอย่างง่าย ๆ|Ejemplo sencillo|Basit örnek
 One possible route|一种走法|یک مسیر ممکن|مسار ممكن|แนวทางหนึ่ง|Una ruta posible|Olası bir yol
 Back to board|返回棋盘|بازگشت به صفحه|العودة للوحة|กลับกระดาน|Volver al tablero|Tahtaya dön
 Show move|查看走法|نمایش حرکت|عرض الحركة|ดูวิธีเล่น|Ver jugada|Hamleyi gör
