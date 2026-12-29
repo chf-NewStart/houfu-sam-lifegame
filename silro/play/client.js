@@ -23,6 +23,7 @@
   let rev,stage='loading',name=read('nickname')||'',notice='',error='',timer,delay=1400,epoch=0,failures=0;
   let draw,unlock,showHistory,archiveLast;
   const api=window.SilRoRoom={
+    menuUrl:onArcade?'/silro/':'https://lifegameproject.com/silro/',
     names:[],bots:[],ready:[],seat:-1,busy:false,send,
     mount(update,onGesture,history,archive){
       draw=update;unlock=onGesture;showHistory=history;archiveLast=archive;
@@ -48,14 +49,6 @@
   function render(){
     if(stage==='board') return;
     window.SilRoLobby.render({stage,name,error,notice,busy:api.busy,seat:api.seat,names:api.names,bots:api.bots,portraits:api.portraits,url:invite()},send);
-    if(['home','create','join','closed'].includes(stage)){
-      const practice=document.createElement('a');
-      practice.className='roomSecondary practiceLink';
-      practice.href=onArcade?'/silro/':'https://lifegameproject.com/silro/';
-      practice.rel='noreferrer';
-      practice.textContent='Practice with bots';
-      lobby.querySelector('.roomBody').append(practice);
-    }
     if(stage==='create'||stage==='home'||stage==='closed'){
       const recent=read('lastRoom');
       const extra=(label,action)=>{
@@ -67,13 +60,13 @@
       // Restore also needs to be reachable on a new device.
       extra('Game history',()=>showHistory(true));
     }
-    if(onArcade){
-      const exit=document.createElement('a');
-      exit.href='/#arcade';
-      exit.className='arcadeExit';
-      exit.textContent=window.SilRoText.tr('Back to the arcade');
-      lobby.querySelector('.roomBody').append(exit);
-    }
+    const menu=document.createElement('a');
+    menu.href=api.menuUrl;
+    menu.className='practiceLink';
+    menu.rel='noreferrer';
+    menu.textContent='Menu';
+    menu.setAttribute('aria-label','Back to menu');
+    lobby.querySelector('.roomBody').append(menu);
   }
   function status(text){
     const el=$('#syncStatus');

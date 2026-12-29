@@ -1,38 +1,38 @@
-/* Keep the ornament inside the existing header, clear of the woven frame. */
-header h1:has(.caravanMark) {
-  flex: none;
-  gap: .27em;
-  padding-left: clamp(4px, 1vw, 12px);
-  padding-top: 2px;
+/* The mark, wordmark and Menu label share one hit target. */
+header h1:has(.menuBack){flex:none;padding-left:clamp(3px,1vw,12px)}
+.menuBack{
+  display:flex;align-items:center;gap:.27em;min-height:44px;line-height:1;
+  color:inherit;text-decoration:none;letter-spacing:inherit;border-radius:8px
 }
-header .caravanMark {
-  display: block;
-  flex: none;
-  width: 1.72em;
-  height: auto;
-  aspect-ratio: 1;
-  border-radius: 22%;
-  pointer-events: none;
+.menuBack .caravanMark{display:block;width:1.65em;aspect-ratio:1;height:auto;border-radius:22%}
+.menuLabel{
+  margin-left:6px;padding-left:12px;border-left:1px solid #f9dda455;
+  font:650 14px/1.2 DM,system-ui,sans-serif;letter-spacing:0;color:var(--gold)
 }
-@media (max-width: 570px) {
-  header h1:has(.caravanMark) { letter-spacing: .015em; gap: .18em; }
+.menuBack:hover .menuLabel,.menuFoot a:hover{color:var(--cream)}
+.menuBack:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.menuReturn{justify-content:center;text-decoration:none}
+@media(max-width:970px){
+  header .round span:last-child{display:none}
 }
-@media (min-width: 370px) and (max-width: 500px) {
-  header h1:has(.caravanMark) { margin-right: 3px; }
-  header:has(.caravanMark) nav { min-width: 0; }
-  :root header:has(.caravanMark) nav .navBtn { min-width: 27px; width: 9vw; }
+@media(max-width:870px){
+  nav .navBtn span{display:none}
+  nav .navBtn{min-width:36px}
 }
-@media (max-width: 369px) {
-  /* A two-line signature leaves the full row of controls tappable. */
-  header h1:has(.caravanMark) {
-    padding: 0 0 0 3px;
-    flex-direction: column;
-    font-size: 13px;
-    line-height: 1;
-    gap: 0;
-  }
-  header .caravanMark { width: 1.97em; }
-  :root:lang(en) header:has(.caravanMark) nav .mainBtn { padding-inline: 5px; }
+@media(max-width:720px){
+  header h1:has(.menuBack){letter-spacing:.02em}
+  .menuBack{display:grid;grid-template-columns:auto auto;justify-items:center;gap:1px 5px;min-height:40px}
+  .menuBack .caravanMark{grid-row:1/3;width:clamp(28px,8.7vw,40px)}
+  .menuBack [data-brand]{align-self:end}
+  .menuBack .menuLabel{align-self:start;padding:0;margin:0;border:0;font-size:clamp(11px,3vw,13px)}
+}
+@media(max-width:570px){
+  header:has(.menuBack){gap:clamp(7px,3vw,14px)}
+  header:has(.menuBack) nav{gap:0;min-width:0}
+  :root header:has(.menuBack) nav .navBtn{min-width:27px;width:clamp(28px,10.5vw,44px)}
+}
+@media(max-height:550px){
+  header .menuBack{min-height:34px}
 }
 
 /* Keep all bot levels visible together on phones. */
@@ -60,15 +60,18 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
   padding:calc(var(--loom) + clamp(9px,2dvh,21px)) clamp(8px,2.6vw,25px);
 }
 #practiceMenu::before{z-index:1}
-.menuTools,.menuTools a,.menuContent h1,.menuActions>*,.menuLinks button{display:flex;align-items:center}
-.menuTools{justify-content:space-between;color:var(--gold)}
-.menuTools a{min-height:44px;padding-inline-end:9px;font-weight:650;gap:3px}
-#practiceMenu a{text-decoration:none;color:inherit}
+.menuTools,.menuFoot,.menuContent h1,.menuActions>*,.menuLinks button{display:flex;align-items:center}
+.menuTools{justify-content:flex-end}
+.menuFoot{justify-content:center}
+.menuFoot a{
+  display:flex;align-items:center;justify-content:center;min-height:44px;padding-inline:14px;
+  font:550 14px/1.3 DM,system-ui,sans-serif;color:var(--gold)
+}
+.menuFoot:before,.menuFoot:after{content:"";width:26px;height:1px;background:#edca8659}
+#practiceMenu a{text-decoration:none}
 #practiceMenu a:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:10px}
-.menuTools .ico{font-size:20px}
-:root[dir=rtl] .menuTools a .ico{transform:scaleX(-1)}
 .menuContent{width:min(100%,440px);margin:auto;display:grid;justify-items:center;
-  padding-block:clamp(5px,2dvh,26px) clamp(16px,5.5dvh,58px)}
+  padding-block:clamp(5px,1.2dvh,16px)}
 .menuContent h1{width:100%;font:500 clamp(44px,min(13.5vw,7.8dvh),76px)/1 var(--serif);
   letter-spacing:.055em;gap:.21em;color:var(--cream);justify-content:center;direction:ltr}
 .menuContent h1:before,.menuContent h1:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#deb06b99)}
@@ -123,22 +126,21 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
     43%{translate:.4% -.4%;rotate:.65deg}
   }
 }
-.menuActions,.menuLinks{width:min(100%,376px);display:grid}
-.menuContent{--menu-gap:clamp(8px,1.45dvh,14px)}
+.menuChoices{width:min(86%,308px)}
+.menuActions,.menuLinks{display:grid}
+.menuContent{--menu-gap:clamp(8px,1.25dvh,12px)}
 .menuActions,.menuLinks{gap:var(--menu-gap)}
 .menuActions>*,.menuLinks button{justify-content:center;text-align:center;gap:10px;line-height:1.2}
-.menuActions>*{min-height:clamp(48px,7dvh,61px);padding:9px 12px;font-size:clamp(16px,4.4vw,18px);
-  border-radius:12px;font-weight:680}
+.menuActions>*,.menuLinks button{min-height:clamp(44px,5.5dvh,48px);padding:6px 10px;border-radius:10px}
 .menuActions .ico{font-size:1.2em}
 .menuPrimary{background:linear-gradient(#f5d89f,var(--gold));color:#271d15;box-shadow:inset 0 1px #fff8,0 4px 14px #0003}
 .menuPrimary small{font-size:.82em;font-weight:550;border-inline-start:1px solid #51371466;padding-inline-start:11px}
 .menuSecondary{border:1px solid #e8c38473;background:#1b2e40}
 .menuSecondary .ico,.menuLinks .ico{color:var(--gold)}
 .menuLinks{margin-top:var(--menu-gap)}
-.menuLinks button{border-radius:12px;min-height:clamp(46px,6.5dvh,58px);
-  font-size:clamp(16px,4.4vw,18px);font-weight:660;padding:7px 12px;gap:9px}
+.menuLinks button{gap:8px}
 .menuLinks .ico{font-size:19px;flex-shrink:0}
-.menuTools a:hover,.menuLinks button:hover{filter:brightness(1.15)}
+.menuLinks button:hover{filter:brightness(1.15)}
 .menuActions>*:hover{filter:brightness(1.08)}
 .menuActions a:active{transform:scale(.98)}
 
@@ -149,7 +151,7 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
   font-family:Alegreya,Georgia,"Kaiti TC",serif;font-weight:560;letter-spacing:.025em
 }
 #practiceMenu .menuActions>*,#practiceMenu .menuLinks button{
-  position:relative;isolation:isolate;font:680 clamp(18px,5.2vw,21px)/1.18 var(--display);
+  position:relative;isolation:isolate;font:650 clamp(16px,4.5vw,18px)/1.18 var(--display);
   transition:transform .16s,filter .16s,box-shadow .16s;
 }
 #practiceMenu .menuActions>:is(.quickGame,.friendLink),#practiceMenu .menuLinks button{
@@ -174,7 +176,7 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
 #practiceMenu .menuActions [data-do=new]{
   background:linear-gradient(#f9e4c7,#edcea5) center / 75% 84% no-repeat;
   border:0;box-shadow:none;overflow:visible;color:#321d12;text-shadow:0 1px 1px #fff9;
-  font-weight:750;padding-inline:13%;margin-bottom:9px
+  font-weight:730;padding-inline:11%;margin-bottom:7px
 }
 .menuActions [data-do=new]::before,.menuActions [data-do=new]::after{
   content:"";position:absolute;z-index:-1;pointer-events:none;inset:-7% -5% -29%;
@@ -211,18 +213,32 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
 }
 /* Continue and Last result add a sixth row. Keep the actions in reach. */
 @media(min-height:536px) and (max-height:1130px){
-  .menuContent:has([data-do=resume]){padding-block:0 6px;--menu-gap:clamp(7px,1.05dvh,11px)}
-  .menuContent:has([data-do=resume]) .menuFan{font-size:min(21vw,clamp(38px,24dvh - 105px,124px))}
+  .menuContent:has([data-do=resume]){padding-block:0;--menu-gap:clamp(7px,1.05dvh,11px)}
+  .menuContent:has([data-do=resume]) .menuFan{font-size:min(21vw,clamp(38px,22dvh - 100px,119px))}
 }
-@media(min-width:630px) and (max-height:535px){
-  .menuContent{width:100%;grid-template-columns:1fr 1fr;column-gap:5vw;align-items:center}
-  .menuContent h1{font-size:min(10dvh,48px)}
-  .menuFan{grid-row:2;font-size:min(23dvh,10vw);margin:0}
-  .menuActions,.menuLinks{grid-column:2}
-  .menuContent h1{grid-column:1;grid-row:1;align-self:end}
-  .menuFan{align-self:start}
-  .menuActions{grid-row:1;align-self:end}
-  .menuLinks{grid-row:2;align-self:start}
+@media(max-height:760px) and (max-width:629px){
+  #practiceMenu{padding-block:calc(var(--loom) + 6px)}
+  .menuTools{margin-bottom:-9px;z-index:1}
+  .menuContent .menuFan{font-size:min(20vw,12dvh)}
+  .menuContent:has([data-do=resume]) .menuFan{font-size:min(19vw,clamp(33px,23dvh - 105px,124px))}
+}
+/* In landscape keep the footer under the fan, alongside the full action list. */
+@media(min-width:530px) and (max-height:700px),(min-width:630px) and (min-aspect-ratio:4/5) and (max-height:940px){
+  #practiceMenu{display:grid;grid-template-columns:1fr 1.08fr;column-gap:min(5vw,56px);
+    grid-template-rows:auto 1fr auto auto 1fr auto;align-items:center;justify-items:center}
+  .menuContent{display:contents}
+  .menuTools{grid-area:1/1;margin:0}
+  .menuContent h1{grid-area:3/1;font-size:min(10dvh,58px)}
+  .menuContent .menuFan,.menuContent:has([data-do=resume]) .menuFan{
+    grid-area:4/1;font-size:min(18dvh,9.25vw,104px);margin:.27em 0 0
+  }
+  .menuFoot{grid-area:6/1}
+  .menuChoices{grid-area:1/2/-1/3;width:min(98%,308px)}
+}
+@media(min-width:530px) and (max-height:370px){
+  #practiceMenu{padding-block:calc(var(--loom) + 3px)}
+  .menuContent,.menuContent:has([data-do=resume]){--menu-gap:5px}
+  #practiceMenu .menuActions>*,#practiceMenu .menuLinks button{min-height:41px;font-size:17px;padding-block:5px}
 }
 
 /* Both rank marks pair native calligraphy with a localized reading. */

@@ -100,6 +100,11 @@
   const join = (array,fn) => array.map(fn).join('');
   const button = (action,txt,cls='',disabled=false,label='') =>
     `<button type="button" data-do="${action}" class="${cls}" ${disabled?'disabled':''} ${label?'aria-label="'+label+'"':''}>${txt}</button>`;
+  function menuReturn(cls, label='Menu'){
+    return online
+      ? `<a class="${cls}" href="${online.menuUrl}" rel="noreferrer" aria-label="Back to menu">${label}</a>`
+      : button('new',label,cls,false,'Back to menu');
+  }
   const line = (a,b) => `<div class="line"><span>${a}</span><strong>${b}</strong></div>`;
   const price = (cost,one=false) => `<span class="cost n${cost.filter(Boolean).length}" aria-label="${list(cost)}">${join(cost,(v,i)=>v?`<span class="color${i}">${gem(i)}${one && v===1?'':v}</span>`:'')}</span>`;
   // Only patron requirements receive a comparison. Collections and gaps use
@@ -1005,18 +1010,15 @@
     $('.shell main').inert=dealing;
     const stage=phaseNames[phase(state)];
     $('header').innerHTML=`
-      <h1 aria-labelledby="gameTitle"><a class="arcadeHome" href="/#arcade" aria-label="Back to the arcade" title="Back to the arcade">
-        <span class="arcadeLabel">${icon('back')}Arcade</span>
-        ${Art.camel}<span id="gameTitle" data-brand translate="no">${lang.brand}</span>
-      </a></h1>
+      <h1 aria-labelledby="boardTitle">${menuReturn('menuBack',
+        `${Art.camel}<span id="boardTitle" data-brand translate="no">${lang.brand}</span><span class="menuLabel">Menu</span>`)}</h1>
       <div class="round">${button('phase',`<small>Round ${state.round}</small><b>${stage}${icon('next')}</b>`,'phaseButton',false,'Round '+state.round+', '+stage+'. Show phase tips')}<span>${icon('trophy')} Goal ${state.target}</span></div>
       <nav>${button('sound',icon(soundOn?'sound':'mute'),'navBtn',false,soundLabel())}
       ${online?`<span class="onlineTurn ${active()?'mine':''}">${turnLabel()}</span>`:
         button('undo',icon('undo')+'<span>Undo</span>','navBtn',!canUndo(),'Undo')+
         button('hint',icon('hint')+'<span>Hint</span>','navBtn hint'+(coaching&&!local()?' coaching':''),!active(),'Hint')}
       ${button('rules',icon('rules')+'<span>Rules</span>','navBtn',false,'Rules')}
-      ${online ? button('room',icon('person')+'<span>Room</span>','mainBtn') :
-        button('new',icon('menu')+'<span>Menu</span>','mainBtn',false,'Menu')}</nav>`;
+      ${online ? button('room',icon('person')+'<span>Room</span>','mainBtn') : ''}</nav>`;
     const order=seatOrder();
     ['#home','#away','#away2','#away3'].forEach((selector,index)=>{
       const section=$(selector);
@@ -1656,26 +1658,26 @@
     const friends='/silro/play/#practice';
     // Browsing the fan never shuffles or reads a live deck.
     const cards=[[3,4],[5,2],[0,1],[15,3],[63,0]];
-    practiceMenu.innerHTML=`<div class="menuTools">
-        <a href="/#arcade" aria-label="Back to the arcade">${icon('back')}Arcade</a>
-        ${lang.select()}
-      </div>
+    practiceMenu.innerHTML=`<div class="menuTools">${lang.select()}</div>
       <div class="menuContent">
         <h1 id="menuTitle">${Art.camel}<span data-brand translate="no">${lang.brand}</span></h1>
         <div class="menuFan" aria-hidden="true" dir="ltr">${join(cards,([art,good])=>
           `<span class="menuCard">${Art.place(art)}<i>${gem(good)}</i></span>`)}</div>
-        <div class="menuActions">
-          ${running?button('resume',icon('play')+'<span>Continue</span><small>Round '+state.round+'</small>','menuPrimary'):''}
-          ${button('new',icon('plus')+'Start new game',running?'menuSecondary':'menuPrimary')}
-          ${button('quick',`<span class="botFace">${Art.face(Art.botFace('standard'))}</span>Quick game · 1v1`,'quickGame',false,'Quick game · 1v1 · Standard bot')}
-          <a class="menuSecondary friendLink" href="${friends}" rel="noreferrer">${icon('person')}Play with friends</a>
-          ${state?.over?button('resume',icon('trophy')+'Last result','menuSecondary'):''}
+        <div class="menuChoices">
+          <div class="menuActions">
+            ${running?button('resume',icon('play')+'<span>Continue</span><small>Round '+state.round+'</small>','menuPrimary'):''}
+            ${button('new',icon('plus')+'Start new game',running?'menuSecondary':'menuPrimary')}
+            ${button('quick',`<span class="botFace">${Art.face(Art.botFace('standard'))}</span>Quick game · 1v1`,'quickGame',false,'Quick game · 1v1 · Standard bot')}
+            <a class="menuSecondary friendLink" href="${friends}" rel="noreferrer">${icon('person')}Play with friends</a>
+            ${state?.over?button('resume',icon('trophy')+'Last result','menuSecondary'):''}
+          </div>
+          <div class="menuLinks">
+            ${button('matches',icon('time')+'Match history')}
+            ${button('rules',icon('rules')+'How to play')}
+          </div>
         </div>
-        <div class="menuLinks">
-          ${button('matches',icon('time')+'Match history')}
-          ${button('rules',icon('rules')+'How to play')}
-        </div>
-      </div>`;
+      </div>
+      <footer class="menuFoot"><a href="/#arcade">Explore the arcade</a></footer>`;
     practiceMenu.hidden=false;
     Art.bindFan(practiceMenu.querySelector('.menuFan'));
     lang.paint(practiceMenu);
@@ -1730,9 +1732,6 @@
     SilRoPicker.mount(sheet);
     sheet.querySelector('.gameOptions').scrollTop=scroll;
   }
-  function arcadeExit(){
-    return `<a class="link wide arcadeExit" href="/#arcade">${icon('back')}Back to the arcade</a>`;
-  }
   function rematchControls(){
     const {ready,names:players,bots}=online;
     const mine=ready.includes(view());
@@ -1756,8 +1755,8 @@
         (summary?quickRead(summary):'')+button('again',local()?'Play again':'Rematch','mainBtn wide')}
       <div class="btns resultWatch">${rewatchButton()}${button('analysis',icon('chart')+'Stats','quiet')}</div>
       <div class="postBottom">${button('review -1','Final board','link')}${copyButton('now','link')}</div>
-      <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${online?button('room','Room options','link'):button('new','Menu','link')}</div>
-      ${arcadeExit()}`);
+      <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${online?button('room','Room options','link'):menuReturn('link')}</div>
+      ${online?menuReturn('link wide menuReturn'):''}`);
   }
   function roomMenu(){
     modal('Your room',`<p>Playing as <b>${names(view())}</b>. Reopen this link in the same browser to return to your seat. Rooms expire after 24 hours without a move.</p>
@@ -1785,8 +1784,7 @@
       <p>Tap a player for their collection. In solo games, Undo rewinds your move and all bot replies. Open Game analysis after a match to see key moves. Tap History to review turns, retry a move or copy your game into chat. Games save on this device.</p>`}
       ${smallTitle('Why I built SilRo')}
       <p>Splendor inspired SilRo. I suck at it, and I wanted to practice without waiting ten minutes for someone to move on Board Game Arena.</p>
-      ${button('close',practiceMenu&&!practiceMenu.hidden?'Back':'Back to game','mainBtn wide')}
-      ${arcadeExit()}`);
+      ${button('close',practiceMenu&&!practiceMenu.hidden?'Back':'Back to game','mainBtn wide')}`);
   }
   document.addEventListener('click',event=>{
     // Keep the board visible if Safari restores this page from its back cache.

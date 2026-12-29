@@ -46,4 +46,3 @@
 #market .reserveTarget.silkHover:after{background:#ffcf6c25}
 .flip.dealing,.flip.dealing>*{animation-delay:var(--deal-wait,0ms)}
 #lobby .roomBrand .caravanMark{width:1.72em;height:auto}
-header .arcadeHome{flex-direction:inherit}
