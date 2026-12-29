@@ -335,10 +335,8 @@
     save(); refresh(null,true);
   }
   function refresh(dealt,opening=false,payment=null){
-    if(opening) SilRoPatrons.clear();
     const dealTime=render(cover ? null : dealt,cover ? null : payment,opening);
     announce();
-    if(opening) SilRoPatrons.begin(state,view(),local()&&!online,effect,button);
     if(state.over) {
       if(!dealTime) result();
       else {
@@ -552,7 +550,7 @@
   }
   function routes(){
     $('#routes').innerHTML=join(state.charters,(c,i)=>button('route '+i,
-      `<span class="seal">${Art.face(c.art)}</span><span class="routeName"><small>${icon('crown')}<span>Patron</span></small>${c.name}</span>${discountCards(c.cost)}${award(c.points)}`,
+      `<span class="seal">${Art.face(c.art)}</span><span class="routeName"><small>${Art.patronSeal}<span>Patron</span></small>${c.name}</span>${discountCards(c.cost)}${award(c.points)}`,
       'route',false,'Patron '+c.name+', '+count(c.points,'point')+' for discounts of '+list(c.cost))) ||
       '<small class="noPatrons">All patrons claimed</small>';
   }
@@ -750,8 +748,7 @@
       ${button('rules',icon('rules')+'<span>Rules</span>','navBtn',false,'Rules')}
       ${online ? button('room',icon('person')+'<span>Room</span>','mainBtn') :
         button('new',icon('plus')+'<span>New game</span>','mainBtn',false,'New game')}</nav>`;
-    if(state.ply>=state.players.length || cover || state.over) SilRoPatrons.clear();
-    if(!SilRoPatrons.pending) routes();
+    routes();
     $('#market').innerHTML=marketHeaders+join([3,2,1],t=>deck(t)+join(state.rows[t-1],c=>marketCard(c,dealt)));
     $('.shell').dataset.players=state.players.length;
     const order=seatOrder();
@@ -1233,7 +1230,7 @@
       <p><b>Buy a card.</b> B‑II means column B, level II. The price is at the bottom. The symbol at the top right gives a permanent discount of one in that color. The top left number is its score. Cards with a green check are affordable.</p>
       <p><b>Reserve.</b> Set aside a face-up card or draw privately from a tier deck. Take one silk token if available. It can pay for any one good. Hold up to three cards. Tap your reserve to buy one later.</p>
       ${smallTitle('Patrons')}
-      <p>Every crowned patron is worth <b>3 points</b>. Own 4 cards in each of two shown colors or 3 cards in each of three. Tokens and reservations don’t count.</p>
+      <p>Every patron is worth <b>3 points</b>. Own 4 cards in each of two shown colors or 3 cards in each of three. Tokens and reservations don’t count.</p>
       <p>${patronRule()} Keep your cards.</p>
       ${online ? smallTitle('With friends')+'<p>The first player is chosen at random. Only you can see your blind draws during play. Tap History to see the moves. Finished matches can be reviewed or copied for analysis.</p>' : `${smallTitle('Practice')}
       <p>Choose 2, 3 or 4 players under New game. Play against bots or pass the device between friends. Coach is the highest bot difficulty. Practice hints work with any bot. Turn them on under Hint for strategy questions and warnings about a missed win or an avoidable loss this round.</p>
@@ -1250,14 +1247,11 @@
     const [op,id]=(wallet&&active()?'chip 5':b.dataset.do).split(' '), i=Number(id);
     if(op!=='sound') prepareBotAudio();
     buzz('select');
-    if(op!=='sound' && op!=='draw'){
-      SilRoPatrons.clear();SilRoDeal.clear();
-    }
+    if(op!=='sound')SilRoDeal.clear();
     if(spendingSilk && !['cancel','card','chip','sound','close'].includes(op) && !(op==='stats'&&i===view())){
       clearSilk();renderBank();
     }
     switch(op){
-      case 'draw': SilRoPatrons.draw(i);break;
       case 'close': close(); break;
       case 'phase': phaseGuide(); break;
       case 'sound':

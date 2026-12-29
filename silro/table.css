@@ -1,16 +1,25 @@
-#routes .waitingPatron{visibility:hidden}
-.nobleBack{
-  position:relative;display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center;
-  overflow:hidden;min-width:0;border-radius:var(--rad);border:1px solid #bb8158;color:#f1c68a;
-  background:radial-gradient(ellipse at 45% 20%,#81344a,#4e2338 92%);font-size:clamp(10px,1.58dvh,16px)
+/* Noninteractive backs turn in place as the market is dealt. Both sides
+   use the market flip so the portrait never shows through in WebKit. */
+.openingPatron,.nobleBack{
+  animation:turnFace 400ms linear var(--reveal-delay) both,
+            silRoReveal 400ms step-end var(--reveal-delay) both;
 }
-.nobleBack:disabled{opacity:1;pointer-events:none}
-.nobleBack:before{content:'';position:absolute;inset:3px;border:1px solid #eec57566;border-radius:calc(var(--rad) - 3px)}
-.nobleBack .ico{font-size:1.94em;stroke-width:1.5}
-.nobleBack b{display:none}
-.nobleBack.drawHere{color:#ffe8b7;border-color:#ffda88;box-shadow:0 0 0 1px #ffcf7d,0 0 9px #ffb96c55;background:#81344a}
-.nobleBack.drawHere b{display:block;line-height:1.18}
-.nobleBack.drawHere .ico{font-size:1.48em}
+.nobleBack{
+  display:grid;place-items:center;position:relative;pointer-events:none;
+  min-width:0;min-height:0;overflow:hidden;border-radius:var(--rad);
+  color:#f3cb85;border:1px solid #c79062;
+  background:radial-gradient(ellipse at center,#81374a,#502238 92%);
+  animation-name:turnBack,silRoHideBack;
+}
+.nobleBack:before{
+  content:'';position:absolute;inset:3px;border:1px solid #eec57570;
+  border-radius:calc(var(--rad) - 3px)
+}
+.nobleBack .patronSeal{width:55%;height:55%;position:absolute}
+@media(prefers-reduced-motion:reduce){
+  .openingPatron{animation:none}
+  .nobleBack{display:none}
+}
 #home .column.color5.hasSilk{cursor:pointer}
 #home .column.color5.silkArmed,#bank .token.silkArmed{
   outline:2px solid #ffda8c;outline-offset:1px;background:#efd28f17

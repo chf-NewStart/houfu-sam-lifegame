@@ -18,7 +18,6 @@
     time:'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2',
     chart:'M4 21v-7m8 7V3m8 18V9',
     target:'M20 12a8 8 0 1 1-8-8m3 8a3 3 0 1 1-3-3m0 3 9-9m-5 5V4l4-3 0 3h3l-3 4Z',
-    crown:'M2 6l5 5 5-8 5 8 5-5-3 11H5ZM6 21h12',
     ship:'M12 2v14M10 4l-7 10h7zm4 1q5 4 6 9h-6zM2 17h20l-4 4H6Z',
     wheel:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 1v22M1 12h22M4 4l16 16M4 20 20 4M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
     anchor:'M12 7v15M7 10h10M2 13q0 6 10 9 10-3 10-9m-3 3 3-3 1 4M5 16l-3-3-1 4M15 4a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
@@ -127,5 +126,13 @@
   const goods=[porcelain,glass,tea,spice,gemStone,silk];
   document.body.insertAdjacentHTML('afterbegin',`<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>${goods.join('')}</defs></svg>`);
   const gem = i => `<svg class="gem g${i}" aria-hidden="true" viewBox="-1 -1 42 42"><use href="#jewel${i}"/></svg>`;
-  window.Art={icon,gem,compass,camel};
+  // Keep the ivory centre visible even on a tiny patron nameplate.
+  const patronSeal = `<svg class="ico patronSeal" aria-hidden="true" viewBox="0 0 32 32">
+    <path d="M16 1 20.4 5.5 26.6 5.4 26.5 11.6 31 16 26.5 20.4 26.6 26.6 20.4 26.5 16 31 11.6 26.5 5.4 26.6 5.5 20.4 1 16 5.5 11.6 5.4 5.4 11.6 5.5Z" fill="currentColor"/>
+    <circle cx="16" cy="16" r="9.4" fill="#652a40"/>
+    <circle cx="16" cy="16" r="6.2" fill="#e1b490"/>
+    <circle cx="15.3" cy="15.1" r="5.4" fill="#fff0d6"/>
+    <circle cx="13.8" cy="13.5" r="2.1" fill="#fff"/>
+  </svg>`;
+  window.Art={icon,gem,compass,camel,patronSeal};
 })();

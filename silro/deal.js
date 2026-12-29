@@ -7,11 +7,12 @@
 
   function clear() {
     if (!active) return;
-    const {market, timers, piles, flights} = active;
+    const {market, timers, piles, flights, clearPatrons} = active;
     active = null;
     window.removeEventListener('resize', clear);
     reduced.removeEventListener?.('change', clear);
     timers.forEach(clearTimeout);
+    clearPatrons();
     market.classList.remove('openingDeal');
     for (const layer of piles) layer.remove();
     for (const [flight, card] of flights) {
@@ -41,7 +42,9 @@
     const slots = cards.map(c => c.getBoundingClientRect());
     if (slots.some(r => !r.width || !r.height)) return 0;
     const timers = [], piles = [], flights = [];
-    active = {market, timers, piles, flights};
+    active = {market, timers, piles, flights, clearPatrons:SilRoPatrons.reveal()};
+    // One soft card sound for the whole row, just as its first face turns up.
+    if (onSound) timers.push(setTimeout(() => onSound('patron'), 255));
     window.addEventListener('resize', clear);
     reduced.addEventListener?.('change', clear);
     market.classList.add('openingDeal');
