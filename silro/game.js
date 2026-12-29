@@ -18,7 +18,12 @@
     return legacy;
   }
   const lang = window.SilRoText;
-  lang.add({'Quick game':['快速对局','بازی سریع','لعبة سريعة','เกมด่วน','Partida rápida','Hızlı oyun']});
+  lang.add({
+    'Quick game':['快速对局','بازی سریع','لعبة سريعة','เกมด่วน','Partida rápida','Hızlı oyun'],
+    '1 bot':['1 个电脑','1 ربات','روبوت واحد','1 บอต','1 bot','1 bot'],
+    '2 bots':['2 个电脑','2 ربات','روبوتان','2 บอต','2 bots','2 bot'],
+    '3 bots':['3 个电脑','3 ربات','3 روبوتات','3 บอต','3 bots','3 bot']
+  });
   lang.start();
   const colors = ['Porcelain', 'Glass', 'Tea', 'Spices', 'Gem', 'Silk'];
   const levels = {easy:'Easy', standard:'Standard', expert:'Expert', coach:'Jiedushi', shah:'Shah', local:'Pass & play'};
@@ -1781,7 +1786,11 @@
     const friends='/silro/play/#practice';
     // Browsing the fan never shuffles or reads a live deck.
     const cards=[[3,4],[5,2],[0,1],[15,3],[63,0]];
-    practiceMenu.innerHTML=`<div class="menuTools">${lang.select()}</div>
+    practiceMenu.innerHTML=`<div class="menuTools">
+        <button type="button" data-do="matches" title="Match history" aria-label="Match history">${icon('time')}</button>
+        <button type="button" data-do="rules" title="How to play" aria-label="How to play">${icon('help')}</button>
+        ${lang.select()}
+      </div>
       <div class="menuContent">
         <h1 id="menuTitle">${Art.camel}<span data-brand translate="no">${lang.brand}</span></h1>
         <div class="menuFan" aria-hidden="true" dir="ltr">${join(cards,([art,good])=>
@@ -1791,12 +1800,14 @@
             ${running?button('resume',icon('play')+'<span>Continue</span><small>Round '+state.round+'</small>','menuPrimary')+
               `<button type="button" data-do="discard-game" class="discardGame" aria-label="Discard game" title="Discard game">${icon('trash')}</button>`:''}
             ${button('new',icon('plus')+'Start new game',running?'menuSecondary':'menuPrimary')}
-            ${button('quick',`<span class="botFace">${Art.face(Art.botFace('standard'))}</span>Quick game · 1v1`,'quickGame',false,'Quick game · 1v1 · Standard bot')}
+            <div class="quickGame" role="group" aria-label="Quick game">
+              <span class="quickTitle"><span class="botFace" aria-hidden="true">${Art.face(Art.botFace('standard'))}</span>Quick game</span>
+              <div class="quickSizes">
+                ${join([[2,'1 bot'],[3,'2 bots'],[4,'3 bots']],([players,label])=>button('quick '+players,label,'quickChoice',false,
+                  'Quick game · '+label+' · Standard'))}
+              </div>
+            </div>
             <a class="menuSecondary friendLink" href="${friends}" rel="noreferrer">${icon('person')}Play with friends</a>
-          </div>
-          <div class="menuLinks">
-            ${button('matches',icon('time')+'Match history')}
-            ${button('rules',icon('rules')+'How to play')}
           </div>
         </div>
       </div>
@@ -2073,8 +2084,9 @@
         cover=local() && !!history.length && !state.over;
         refresh();break;
       case 'quick':
+        if(![2,3,4].includes(i))break;
         quickDefaults??=practiceDefaults();
-        start('standard',2);break;
+        start('standard',i);break;
       case 'new': {
         if(practiceMenu.hidden){showPracticeMenu(true);break;}
         const prior=quickDefaults??practiceDefaults();
