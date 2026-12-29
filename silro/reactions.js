@@ -147,14 +147,14 @@ window.SilRoReactions = (room, send) => {
     const entry = {kind,bot,timer:setTimeout(()=>remove(seat),3000)};
     visible.set(seat,entry);
     paint(seat);
-    // Pulse once on arrival. Repainting the table only restores the expression.
+    // Float up once on arrival. Repainting the table only restores the expression.
     if(!reducedMotion.matches){
       entry.pulse = entry.avatar?.closest('.portrait')?.animate?.([
-        {transform:'scale(1)'},
-        {transform:'scale(1.15)',offset:0.3},
-        {transform:'scale(1.15)',offset:0.5},
-        {transform:'scale(1)'}
-      ],{duration:700,easing:'ease-in-out'});
+        {transform:'translateY(0) scale(1)',easing:'ease-out'},
+        {transform:'translateY(-7%) scale(1.15)',offset:0.28,easing:'ease-in-out'},
+        {transform:'translateY(-10%) scale(1.12)',offset:0.52,easing:'ease-in-out'},
+        {transform:'translateY(0) scale(1)'}
+      ],{duration:900});
     }
     announcement.textContent = room.names[seat]+' · '+tr(faces[kind]);
   }

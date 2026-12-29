@@ -9,10 +9,23 @@ dialog.avatarChoice{width:min(390px,95vw);padding:clamp(12px,4vw,20px)}
 .portraitGrid button:disabled{opacity:.28;filter:saturate(.45)}
 .portraitGrid button[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 8px #ffce7170}
 @media(hover:hover){.portraitGrid button:enabled:hover{border-color:var(--gold);transform:scale(1.05)}}
-.editableFace,#lobby .roomFace.changePortrait{position:relative}
+/* Clip only the slightly enlarged sprite so the edit badge can sit on the rim. */
+.editableFace,#lobby .roomFace.changePortrait{position:relative;overflow:visible;min-height:0}
+.editableFace .avatar,.changePortrait .avatar{clip-path:circle(48%)}
 .editableFace::after,.changePortrait::after{
-  content:"";position:absolute;bottom:0;inset-inline-end:3%;width:39%;aspect-ratio:1;
-  background:#102333 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 10 10 2 14 6 6 14 1 15zm9-9q1-2 3 0l1 1q2 2 0 3z' fill='%23ffdfa3'/%3E%3C/svg%3E") center/60% no-repeat;border-radius:50%
+  content:"";position:absolute;right:0;bottom:0;transform:translate(32%,36%);
+  box-sizing:border-box;width:clamp(11px,45%,19px);aspect-ratio:1;border:1px solid #ffdb8a;
+  background:#102333 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 10 10 2 14 6 6 14 1 15zm9-9q1-2 3 0l1 1q2 2 0 3z' fill='%23ffdfa3'/%3E%3C/svg%3E") center/66% no-repeat;
+  border-radius:50%;box-shadow:0 1px 3px #04091688
+}
+@media(max-width:570px){
+  /* Two-seat names sit directly below the portrait. */
+  [data-players="2"] .who .editableFace::after{transform:translate(53%,17%)}
+}
+@container seat (max-height:90px){
+  /* Keep clear of the first good beneath compact rows. */
+  .who .editableFace::after{width:10px;transform:translate(56%,30%)}
+  .player .who{gap:5px}
 }
 #lobby .nameEntry{display:flex;align-items:center;gap:10px}
 #lobby .nameEntry input{min-width:0}
