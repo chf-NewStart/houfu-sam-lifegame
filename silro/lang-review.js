@@ -162,6 +162,33 @@
   add('Try','试试|امتحان کن|جرّب|ลอง|Prueba|Dene');
   add('Private','暗牌|مخفی|مخفية|ไพ่ลับ|Oculta|Gizli');
   add('Reserved','已预留|رزرو شده|محجوزة|จองแล้ว|Reservada|Ayrıldı');
+  // The two choices share one starting hand and the same discounts.
+  add('Try this turn again','重试这一步|این نوبت را دوباره بازی کن|أعد لعب هذا الدور|ลองเล่นตานี้อีกครั้ง|Repetir este turno|Bu hamleyi tekrar dene');
+  add('You had','你当时有|داشتی|كان لديك|ตอนนั้นคุณมี|Tenías|Elindekiler');
+  add('You bought','你买了|خریدی|اشتريت|คุณซื้อ|Compraste|Satın aldın');
+  add('You took','你拿了|برداشتی|أخذت|คุณหยิบ|Tomaste|Topladın');
+  add('You reserved','你预留了|رزرو کردی|حجزت|คุณจอง|Reservaste|Ayırdın');
+  add('Bought','买了|خرید|اشترى|ซื้อ|Compró|Satın aldı');
+  add('Took','拿了|برداشت|أخذ|หยิบ|Tomó|Topladı');
+  add('Try buying','试试买这张|خرید را امتحان کن|جرّب شراءها|ลองซื้อ|Prueba a comprar|Satın almayı dene');
+  add('Try taking','试试拿这些|این‌ها را بردار|جرّب أخذها|ลองหยิบ|Prueba a tomar|Toplamayı dene');
+  add('Try reserving','试试预留|رزرو را امتحان کن|جرّب حجزها|ลองจอง|Prueba a reservar|Ayırmayı dene');
+  add('No tokens','没有筹码|بدون ژتون|لا قطع|ไม่มีเหรียญ|Sin fichas|Pul yok');
+  add('No cost','免费|رایگان|مجانًا|ฟรี|Gratis|Ücretsiz');
+  add('Buy next turn','下回合买|نوبت بعد بخر|اشترِ في دورك التالي|ซื้อในตาถัดไป|Compra el próximo turno|Sonraki turda al');
+  add('Before spending, check if one silk would let you buy a bigger card next turn.','花筹码前，先看一枚丝绸能否让你下回合买到分数更高的牌。|پیش از خرج کردن ببین با یک ابریشم می‌توانی نوبت بعد کارتی با امتیاز بیشتر بخری یا نه.|قبل أن تنفق، تحقّق إن كانت قطعة حرير واحدة تكفي لشراء بطاقة أعلى نقاطًا في دورك التالي.|ก่อนจ่าย ลองดูว่าผ้าไหมหนึ่งเหรียญจะช่วยให้ซื้อไพ่แต้มสูงกว่าในตาหน้าได้ไหม|Antes de gastar, mira si una seda te permitiría comprar una carta de más puntos el próximo turno.|Harcamadan önce tek ipekle gelecek tur daha yüksek puanlı bir kart alabilir misin diye bak.');
+  rows['Before collecting, check what you can score right away.']=rows['Check what you can score before spending another turn collecting.'];
+  add('Compare the points you can earn with the same goods.','比较一下，同样的货物能换几分。|ببین با همان کالاها چقدر می‌توانی امتیاز بگیری.|قارن النقاط التي يمكنك كسبها بالبضائع نفسها.|เปรียบเทียบแต้มที่ได้จากสินค้าแบบเดียวกัน|Compara los puntos que puedes ganar con los mismos bienes.|Aynı mallarla kazanabileceğin puanları karşılaştır.');
+  add('Check whether one purchase also earns a patron.','看看能否买牌时一起拿到贵族。|ببین با همین خرید می‌توانی حامی هم بگیری یا نه.|تحقّق إن كانت عملية الشراء تمنحك نبيلًا أيضًا.|ดูว่าซื้อไพ่แล้วจะได้ผู้อุปถัมภ์ด้วยไหม|Mira si al comprar también consigues un noble.|Kartı alınca bir soylu da kazanabilir misin diye bak.');
+  add('Check for a winning purchase before you spend a turn setting up.','花一回合准备前，先看能否直接买牌获胜。|پیش از صرف یک نوبت برای آماده‌سازی، ببین همین حالا با خرید کارتی می‌بری یا نه.|قبل أن تقضي دورًا في التحضير، ابحث عن بطاقة تشتريها لتفوز فورًا.|ก่อนใช้หนึ่งตาเตรียมตัว ลองดูว่าซื้อไพ่ใบไหนแล้วชนะเลยได้ไหม|Antes de dedicar un turno a prepararte, mira si hay una compra que te dé la victoria.|Hazırlık için bir tur harcamadan önce sana oyunu kazandıracak bir kart var mı diye bak.');
+  add('Check which cards a rival could buy before your next turn.','看看下次轮到你之前，对手能买走哪些牌。|ببین حریف پیش از نوبت بعدی تو چه کارت‌هایی می‌تواند بخرد.|انظر أي بطاقات يستطيع خصمك شراءها قبل دورك التالي.|ดูว่าคู่แข่งซื้อไพ่ใบไหนได้ก่อนถึงตาคุณอีกครั้ง|Mira qué cartas podría comprar un rival antes de tu próximo turno.|Sıra sana gelene kadar rakibinin alabileceği kartlara bak.');
+  add('One silk covers the rest.','剩下的用一枚丝绸就够了。|یک ابریشم برای باقی هزینه کافی است.|قطعة حرير واحدة تكفي للباقي.|ผ้าไหมหนึ่งเหรียญจ่ายส่วนที่เหลือได้|Una seda cubre el resto.|Kalanı tek ipekle ödeyebilirsin.');
+  add('A rival could buy this card now.','对手当时就能买下这张牌。|حریف همین حالا می‌تواند این کارت را بخرد.|بإمكان خصمك شراء هذه البطاقة الآن.|คู่แข่งซื้อไพ่ใบนี้ได้ทันที|Un rival podría comprar esta carta ahora.|Rakibin bu kartı hemen alabilir.');
+  add('You needed','你需要|نیاز داشتی|كنت تحتاج إلى|คุณต้องใช้|Necesitabas|Gereken');
+  add('You spent','你花了|خرج کردی|أنفقت|คุณจ่าย|Gastaste|Harcadığın');
+  add('After your purchase','购买后|پس از خرید|بعد الشراء|หลังซื้อ|Tras comprar|Satın aldıktan sonra');
+  add('Turn to review','关键一手|نوبت برای مرور|دور للمراجعة|ตาที่น่าทบทวน|Turno para revisar|İncelenecek hamle');
+  add('Reserving would stop a rival from finishing.','预留这张牌就能阻止对手收官。|با رزرو می‌شد جلوی تمام کردن بازی توسط حریف را گرفت.|كان حجزها سيمنع خصمك من إنهاء اللعبة.|การจองจะกันไม่ให้คู่แข่งจบเกม|Reservarla impediría que un rival cerrara la partida.|Kartı ayırmak rakibin oyunu bitirmesini engellerdi.');
   const review = (s,tr,i) => {
     let m;
     const f=(str,...v)=>str.split('|')[i].replace(/@(\d)/g,(_,n)=>v[n]);
@@ -171,6 +198,18 @@
     const prize=p=>p?' (+'+tr(p)+')':'';
     const points=n=>i===2?({1:'نقطة',2:'نقطتين'}[n]||n+(n>=3&&n<=10?' نقاط':' نقطة')):f('@0分|@0 امتیاز|@0 نقاط|@0 แต้ม|@0 pt|@0 puan',n);
     const late=x=>x.startsWith('the missing ')?goods(x.slice(12)):f('差额|کسری|النقص|ส่วนที่ขาด|lo que falta|eksiği');
+    if((m=s.match(/^(\d+) points? now or (\d+) next turn\?$/)))return f('现在拿@0分，还是下回合拿@1分？|الان @0 امتیاز یا نوبت بعد @1؟|@0 الآن أم @1 في دورك التالي؟|เอา @0 แต้มตอนนี้ หรือ @1 แต้มตาหน้า?|¿@0 ahora o @1 el próximo turno?|Şimdi @0 puan mı, gelecek tur @1 mi?',i===2||i===4?points(m[1]):m[1],i===2?points(m[2]):m[2]);
+    if((m=s.match(/^For (\d+) points?$/)))return f('拿@0分需要|برای @0 امتیاز|لكسب @0|เพื่อรับ @0 แต้ม|Para ganar @0|@0 puan için',i===2||i===4?points(m[1]):m[1]);
+    const item=key=>i===2&&/^gems?$/.test(key)?'جواهر':goods(key).toLocaleLowerCase(i===5?'tr':'en');
+    if((m=s.match(/^No (porcelain|glass|tea|spices|gems) left in the bank\.$/)))return f('筹码池里没有@0了。|در بانک دیگر @0 نمانده است.|نفدت قطع ال@0 من البنك.|กองกลางไม่มี@0เหลือแล้ว|No quedan fichas de @0 en el banco.|Havuzda @0 kalmadı.',item(m[1]));
+    if((m=s.match(/^Silk covers the missing (porcelain|glass|tea|spice|gem)\.$/)))return f('用丝绸补上缺的那枚@0。|ابریشم جای @0 را می‌گیرد.|الحرير يعوّض قطعة ال@0 الناقصة.|ใช้ผ้าไหมแทน@0ที่ขาดได้|La seda cubre la ficha de @0 que falta.|Eksik @0 pulu yerine ipek kullanabilirsin.',item(m[1]));
+    if((m=s.match(/^You had (\d+) (porcelain|glass|tea|spices?|gems?)\. You needed (\d+) in total\.$/)))return f('你当时有@0枚@1，需要@2枚。|@0 @1 داشتی و @2 لازم بود.|كان لديك @0 من قطع ال@1 والمطلوب @2.|คุณมี@1 @0 เหรียญ แต่ต้องใช้ @2 เหรียญ|Tenías @0 @3 de @1 y necesitabas @2.|Elinde @0 @1 vardı, @2 gerekiyordu.',m[1],item(m[2]),m[3],m[1]==='1'?'ficha':'fichas');
+    if(/^\d+ (?:porcelain|glass|tea|spices?|gems?|silk)(?: \+ \d+ (?:porcelain|glass|tea|spices?|gems?|silk))*$/.test(s)){
+      return s.replace(/(\d+) (\w+)/g,(_,n,key)=>{
+        const label=i===4&&/^gems?$/.test(key)&&n!=='1'?'gemas':i===4&&key==='spice'?'especia':i===2&&key==='gem'?'جوهرة':item(key);
+        return f('@0枚@1|@0 @1|@0 @1|@1 @0|@0 @1|@0 @1',n,label);
+      });
+    }
     if((m=s.match(/^had two free ways to get the (\w+) discount\.$/)))return f('有两张免费牌都能给@0折扣。|· دو کارت رایگان با تخفیف @0|· بطاقتان مجانيتان تمنحان خصم @0|มีไพ่ฟรีสองใบที่ให้ส่วนลด@0|· Dos cartas gratis con descuento de @0.|· @0 indirimi veren iki ücretsiz kart.',goods(m[1]));
     if((m=s.match(/^Buy the only free (\w+) card first\.$/)))return f('先买唯一免费的@0牌。|اول تنها کارت رایگان @0 را بخر.|اشترِ أولًا بطاقة @0 المجانية الوحيدة.|ซื้อไพ่@0ใบเดียวที่ฟรีก่อน|Compra primero la única carta gratis de @0.|Önce ücretsiz olan tek @0 kartını al.',goods(m[1]));
     if((m=s.match(/^needed just one (\w+) discount for a 3-point patron\.$/)))return f('只差一个@0折扣就能拿到3分贵族。|· فقط یک تخفیف @0 تا حامی ۳ امتیازی|· خصم @0 واحد فقط لكسب نبيل بقيمة ٣ نقاط|ขาดส่วนลด@0อีกหนึ่งใบก็ได้ผู้อุปถัมภ์ 3 แต้ม|· Faltaba un descuento de @0 para conseguir un noble de 3 puntos.|· 3 puanlık soylu için sadece bir @0 indirimi eksikti.',goods(m[1]));

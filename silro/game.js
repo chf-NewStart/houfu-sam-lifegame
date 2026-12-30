@@ -261,6 +261,9 @@
   // A first touch can land on an inactive card during the deal, outside a
   // button or in the rooms lobby. Unlock silently before action handlers run.
   const clinks=document.querySelectorAll('audio[data-coin]');
+  const openingTrack=iosAudio && !nativeSound && $('audio[data-opening]');
+  if(openingTrack && soundOn) openingTrack.preload='auto';
+  let openingPlayback;
   const effects=new Map(Array.from(document.querySelectorAll('audio[data-effect]'),el=>[el.dataset.effect,el]));
   const playing=new Set(), cues=new Set();
   let silkMode=null, silkDrop=null, sentPayment;
@@ -375,7 +378,8 @@
     pendingAudio.delete(clip);
     // Preserve direct media playback on a human coin pick. Web Audio also
     // covers browsers that reject that element while its clip is decoding.
-    if(volume!==.72 && bufferedAudio(clip,volume)) return;
+    const direct=volume===.72 || (iosAudio && clip===effects.get('shuffle'));
+    if(!direct && bufferedAudio(clip,volume)) return;
     const request={volume,time:performance.now()};
     pendingAudio.set(clip,request);
     clip.volume=volume;
@@ -406,6 +410,36 @@
     if(native){native.postMessage(name);return;}
     playClip(clip);
   }
+  function stopOpening(){
+    if(!openingPlayback)return;
+    clearTimeout(openingPlayback.timer);
+    openingPlayback=null;
+    openingTrack.pause();
+  }
+  // A Home Screen launch can leave Web Audio silent even while it reports
+  // "running". Start a single recording on the tap, like a human coin pick.
+  // Keep deal.js's individual cues available if the recording cannot start.
+  function openingSound(name){
+    if(!soundOn || document.hidden || openingPlayback)return;
+    if(name!=='shuffle' || !openingTrack || matchMedia('(prefers-reduced-motion: reduce)').matches){
+      effect(name);
+      return;
+    }
+    const request=openingPlayback={};
+    const fallback=()=>{
+      if(openingPlayback!==request)return;
+      stopOpening();
+      effect('shuffle');
+    };
+    try{
+      openingTrack.currentTime=0;
+      openingTrack.play().catch(fallback);
+      // A fulfilled promise alone doesn't mean the media clock advanced.
+      request.timer=setTimeout(()=>{
+        if(openingTrack.currentTime===0 || openingTrack.paused)fallback();
+      },200);
+    }catch{fallback();}
+  }
   // A confirmed purchase can come from a reserve or an empty tier, with no
   // replacement to make a sound. For instant refills the landing is the cue.
   function purchaseSound(action,dealt,reveal){
@@ -413,6 +447,7 @@
       effect('card-slide');
   }
   function quietEffects(){
+    stopOpening();
     cues.forEach(clearTimeout);cues.clear();
     for(const src of playing) src.stop();
     playing.clear();
@@ -587,7 +622,8 @@
     const dealTime=render(cover ? null : dealt,cover ? null : payment,opening);
     if(opening){
       $('#announce').textContent=lang.tr(turnLabel());
-      SilRoDeal.deal(effect,()=>{
+      SilRoDeal.deal(openingSound,()=>{
+        stopOpening();
         dealing=false;
         if(queuedRoomMatch){
           const match=queuedRoomMatch;
@@ -1179,7 +1215,7 @@
   }
   const marketHeaders=join(['A','B','C','D'],letter=>`<span class="marketLetter">${letter}</span>`);
   function render(dealt,payment,opening){
-    SilRoDeal.clear(); SilRoPay.clear();
+    SilRoDeal.clear(); stopOpening(); SilRoPay.clear();
     // A redraw for the next turn must not cut off the previous card's sound.
     if(opening) quietEffects();
     dealing=!!opening;
@@ -1568,18 +1604,74 @@
     return `<div class="quickRead" aria-label="Game summary" data-move="${h?.move??''}"><p>${brief}</p>
       ${h?`<p class="summaryLine">${exampleArt(h.example)}<span>${h.alt?'':'<bdi>'+name+'</bdi> '}<span>${h.example.text}</span></span></p>`:''}</div>`;
   }
+  function choiceGoods(amounts){
+    return amounts.flatMap((n,i)=>n?[n+' '+(i===3&&n===1?'spice':i===4&&n>1?'gems':colors[i].toLowerCase())]:[]).join(' + ');
+  }
+  function choiceStock({hand,discounts,focus},who){
+    // Keep the same columns as the player panel, including empty goods.
+    const counts=(label,amounts,cls)=>`<tr class="${cls}"><th scope="row">${label}</th>
+      ${join(colors,(_,i)=>`<td class="${amounts[i]?'':'zero'}">${amounts[i]??'–'}</td>`)}</tr>`;
+    return `<table class="choiceStock">
+      <colgroup><col>${join(colors,(_,i)=>i===focus?'<col class="focusGood">':'<col>')}</colgroup>
+      <thead><tr><th scope="col"><bdi>${who}</bdi></th>
+        ${join(colors,(label,i)=>`<th scope="col" aria-label="${label}">${gem(i)}</th>`)}</tr></thead>
+      <tbody>${counts('Discounts',discounts,'choiceDiscounts')}${counts('Tokens',hand,'choiceHand')}</tbody>
+    </table>`;
+  }
+  function choiceSide(side,proposed,personal){
+    const {action,card:c,cost,paid}=side,kind=action.type;
+    const labels=proposed?['Try buying','Try taking','Try reserving']:
+      personal?['You bought','You took','You reserved']:['Bought','Took','Reserved'];
+    const label=labels[kind==='buy'?0:kind==='take'?1:2];
+    const image=c?card(c,false):kind==='take'?
+      `<div class="choiceTokens">${price(action.take)}</div>`:
+      `<div class="cardBack choiceBlind">${backArt(action.tier)}</div>`;
+    const amount=c?choiceGoods(cost)||'No cost':kind==='take'?choiceGoods(action.take):'Private';
+    return `<div class="choiceSide" data-action="${kind}">
+      <b>${label}</b>${image}
+      <span class="choiceCost">${amount}</span>
+      <small>${c?'<span>After discounts</span>':''}
+        ${paid?.[5]?`<span><span>${proposed?'You pay':'You spent'}</span> ${price(paid)}</span>`:''}
+        ${!proposed && action.give?.some(Boolean)?`<span><span>Return</span> ${price(action.give)}</span>`:''}</small>
+    </div>`;
+  }
+  function archivedRetry(match,seat){
+    // Keep the shortcut off an archive opened over an unfinished table.
+    return !match.current && (!state || state.over) && !online && match.game.mode!=='local' &&
+      seat===0 && match.game.rules>1;
+  }
+  function turnComparison(match,h,stats=false){
+    const t=window.SilRoReport.comparison(match,h);
+    if(!t)return '';
+    const {seat,move,heading,played,suggested}=t;
+    const personal=match.game.mode!=='local'||!!online||match.game.mySeat===seat;
+    const canRetry=!online && match.game.mode!=='local' && !seat && match.game.rules>1;
+    const steps=[];
+    if(t.buyNext)steps.push('<span>Reserve</span>');
+    if(suggested?.action.give?.some(Boolean))steps.push(`<span><span>Return</span> <span>${choiceGoods(suggested.action.give)}</span></span>`);
+    if(t.buyNext)steps.push('<span>Buy next turn</span>');
+    const cta=stats&&!archivedRetry(match,seat)?'':canRetry?button(stats?'trymove':'retryturn '+move,icon('undo')+'Try this turn again','choiceRetry quiet wide'):
+      button('viewturn '+move,icon('time')+'View position','choiceRetry quiet wide');
+    return `<ul class="resultInsights${stats?' quickRead':''}" data-seat="${seat}" data-move="${move}" aria-label="Game summary">
+      <li>
+        <p class="choiceHeading">${heading}</p>
+        ${choiceStock(t,gameNames(match.game)[seat])}
+        ${t.context?`<div class="choiceContext"><b>${t.context}</b> ${t.bank?'<span>'+t.bank+'</span>':''}</div>`:''}
+      </li>
+      <li class="choiceGrid${suggested?'':' choiceOnly'}">${choiceSide(played,false,personal)}${suggested?choiceSide(suggested,true,personal):''}</li>
+      <li>
+        ${t.route?`<div class="choiceRoute">${card(t.route[0],false)}${icon('next')}${card(t.route[1],false)}</div>`:''}
+        <p class="choiceWhy">${join(t.why,s=>'<span>'+s+'</span> ')}</p>
+        ${steps.length?`<div class="choiceSteps">${steps.join(icon('next'))}</div>`:''}
+        ${stats?'':`<div class="choiceNext"><b>Next game</b> <span>${t.next}</span></div>`}
+        ${cta}
+      </li>
+    </ul>`;
+  }
   function resultInsights(){
     const match=replay(-1),seat=online?view():0;
-    const recap=window.SilRoReport.results(match,seat,state.players.map((_,i)=>names(i)),ports,online?seat:undefined);
-    const {brief,players}=recap.coach||recap;
-    return `<ul class="resultInsights" aria-label="Game summary">
-      <li>${brief}</li>
-      ${join(players,({seat,best,option})=>`<li data-seat="${seat}" data-move="${best?.move??''}" data-option="${option?.move??''}">
-        <div class="summaryLine">${exampleArt(best)}<span><strong><bdi>${names(seat)}</bdi></strong>
-          <span class="summaryWin">${best?.text||''}</span></span></div>
-        ${option?`<div class="summaryLine">${option.art===best?.art?'':exampleArt(option)}<span class="summaryTip">${option.text}</span></div>`:''}
-      </li>`)}
-    </ul>`;
+    const report=window.SilRoReport(match,seat,gameNames(match.game),ports,online?seat:undefined);
+    return turnComparison(match,report.highlights[0]) || quickRead(report.summary,null,names(seat));
   }
   const lineColors=['#f2ca83','#75dace','#acb7ff','#ff9891'];
   function scoreGraph(frames,seat,move){
@@ -1629,13 +1721,14 @@
           ${h.extra.length?`<details><summary>Where the discount helps</summary>${join(h.extra,t=>'<p>'+t+'</p>')}</details>`:''}
         </div>
         <div class="btns">${button('inspectmove','View position','quiet')}
-          ${!online && game.mode!=='local' && seat===0?button('trymove','Retry #'+h.move,'mainBtn'):''}</div>
+          ${!online && game.mode!=='local' && seat===0 && !archivedRetry(reviewing,seat)?button('trymove','Retry #'+h.move,'mainBtn'):''}</div>
       </details>`:
         '';
     const back=button('backanalysis',reviewing.fromResult?'Back to results':icon('back')+'Back to replay','link');
     modal('Game analysis',`
       <div class="scoreTabs">${names}</div>
-      ${quickRead(summary,h,who[seat])}
+      ${h && seat===(online && reviewing.current?view():game.mySeat??0)?
+        turnComparison(reviewing,h,true):quickRead(summary,h,who[seat])}
       ${scoreGraph(frames,seat,reviewing.cursor??h?.move??frames.length-1)}
       ${notes}
       <div class="watchReturn">${reviewing.fromResult?rewatchButton():back}${copyButton('review','link')}</div>
@@ -2181,6 +2274,15 @@
         afterGame();break;
       case 'focusseat': afterGame(i,0);break;
       case 'focusmove': reviewing.cursor=undefined;afterGame(reviewing.focusSeat,i);break;
+      case 'retryturn': case 'viewturn': {
+        const seat=online?view():0;
+        if(!state?.over || !sheet.matches('.gameResult[open]') || !Number.isInteger(i) ||
+          history[i-1]?.seat!==seat)break;
+        reviewing={...replay(-1),focusSeat:seat};
+        if(op==='viewturn')showFrame(i-1,true);
+        else if(!online && !local() && state.rules>1){frame=i-1;branch();}
+        break;
+      }
       case 'inspectmove': showFrame(reviewing.decision.move-1,true);break;
       case 'trymove':
         if(online||reviewing.game.mode==='local'||reviewing.focusSeat!==0)return;

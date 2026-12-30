@@ -20,6 +20,9 @@
     return (c?.points||0)+(patron(p,goals,c)?.points||0);
   }
   const good=i=>i===3?'spice':colors[i];
+  const units=(i,n)=>n+' '+(n===1?good(i):i===4?'gems':colors[i]);
+  const due=(p,c)=>c.cost.map((n,i)=>Math.max(0,n-p.bonus[i]));
+  const short=(p,c)=>due(p,c).map((n,i)=>Math.max(0,n-p.tokens[i]));
   const free=(p,c)=>A.payment(p,c)?.every(n=>!n);
   // In a duel one reply can remove at most one of two free alternatives.
   // Only suggest going first for a scarce discount if taking it removes the
@@ -115,7 +118,7 @@
           // scoring cards. The order of A.moves is unrelated to their value.
           const lost=market.filter(c=>c!==target && c!==link && c.points && c.cost[dropped]>after.bonus[dropped]).length;
           if(best?.total===total && lost>=best.lost)continue;
-          best={alt,link,added,dropped,total,lost,route:
+          best={alt,link,target,added,dropped,total,lost,route:
             slot(link)+' (+'+link.points+') → '+slot(target)+' (+'+target.points+')'};
         }
       }
@@ -171,7 +174,15 @@
             (rival?' '+names[rival.seat]+' can also afford it.':''),
           cost:opening+'. '+(sum(buy)?'Pay '+price(buy)+'.':'This purchase costs no tokens.')});
       }
-      if(buy||!rival||actualFinal||finishReady||held(me,c)||before.players[seat].reserved.length>=3||played===c||c.points<1)continue;
+      if(buy||actualFinal||finishReady||held(me,c)||before.players[seat].reserved.length>=3||played===c||c.points<1)continue;
+      // Silk can be worth a turn even when nobody else can buy the card.
+      // Look for a smaller purchase that spends the very goods needed for a
+      // larger one. The extra turn must be safe against visible finishes.
+      const needs=short(me,c);
+      const scarce=bought && !patron(me,s.charters,bought) && c.points>=Math.max(3,gained+2) &&
+        s.bank[5] && !me.tokens[5] && sum(needs)===1 && !s.bank[needs.findIndex(Boolean)] &&
+        sum(short(A.apply(s,action).players[seat],c))>1;
+      if(!rival && !scarce)continue;
       // Count forced returns. A wild only helps if the remaining hand can pay.
       const reserve={type:'reserve',id:c.id};
       const takes=A.discards(s,reserve);
@@ -184,24 +195,23 @@
       }
       const {alt,result,ready}=choice;
       const responses=replies(result,seat);
-      const prevents=rival.total>=s.target && !responses.some(r=>r.total>=s.target);
+      const prevents=rival?.total>=s.target && !responses.some(r=>r.total>=s.target);
       if(result.over || result.players[seat].score>=s.target || (!ready&&!prevents) ||
         (!prevents && (c.points<2 || gained>=c.points || responses.some(r=>r.total>=s.target))))continue;
-      const needs=c.cost.map((n,i)=>Math.max(0,n-me.bonus[i]-me.tokens[i]));
-      const missing=sum(needs)===1 ? 'the missing '+colors[needs.findIndex(Boolean)] : 'the remaining cost';
-      const gain=names[rival.seat]+' can afford it. '+(ready ?
+      const missing=sum(needs)===1 ? 'the missing '+good(needs.findIndex(Boolean)) : 'the remaining cost';
+      const gain=!rival ? 'Silk covers '+missing+'.' : names[rival.seat]+' can afford it. '+(ready ?
         'Silk covers '+missing+'. Buy it next turn for '+pts(c.points)+'.' :
         'Reserving stops that '+rival.total+'-point finish, but you still need more tokens to buy it.');
       const cost=opening+'. '+(alt.give?'Return '+price(alt.give)+'. ':'')+
         'Use a reserve slot'+(ready?' and a second turn to buy.':'.');
-      const rank=prevents ? (ready?155:115) : 94+7*(c.points-gained);
-      options.push({rank,alt,card:c,result,title:'Reserve '+name(c),gain,cost,ready,prevents});
+      const rank=prevents ? (ready?155:115) : rival ? 94+7*(c.points-gained) : 94+5*(c.points-gained);
+      options.push({rank,alt,card:c,result,title:'Reserve '+name(c),gain,cost,ready,prevents,scarce:!!scarce,rival:!!rival});
     }
     const best=options.sort((a,b)=>b.rank-a.rank)[0];
     const chain=(!best || best.rank<70) && setup(s,action,market);
     if(chain){
-      const {alt,link,added,dropped,total,route}=chain;
-      return {...base,alt,card:link,rank:70+total,route,added,dropped,total,
+      const {alt,link,target,added,dropped,total,route}=chain;
+      return {...base,alt,card:link,target,rank:70+total,route,added,dropped,total,
         title:'Take '+colors[added]+' instead of '+colors[dropped],
         gain:route,
         watch:'The first discount covers the last '+colors[added]+'. A rival could still reserve either card.',
@@ -219,7 +229,7 @@
       else if(!bought && extra.length)extra.push('The original move adds no permanent discount.');
       if(alt.type==='reserve' && !ready && bought)extra.unshift('Reserving earns no discount until you buy the card.');
       return {...base,rank,alt,card:c,title,gain,cost,watch,extra,ready:!!ready,direct:best.direct,
-        race:best.race,prevents:!!best.prevents};
+        race:best.race,prevents:!!best.prevents,scarce:!!best.scarce,rival:!!best.rival};
     }
     // If there is no clear tactical improvement, explain a successful purchase.
     if(!bought)return null;
@@ -282,7 +292,8 @@
         const missing=sum(gap)===1?'the missing '+colors[gap.findIndex(Boolean)]:'the gap';
         moment=h.ready?'Reserve '+ref+'. Silk covers '+missing+' for '+pts(c.points)+' next turn.':
           'Reserving '+ref+' would have blocked one way to finish.';
-        next=h.ready?'Before drawing, check if a rival can already buy your target.':
+        next=h.scarce && !h.rival?'Before spending, check if one silk would let you buy a bigger card next turn.':
+          h.ready?'Before drawing, check if a rival can already buy your target.':
           'Before drawing, check whether a rival can finish on a card you can reserve.';
       }else if(h.alt){
         const top=Math.max(...s.players.filter((_,i)=>i!==seat).map(x=>x.score));
@@ -329,6 +340,59 @@
     const insight={seat,best,option:suggestion?.example};
     return {stats,scores,highlights,insight,summary:summarize(match,seat,names,stats,highlights[0])};
   }
+  // Both sides start with the same hand. Keep printed prices, discounted
+  // prices and actual payments distinct, especially when silk is involved.
+  function comparison(match,h){
+    if(!h)return null;
+    const {move,action,alt,card:c,seat}=h;
+    const {before:s,charter}=match.entries[move-1],p=s.players[seat];
+    const actual=(action.type==='buy' || action.type==='reserve') ?
+      p.reserved.concat(s.rows.flat()).find(x=>x?.id===action.id) : null;
+    const side=(a,card)=>({action:a,card,cost:card?due(p,card):null,
+      paid:a.type==='buy'?A.payment(p,card):null});
+    const now=(action.type==='buy'?actual.points:0)+(charter?.points||0);
+    const result={move,seat,hand:p.tokens,discounts:p.bonus,played:side(action,actual),suggested:alt?side(alt,alt.type==='take'?null:c):null,
+      heading:'Turn to review',why:[],next:'Keep a backup scoring card in case your first choice disappears.'};
+    if(!alt){
+      result.why.push(action.type==='buy'?h.gain:'');
+      if(charter)result.next='Check whether one purchase also earns a patron.';
+    }else if(h.race){
+      result.why.push(h.gain);
+      result.next='Take the discount with no backup first.';
+    }else if(h.route){
+      result.why.push('Take '+good(h.added)+' instead to set up '+pts(h.total)+' over two turns.');
+      result.route=[c,h.target];
+      result.next='Look for a discount that unlocks a second scoring card.';
+    }else if(alt.type==='reserve'){
+      const gap=short(p,c),i=gap.findIndex(Boolean);
+      if(h.ready && !h.prevents)result.heading=pts(now)+' now or '+c.points+' next turn?';
+      if(h.prevents)result.why.push('Reserving would stop a rival from finishing.');
+      else if(h.rival)result.why.push('A rival could buy this card now.');
+      if(h.ready){
+        result.buyNext=true;
+        if(sum(gap)===1){
+          result.focus=i;
+          result.context='You had '+units(i,p.tokens[i])+'. You needed '+result.suggested.cost[i]+' in total.';
+          if(!s.bank[i])result.bank='No '+(i===4?'gems':colors[i])+' left in the bank.';
+          result.why.push('Silk covers the missing '+good(i)+'.');
+        }else result.why.push('One silk covers the rest.');
+      }
+      result.next=h.prevents?'Before drawing, check whether a rival can finish on a card you can reserve.':
+        h.scarce?'Before spending, check if one silk would let you buy a bigger card next turn.':
+        'Check which cards a rival could buy before your next turn.';
+    }else{
+      const award=patron(p,s.charters,c);
+      result.why.push('Score '+pts(h.direct)+' now'+(award?' including '+award.name:'')+' instead of '+now+'.');
+      if(h.rival)result.why.push('A rival could buy this card now.');
+      result.next=p.score+h.direct>=s.target?'Check for a winning purchase before you spend a turn setting up.':
+        h.prevents?'Check which cards a rival could buy before your next turn.':
+        award?'Check whether one purchase also earns a patron.':
+        action.type==='take'?'Before collecting, check what you can score right away.':
+        'Compare the points you can earn with the same goods.';
+    }
+    return result;
+  }
+  report.comparison=comparison;
   // Describe the play with the card actually bought. A market refill has
   // already replaced it by the time the score is displayed.
   function playedExample({before,action,charter},move){

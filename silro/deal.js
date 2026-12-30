@@ -60,8 +60,8 @@
     if (slots.some(r => !r.width || !r.height)) return onReady();
     const timers = [], piles = [], flights = [];
     const opening = active = {market, timers, piles, flights, onReady, width:window.innerWidth, clearPatrons:SilRoPatrons.reveal()};
-    // One soft card sound for the whole row, just as its first face turns up.
-    if (onSound) timers.push(setTimeout(() => onSound('patron'), 255));
+    // turns.css begins the first 680ms patron flip at 1560ms.
+    if (onSound) timers.push(setTimeout(() => onSound('patron'), 1900));
     window.addEventListener('resize', onResize);
     reduced.addEventListener?.('change', finish);
     market.classList.add('openingDeal');
