@@ -108,12 +108,24 @@
 #lobby .roomName{font-weight:650;min-width:0;overflow-wrap:anywhere}
 #lobby .roomYou,#lobby .roomHost{font-weight:650;font-size:14px;color:#8feac8;flex:none}
 #lobby .roomHost{margin-inline-start:auto;color:var(--gold)}
+#lobby .roomSeats .roomPromote{
+  flex:none;width:auto;max-width:46%;min-height:44px;margin:0;margin-inline-start:auto;
+  padding-inline:7px;font-weight:600;font-size:14px;color:var(--gold);overflow-wrap:anywhere
+}
+#lobby .roomExits{display:flex;gap:9px}
+#lobby .roomExits{margin-top:5px;flex-wrap:wrap;align-items:center;justify-content:space-evenly}
+#lobby .roomExits .roomText,#lobby .roomExits .practiceLink{width:auto;padding-inline:3px;margin:0;font-size:14px}
 #lobby .roomOpen{color:var(--muted)}
 #lobby .roomOpen .roomFace{border:1px dashed #718799;color:#8ca0b3;font-size:19px}
 #lobby .roomSeats .roomAdd,#lobby .roomSeats .roomRemove{
   width:auto;flex:none;min-height:44px;margin:0;color:var(--gold);font-size:14px;gap:4px
 }
-#lobby .roomSeats .roomAdd{margin-inline-start:auto;padding:0 10px;border:1px solid #edca864d;background:#27303a}
+#lobby .roomOpen>span:not(.roomFace){font-size:15px;min-width:0;overflow-wrap:anywhere}
+#lobby .roomSeats .roomSit,#lobby .roomSeats .roomAdd{
+  width:auto;min-height:44px;max-width:33%;padding:4px 8px;overflow-wrap:anywhere
+}
+#lobby .roomSeats .roomSit{margin:0;margin-inline-start:auto;flex:none;color:#8feac8;font-size:14px}
+#lobby .roomSeats .roomAdd{border:1px solid #edca864d;background:#27303a}
 #lobby .roomSeats .roomRemove{width:44px;color:#c3cfdf}
 #lobby .roomBotIdentity{display:grid;min-width:0;line-height:1.2;gap:2px}
 #lobby .roomBotIdentity .shah{color:#ff8784}

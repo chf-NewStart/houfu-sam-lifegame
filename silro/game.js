@@ -75,8 +75,9 @@
   const canUndo = () => !local() && (active() || state.over) && history.some(h => h.before.turn === 0);
   const buzz = type => window.webkit?.messageHandlers?.haptic?.postMessage(type);
   const portrait = i => `<span class="portrait">${Art.face(i)}</span>`;
-  const roomLevel = seat => online?.bots?.[seat - (online.names.length - online.bots.length)];
-  const hasBots = () => online ? !!online.bots?.length : !local();
+  const roomLevel = seat => online?.away?.includes(seat) ? 'standard' : online?.levels?.length ?
+    online.levels[seat] : online?.bots?.[seat - (online.names.length - online.bots.length)];
+  const hasBots = () => online ? !!(online.bots?.length || online.away?.length) : !local();
   const playerEnvoy = seat => online ? (roomLevel(seat)==='coach'?Math.max(1,envoys.indexOf(names(seat))):0) : envoyIndex(mode,seat,botLevels);
   const playerShah = seat => online ? (roomLevel(seat)==='shah'?shahs.indexOf(names(seat)):0) : rivalIndex(mode,seat,botLevels,'shah');
   function tableFaces(){
@@ -360,6 +361,12 @@
     if(native){native.postMessage(name);return;}
     playClip(clip);
   }
+  // A confirmed purchase can come from a reserve or an empty tier, with no
+  // replacement to make a sound. For instant refills the landing is the cue.
+  function purchaseSound(action,dealt,reveal){
+    if(action.type==='buy' && (!dealt || reveal || !matchMedia('(prefers-reduced-motion: reduce)').matches))
+      effect('card-slide');
+  }
   function quietEffects(){
     cues.forEach(clearTimeout);cues.clear();
     for(const src of playing) src.stop();
@@ -618,12 +625,14 @@
     if(state.over) archive();
     // Save immediately, but leave the old slots on screen while the play
     // travels to its owner. The next bot is scheduled only by refresh().
-    if(!local() && needsReveal(last)){
+    const dealt=replacement(), reveal=!local() && needsReveal(last);
+    purchaseSound(action,dealt,reveal);
+    if(reveal){
       await presentPlay(last,payment,last.before);
-      refresh(replacement());
+      refresh(dealt);
     }else{
       if(!human) opponentSounds(action,last.gold);
-      refresh(replacement(),false,payment);
+      refresh(dealt,false,payment);
       if(human && action.type==='buy' && last.gold) effect('silk-pay',payment&&!cover?215:0);
     }
     if(!local()) reactToMove(last.before,action);
@@ -676,7 +685,7 @@
       const source=blind?$('#market [data-do="deck '+action.tier+'"]'):
         (original?.offsetWidth ? original : owner.querySelector('.reservedBtn'));
       const tile=blind?'<div class="cardBack">'+backArt(action.tier)+'</div>':card(c,false);
-      effect('card-slide');
+      if(kind!=='buy') effect('card-slide');
       await SilRoTurns.show(seat,kind,source,tile);
     }
     if(!charter || $('.shell').hidden)return;
@@ -686,14 +695,20 @@
     effect('patron');
     await SilRoTurns.show(seat,'patron',$('#routes [data-do="route '+i+'"]'),noble);
   }
+  let roomRoster='';
   async function showOnlineGame(match){
     // Preserve the current animation. A newer poll also carries the intervening
     // public boards, so we can resume at exactly the next unseen move.
     if(dealing || playingRoomTurn){queuedRoomMatch=match;return;}
     const before=state;
+    const roster=JSON.stringify([online.host,online.names,online.levels,online.away]);
+    const rosterChanged=roomRoster!==roster;
+    roomRoster=roster;
+    if(rosterChanged && sheet.open && sheet.matches('.roomMenu'))roomMenu();
     // Updating a portrait must leave a partially selected move and its dialog intact.
     if(before && before.ply===match.state.ply && before.over===match.state.over){
-      refreshFaces();
+      if(rosterChanged)renderTurn();
+      else refreshFaces();
       if(!before.over)return;
     }
     if(before?.over && match.state.over && before.seed===match.state.seed){
@@ -719,6 +734,7 @@
     if(justPlayed){
       const old=new Set(before.rows.flat().map(c=>c?.id));
       dealt=next.rows.flat().find(c=>c && !old.has(c.id))?.id;
+      purchaseSound(last.action,dealt,reveal);
       if(last.seat===view()){
         if(sentPayment?.id===last.action.id && sentPayment?.ply===before.ply) payment=sentPayment.flight;
         if(last.gold && last.action.type!=='buy') tokenSound();
@@ -764,6 +780,7 @@
   }
   function undo(){
     if(!canUndo()) return;
+    quietEffects();
     reactions?.reset();
     close(); clearTimeout(timer);
     if(state.over) archive();
@@ -880,7 +897,7 @@
     flight.addEventListener('animationend',land);
     flight.addEventListener('animationcancel',land);
     flight.classList.add('dealing');
-    effect('card-slide',delay);
+    if(history.at(-1)?.action.type!=='buy') effect('card-slide',delay);
     effect('card-land',delay+ms-75);
     return delay+ms;
   }
@@ -1117,7 +1134,9 @@
   }
   const marketHeaders=join(['A','B','C','D'],letter=>`<span class="marketLetter">${letter}</span>`);
   function render(dealt,payment,opening){
-    SilRoDeal.clear(); SilRoPay.clear(); quietEffects();
+    SilRoDeal.clear(); SilRoPay.clear();
+    // A redraw for the next turn must not cut off the previous card's sound.
+    if(opening) quietEffects();
     dealing=!!opening;
     silkMode=null;
     $('.shell').dataset.players=state.players.length;
@@ -1283,6 +1302,8 @@
     const starter=seat===state.first?`<span class="firstPlayerLabel">${firstFlag}First player</span>`:'';
     modal(names(seat),`<div class="subtitle">${opponent?`<span>${opponent}</span> · `:''}${count(p.score,'point')}${starter}</div>
       ${seat===view()&&(online||!local())?button('portrait',face(seat)+'Choose a portrait','avatarLink'):''}
+      ${online && online.host===view() && seat!==view() && !difficulty ?
+        button('makehost '+seat,'Make host','quiet wide'):''}
       ${line('Tokens · '+sum(p.tokens)+'/10',sum(p.tokens)?price(p.tokens):'None')}
       ${line('Discounts',sum(p.bonus)?discountCards(p.bonus):'None')}
       ${smallTitle('Reserved · '+p.reserved.length+'/3')}
@@ -1504,13 +1525,14 @@
   }
   function resultInsights(){
     const match=replay(-1),seat=online?view():0;
-    const {brief,players}=window.SilRoReport.results(match,seat,state.players.map((_,i)=>names(i)),ports,online?seat:undefined);
+    const recap=window.SilRoReport.results(match,seat,state.players.map((_,i)=>names(i)),ports,online?seat:undefined);
+    const {brief,players}=recap.coach||recap;
     return `<ul class="resultInsights" aria-label="Game summary">
       <li>${brief}</li>
       ${join(players,({seat,best,option})=>`<li data-seat="${seat}" data-move="${best?.move??''}" data-option="${option?.move??''}">
         <div class="summaryLine">${exampleArt(best)}<span><strong><bdi>${names(seat)}</bdi></strong>
           <span class="summaryWin">${best?.text||''}</span></span></div>
-        ${option?`<div class="summaryLine">${exampleArt(option)}<span class="summaryTip">${option.text}</span></div>`:''}
+        ${option?`<div class="summaryLine">${option.art===best?.art?'':exampleArt(option)}<span class="summaryTip">${option.text}</span></div>`:''}
       </li>`)}
     </ul>`;
   }
@@ -1925,11 +1947,11 @@
     sheet.querySelector('.gameOptions').scrollTop=scroll;
   }
   function rematchControls(){
-    const {ready,names:players,bots}=online;
+    const {ready,names:players}=online;
     const mine=ready.includes(view());
-    const people=players.slice(0,players.length-bots.length);
-    const list=people.filter((_,seat)=>ready.includes(seat)!==mine)
-      .map(n=>'<bdi translate="no">'+n+'</bdi>').join(', ');
+    const people=players.map((_,seat)=>seat).filter(i=>!roomLevel(i));
+    const list=people.filter(seat=>ready.includes(seat)!==mine)
+      .map(i=>'<bdi translate="no">'+players[i]+'</bdi>').join(', ');
     const status=ready.length?`<div class="waitingLine"><b>${ready.length} / ${people.length}</b>
       <span><span>${mine?'Waiting for':'Ready to play'}</span> · ${list}</span></div>`:'';
     return status+(mine?button('cancelAgain','Cancel request','quiet wide'):
@@ -1950,13 +1972,22 @@
       ${online?menuReturn('link wide menuReturn'):''}`,'gameResult');
   }
   function roomMenu(){
+    const host=online.host??0, mine=view()===host;
+    const others=online.names.some((_,i)=>i!==view() && !online.levels?.[i]);
+    function role(i){
+      if(roomLevel(i))return levels[roomLevel(i)]+' bot';
+      if(i===host)return 'Host';
+      if(mine)return button('makehost '+i,'Make host','link roomPromote');
+      return i===view()?'You':'Guest';
+    }
     modal('Your room',`<p>Playing as <b>${names(view())}</b>. Reopen this link in the same browser to return to your seat. Rooms expire after 24 hours without a move.</p>
-      ${join(online.names,(name,i)=>line(name,roomLevel(i)?levels[roomLevel(i)]+' bot':i===0?'Host':i===view()?'You':'Guest'))}
+      ${join(online.names,(_,i)=>line('<bdi translate="no">'+names(i)+'</bdi>',role(i)))}
       ${highlightSwitch()}
       ${button('close','Back to table','mainBtn wide')}
       ${button('history','Game history','quiet wide')}
       ${button('roomhome','Back to lobby','link wide')}
-      ${view()===0?button('endroom','Close room for everyone','link wide'):''}`,'roomMenu');
+      ${!mine||others?button('depart','Leave room','link wide'):''}
+      ${mine?button('endroom','Close room for everyone','link wide'):''}`,'roomMenu');
   }
   function boardSettings(){
     modal('Settings',`
@@ -2193,6 +2224,10 @@
       case 'again': if(online) online.send('again',true); else start(mode,state.players.length,undefined,botLevels);break;
       case 'cancelAgain': online.send('again',false);break;
       case 'room': roomMenu();break;
+      case 'makehost':
+        if(!sheet.matches('.roomMenu'))roomMenu();
+        online.send('host',i);break;
+      case 'depart': online.send('depart');break;
       case 'endroom': online.send('leave');break;
       case 'roomhome': online.send('home');break;
       case 'rules': rules();break;

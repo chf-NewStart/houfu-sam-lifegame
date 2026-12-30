@@ -2,6 +2,15 @@
 (() => {
   const rows={};
   for (const line of `
+Sit here|坐这里|اینجا بنشین|اجلس هنا|นั่งตรงนี้|Sentarme aquí|Buraya otur
+Make host|设为房主|میزبان کن|تعيين مضيف|ตั้งเป็นเจ้าห้อง|Hacer anfitrión|Oda sahibi yap
+Make this player the host?|将房主交给这位玩家吗？|این بازیکن میزبان شود؟|تعيين هذا اللاعب مضيفًا؟|ให้ผู้เล่นนี้เป็นเจ้าห้องไหม|¿Hacer anfitrión a este jugador?|Bu oyuncu oda sahibi olsun mu?
+Leave this room?|确定离开房间吗？|از اتاق خارج می‌شوی؟|هل تغادر الغرفة؟|ออกจากห้องนี้ไหม|¿Salir de la sala?|Odadan çıkılsın mı?
+Leave this game? A Standard bot will take your seat.|确定离开本局吗？标准电脑将接替你。|از بازی خارج می‌شوی؟ یک ربات معمولی جای تو بازی می‌کند.|هل تغادر اللعبة؟ سيأخذ روبوت عادي مكانك.|ออกจากเกมไหม บอตระดับมาตรฐานจะเล่นแทนคุณ|¿Salir de la partida? Un bot estándar jugará por ti.|Oyundan çıkılsın mı? Yerine standart bir bot oynayacak.
+Choose another player.|请选择其他玩家。|بازیکن دیگری انتخاب کن.|اختر لاعبًا آخر.|เลือกผู้เล่นคนอื่น|Elige a otro jugador.|Başka bir oyuncu seç.
+Choose an empty seat.|请选择空位。|یک صندلی خالی انتخاب کن.|اختر مقعدًا شاغرًا.|เลือกที่นั่งว่าง|Elige un asiento libre.|Boş bir yer seç.
+That seat is taken.|这个座位已有人。|این صندلی پر است.|هذا المقعد مشغول.|ที่นั่งนี้มีคนแล้ว|Ese asiento está ocupado.|Bu yer dolu.
+Only the host can do that.|只有房主可以操作。|فقط میزبان می‌تواند این کار را انجام دهد.|وحده المضيف يستطيع فعل ذلك.|เฉพาะเจ้าห้องเท่านั้น|Solo el anfitrión puede hacerlo.|Bunu yalnızca oda sahibi yapabilir.
 Rematch|再来一局|بازی دوباره|إعادة المباراة|เล่นอีกครั้ง|Revancha|Rövanş
 Accept rematch|接受再战|پذیرش بازی دوباره|قبول إعادة المباراة|ตอบรับการเล่นอีกครั้ง|Aceptar revancha|Rövanşı kabul et
 Cancel request|取消邀请|لغو درخواست|إلغاء الطلب|ยกเลิกคำขอ|Cancelar solicitud|İsteği iptal et

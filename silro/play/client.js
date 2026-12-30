@@ -26,7 +26,7 @@
   let draw,unlock,showHistory,archiveLast,code='';
   const api=window.SilRoRoom={
     menuUrl:onArcade?'/silro/':'https://lifegameproject.com/silro/',
-    names:[],bots:[],ready:[],seat:-1,busy:false,send,
+    names:[],bots:[],levels:[],chairs:[],away:[],ready:[],seat:-1,host:0,busy:false,send,
     mount(update,onGesture,history,archive){
       draw=update;unlock=onGesture;showHistory=history;archiveLast=archive;
       if(roomFromHash && !room){stage='closed';error='This invitation is incomplete.'}
@@ -55,7 +55,8 @@
   function render(){
     if(stage==='board') return;
     window.SilRoLobby.render({stage,name,error,notice,code,byCode:stage==='join'&&!room,
-      tabs:!shortcut&&!room,busy:api.busy,seat:api.seat,names:api.names,bots:api.bots,portraits:api.portraits,url:invite()},send);
+      tabs:!shortcut&&!room,busy:api.busy,seat:api.seat,host:api.host,names:api.names,
+      bots:api.bots,levels:api.levels,chairs:api.chairs,portraits:api.portraits,url:invite()},send);
     if(stage==='create'||stage==='home'||stage==='closed'||(stage==='join'&&!room)){
       const recent=read('lastRoom');
       const extra=(label,action)=>{
@@ -73,7 +74,7 @@
     menu.rel='noreferrer';
     menu.textContent='Menu';
     menu.setAttribute('aria-label','Back to menu');
-    lobby.querySelector('.roomBody').append(menu);
+    (lobby.querySelector('.roomExits')||lobby.querySelector('.roomBody')).append(menu);
   }
   function status(text){
     const el=$('#syncStatus');
@@ -119,8 +120,11 @@
     }
     if(data.lastFinished)archiveLast({...data.lastFinished,mySeat:data.seat});
     rev=data.rev;api.seat=data.seat;api.names=data.names;api.bots=data.bots||[];
-    api.ready=data.ready||[];
-    api.portraits=window.SilRoLobby.seatPortraits(api.names.length,api.bots,data.portraits);
+    api.status=data.status;api.host=data.host??0;api.away=data.away||[];api.ready=data.ready||[];
+    // Earlier rooms listed all bots after the human players.
+    api.levels=data.levels??api.names.map((_,i)=>api.bots[i-api.names.length+api.bots.length]??null);
+    api.chairs=data.chairs??api.names.map((_,i)=>i);
+    api.portraits=window.SilRoLobby.seatPortraits(api.names.length,api.bots,data.portraits,api.levels);
     if(data.status==='closed'){closeRoom(data.seat===-1?'You left the table.':'The host closed this room.');return}
     save('lastRoom',room);
     error='';
@@ -173,7 +177,7 @@
     catch{notice=url}
     render();
   }
-  async function send(op,value,enteredCode){
+  async function send(op,value,detail){
     if(api.busy)return;
     if(op==='back'){goBack();return}
     if(op==='setup'||op==='code-entry'){
@@ -189,7 +193,11 @@
       catch{notice=code}
       render();return;
     }
-    if(op==='leave' && api.seat===0 && !confirm(window.SilRoText.tr('Close this room for everyone?')))return;
+    const tr=window.SilRoText.tr;
+    if(op==='host' && !confirm(tr('Make this player the host?')+'\n'+api.names[value]))return;
+    if(op==='leave' && (api.seat!==api.host || !confirm(tr('Close this room for everyone?'))))return;
+    if(op==='depart' && !confirm(tr(api.status==='playing'?
+      'Leave this game? A Standard bot will take your seat.':'Leave this room?')))return;
     if(op==='create'||op==='join')name=value;
     epoch++;clearTimeout(timer);api.busy=true;notice='';error='';
     if(stage==='board'){
@@ -197,8 +205,9 @@
     }else render();
     try{
       const extra=op==='move'?{action:value}:op==='again'?{ready:value!==false}:
-        op==='bots'?{bots:value}:op==='portrait'?{portrait:value}:
-        op==='create'||op==='join'?{name,portrait:SilRoAvatar.preference,code:enteredCode}:undefined;
+        op==='host'?{target:value}:op==='sit'?{chair:value}:
+        op==='bots'?{bots:value,...detail}:op==='portrait'?{portrait:value}:
+        op==='create'||op==='join'?{name,portrait:SilRoAvatar.preference,code:detail}:undefined;
       const data=await request(op,extra);
       if(op==='portrait')SilRoAvatar.remember(value);
       api.busy=false;update(data);

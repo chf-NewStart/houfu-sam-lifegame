@@ -78,9 +78,16 @@
   }
 
   const levels={easy:'Easy',standard:'Standard',expert:'Expert',coach:'Jiedushi',shah:'Shah'};
-  // Allocate each portrait once, including when both bots have the same level.
-  const seatPortraits=SilRoAvatar.seats;
-  function botRow(level,index,host,portrait) {
+  // The shared portrait allocator expects humans first. Restore the actual
+  // seat order after allocating unique portraits to the whole table.
+  function seatPortraits(count,bots=[],choices=[],bySeat) {
+    if(!bySeat)return SilRoAvatar.seats(count,bots,choices);
+    const humans=choices.filter((_,i)=>!bySeat[i]);
+    const faces=SilRoAvatar.seats(count,bots,humans);
+    let human=0,bot=count-bots.length;
+    return bySeat.map(level=>faces[level?bot++:human++]);
+  }
+  function botRow(level,index,host,portrait,seat) {
     const id='roomBotName'+index;
     const style=level==='coach'?' envoy':level==='shah'?' shah':'';
     const controls=host?`<span class="roomDifficulty">
@@ -88,11 +95,11 @@
           ${Object.keys(levels).map(key=>`<option value="${key}"${key===level?' selected':''}>${window.SilRoText.tr(levels[key])}</option>`).join('')}
         </select>${Art.rank(level,true)}${icon('next')}
       </span>
-      <button type="button" class="roomRemove" data-room-action="remove-bot" data-index="${index}"
+      <button type="button" class="roomRemove" data-room-action="remove-bot" data-index="${index}" data-seat="${seat}"
         aria-label="Remove bot" aria-describedby="${id}" title="Remove bot">${icon('close')}</button>`:
       `<span class="roomLevel">${Art.rank(level)||levels[level]}</span>`;
     return `<li class="roomBot"><span class="roomFace">${face(portrait)}</span>
-      <span class="roomBotIdentity"><bdi id="${id}" class="roomName${style}"></bdi><small>Bot</small></span>
+      <span class="roomBotIdentity"><bdi id="${id}" class="roomName${style}" data-seat="${seat}"></bdi><small>Bot</small></span>
       ${controls}</li>`;
   }
 
@@ -104,21 +111,30 @@
     });
   });
 
-  function waiting({seat,names,bots=[],portraits,code}) {
+  function waiting({seat,host:owner=0,names,bots=[],levels:bySeat,chairs,portraits,code}) {
     const humans=names.length-bots.length;
-    const host=seat===0, full=names.length===4, ready=humans>=2;
-    const faces=portraits||seatPortraits(names.length,bots);
-    const chairs=Array.from({length:4},(_,index)=>{
-      const portrait=faces[index];
-      if(index>=names.length) {
-        const add=host && index===names.length && bots.length<2
-          ?button('add-bot',icon('plus')+'Add bot','roomAdd'):'';
-        return `<li class="roomOpen"><span class="roomFace">${icon('person')}</span><span>Open seat</span>${add}</li>`;
+    const host=seat===owner, full=names.length===4, ready=humans>=2;
+    const faces=portraits||seatPortraits(names.length,bots,[],bySeat);
+    const positions=chairs??names.map((_,i)=>i);
+    const rows=Array.from({length:4},(_,chair)=>{
+      const index=positions.indexOf(chair);
+      if(index<0) {
+        const add=host && bots.length<2?
+          `<button type="button" class="roomAdd" data-room-action="add-bot" data-chair="${chair}"
+            aria-describedby="openChair${chair}">${icon('plus')}Add bot</button>`:'';
+        return `<li class="roomOpen"><span class="roomFace">${icon('person')}</span>
+          <span id="openChair${chair}">Open seat<span class="sr"> ${chair+1}</span></span>
+          <button type="button" class="roomSit" data-room-action="sit" data-chair="${chair}"
+            aria-describedby="openChair${chair}">Sit here</button>${add}</li>`;
       }
-      if(index>=humans)return botRow(bots[index-humans],index-humans,host,portrait);
+      const portrait=faces[index];
+      const level=bySeat?bySeat[index]:bots[index-humans];
+      if(level)return botRow(level,bySeat?bySeat.slice(0,index).filter(Boolean).length:index-humans,host,portrait,index);
       return `<li>${seat===index?portraitButton(portrait):`<span class="roomFace">${face(portrait)}</span>`}
-        <bdi class="roomName"></bdi>${seat===index?'<span class="roomYou">You</span>':''}
-        ${index===0?'<span class="roomHost">Host</span>':''}</li>`;
+        <bdi class="roomName" id="roomPlayer${index}" data-seat="${index}"></bdi>${seat===index?'<span class="roomYou">You</span>':''}
+        ${index===owner?'<span class="roomHost">Host</span>':host?
+          `<button type="button" class="roomPromote" data-room-action="host" data-seat="${index}"
+            aria-describedby="roomPlayer${index}">Make host</button>`:''}</li>`;
     }).join('');
     const codeButton=typeof code==='string' && /^[0-9]{4}$/.test(code)?
       button('copy-code',`<span class="caption">Room code</span><strong translate="no" dir="ltr">${code}</strong>${icon('copy')}<span class="sr">Copy code</span>`,'inviteCode'):'';
@@ -129,9 +145,10 @@
     return `${title(ready?'Your table':'Waiting for friends')}
       <p class="roomMeta" role="status">${names.length} of 4 seats filled <span>·</span> Random first turn</p>
       ${invite}${feedback}
-      <ul class="roomSeats" aria-label="Players">${chairs}</ul>
+      <ul class="roomSeats" aria-label="Players">${rows}</ul>
       ${host?button('start','Start game','roomPrimary',!ready):'<p class="roomWait">Waiting for the host to start…</p>'}
-      ${button('leave',host?'Close room':'Leave room','roomText')}`;
+      <div class="roomExits">${!host||ready?button('depart','Leave room','roomText'):''}
+        ${host?button('leave','Close room','roomText'):''}</div>`;
   }
 
   function content(model) {
@@ -139,7 +156,7 @@
       case 'home': return fan+title('Play with friends')+button('setup','Create room')+button('code-entry','Join room','roomSecondary');
       case 'create': case 'join': return entry(model);
       case 'waiting': return waiting(model);
-      case 'closed': return title(model.error?'Can’t join this table':'Room closed')+feedback+button('home','Back to home');
+      case 'closed': return title(model.error?'Can’t join this table':model.notice==='You left the table.'?model.notice:'Room closed')+feedback+button('home','Back to home');
       case 'error': return title('Couldn’t open room')+feedback+button('retry','Try again')+button('home','Back to home','roomText');
       default: return '<p role="status">Opening room…</p>';
     }
@@ -193,12 +210,12 @@
         input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();code.focus()}};
       }
     }
-    root.querySelectorAll('.roomName').forEach((label,i)=>{
-      const name=model.names[i];
+    root.querySelectorAll('.roomName').forEach(label=>{
+      const name=model.names[label.dataset.seat];
       label.textContent=label.classList.contains('shah') && Art.persianNames[name] || name;
     });
     SilRoPicker.mount(root);
-    message(model.error || model.notice,!!model.error);
+    message(model.error || (model.notice==='You left the table.'?'':model.notice),!!model.error);
     root.onsubmit=event=>{
       event.preventDefault();
       if(!input || model.busy) return;
@@ -226,8 +243,10 @@
       const target=event.target.closest('button[data-room-action]');
       if(target?.type!=='button' || target.disabled || model.busy)return;
       const action=target.dataset.roomAction;
-      if(action==='add-bot')dispatch('bots',[...bots,'standard']);
-      else if(action==='remove-bot')dispatch('bots',bots.filter((_,i)=>i!==Number(target.dataset.index)));
+      if(action==='add-bot')dispatch('bots',[...bots,'standard'],{chair:Number(target.dataset.chair)});
+      else if(action==='remove-bot')dispatch('bots',bots.filter((_,i)=>i!==Number(target.dataset.index)),{remove:Number(target.dataset.seat)});
+      else if(action==='host')dispatch('host',Number(target.dataset.seat));
+      else if(action==='sit')dispatch('sit',Number(target.dataset.chair));
       else dispatch(action);
     };
   }
