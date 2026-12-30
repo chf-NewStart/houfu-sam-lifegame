@@ -1582,7 +1582,20 @@
       const charter=p.charters.length>before.players[before.turn].charters.length?p.charters.at(-1):null;
       entries.push({action,before,charter});frames.push(s);
     }
-    return {game,frames,entries,current:index<0};
+    // Only older practice attempts can inform this recap. Never include a
+    // later retry when reopening a match from History.
+    let attempts;
+    if(s.over && !online && game.mode!=='local' && s.players.length===2){
+      const at=savedGames.findIndex(m=>m?.over && sameMatch(m,game));
+      if(at>=0){
+        attempts=[];
+        for(let i=at+1;i<savedGames.length && attempts.length<20;i++){
+          const m=savedGames[i];
+          if(m?.seed===game.seed && m.over && m.date<=savedGames[at].date)attempts.push(m);
+        }
+      }
+    }
+    return {game,frames,entries,current:index<0,attempts};
   }
   function review(index){
     reviewing=replay(index);
@@ -1630,7 +1643,7 @@
     return `<div class="choiceSide" data-action="${kind}">
       <b>${label}</b>${image}
       <span class="choiceCost">${amount}</span>
-      <small>${c?'<span>After discounts</span>':''}
+      <small>${c?'<span>'+(side.reserveOnly?'If you buy it later':'After discounts')+'</span>':''}
         ${paid?.[5]?`<span><span>${proposed?'You pay':'You spent'}</span> ${price(paid)}</span>`:''}
         ${!proposed && action.give?.some(Boolean)?`<span><span>Return</span> ${price(action.give)}</span>`:''}</small>
     </div>`;
@@ -1656,7 +1669,7 @@
       <li>
         <p class="choiceHeading">${heading}</p>
         ${choiceStock(t,gameNames(match.game)[seat])}
-        ${t.context?`<div class="choiceContext"><b>${t.context}</b> ${t.bank?'<span>'+t.bank+'</span>':''}</div>`:''}
+        ${t.context?`<div class="choiceContext"><b>${t.context}</b> ${t.bank||t.history?'<span>'+(t.bank||t.history)+'</span>':''}</div>`:''}
       </li>
       <li class="choiceGrid${suggested?'':' choiceOnly'}">${choiceSide(played,false,personal)}${suggested?choiceSide(suggested,true,personal):''}</li>
       <li>

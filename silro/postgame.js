@@ -70,6 +70,27 @@
     }
     return list.sort((a,b)=>Number(b.total>=s.target)-Number(a.total>=s.target)||b.gain-a.gain||b.total-a.total);
   }
+  const blockTip='Check what else your rival can buy before you block.';
+  // In a duel, a reserve can be worth a turn even if we never buy it.
+  // Compare the rival's best remaining reply, including public reserves
+  // and patrons. The board has no refills and no hidden rival cards.
+  function defensiveBlock(s,action,c,responses){
+    const me=s.players[s.turn],rival=s.players[1-s.turn];
+    if(s.players.length!==2 || rival.score<me.score || action.type==='blind')return;
+    const gain=worth(rival,s.charters,c);
+    const fallback=Math.max(responses[0]?.gain||0,worth(rival,s.charters,null));
+    if(gain<4 || fallback>=4 || gain-fallback<2 || rival.score+gain>=s.target)return;
+    // Preserve a two-point purchase now, a matching reply next turn,
+    // or our own finish. Keep the actor fixed after applying the move.
+    const seat=s.turn;
+    const canScore=(state,min)=>{
+      const p=state.players[seat];
+      return state.rows.flat().concat(p.reserved).some(card=>card && A.payment(p,card) &&
+        worth(p,state.charters,card)>=Math.min(min,state.target-p.score));
+    };
+    if(canScore(s,2) || canScore(A.apply(s,action),gain))return;
+    return {gain,fallback,paid:A.payment(rival,c)};
+  }
   // Use the same visible cards for either bonus, excluding the two purchases.
   function benefits(s,chosen,other,locations){
     const p=s.players[s.turn],color=chosen.bonus;
@@ -196,16 +217,20 @@
       const {alt,result,ready}=choice;
       const responses=replies(result,seat);
       const prevents=rival?.total>=s.target && !responses.some(r=>r.total>=s.target);
-      if(result.over || result.players[seat].score>=s.target || (!ready&&!prevents) ||
-        (!prevents && (c.points<2 || gained>=c.points || responses.some(r=>r.total>=s.target))))continue;
+      if(result.over || result.players[seat].score>=s.target ||
+        (!prevents && (gained>=c.points || responses.some(r=>r.total>=s.target))))continue;
+      const block=!ready && !prevents && rival && !gained ? defensiveBlock(s,action,c,responses) : undefined;
+      if(!prevents && !block && (!ready || c.points<2))continue;
       const missing=sum(needs)===1 ? 'the missing '+good(needs.findIndex(Boolean)) : 'the remaining cost';
-      const gain=!rival ? 'Silk covers '+missing+'.' : names[rival.seat]+' can afford it. '+(ready ?
+      const gain=block ? 'Reserve this card and their best visible purchase drops from '+pts(block.gain)+' to '+block.fallback+'.' :
+        !rival ? 'Silk covers '+missing+'.' : names[rival.seat]+' can afford it. '+(ready ?
         'Silk covers '+missing+'. Buy it next turn for '+pts(c.points)+'.' :
         'Reserving stops that '+rival.total+'-point finish, but you still need more tokens to buy it.');
       const cost=opening+'. '+(alt.give?'Return '+price(alt.give)+'. ':'')+
         'Use a reserve slot'+(ready?' and a second turn to buy.':'.');
-      const rank=prevents ? (ready?155:115) : rival ? 94+7*(c.points-gained) : 94+5*(c.points-gained);
-      options.push({rank,alt,card:c,result,title:'Reserve '+name(c),gain,cost,ready,prevents,scarce:!!scarce,rival:!!rival});
+      const rank=prevents ? (ready?155:115) : block ? 82+5*(block.gain-block.fallback) :
+        rival ? 94+7*(c.points-gained) : 94+5*(c.points-gained);
+      options.push({rank,alt,card:c,result,title:'Reserve '+name(c),gain,cost,ready,prevents,block,scarce:!!scarce,rival:!!rival});
     }
     const best=options.sort((a,b)=>b.rank-a.rank)[0];
     const chain=(!best || best.rank<70) && setup(s,action,market);
@@ -229,7 +254,7 @@
       else if(!bought && extra.length)extra.push('The original move adds no permanent discount.');
       if(alt.type==='reserve' && !ready && bought)extra.unshift('Reserving earns no discount until you buy the card.');
       return {...base,rank,alt,card:c,title,gain,cost,watch,extra,ready:!!ready,direct:best.direct,
-        race:best.race,prevents:!!best.prevents,scarce:!!best.scarce,rival:!!best.rival};
+        race:best.race,prevents:!!best.prevents,block:best.block,scarce:!!best.scarce,rival:!!best.rival};
     }
     // If there is no clear tactical improvement, explain a successful purchase.
     if(!bought)return null;
@@ -287,6 +312,9 @@
       }else if(h.route){
         moment=h.title+' → '+h.route;
         next='Look for a discount that unlocks a second scoring card.';
+      }else if(h.block){
+        moment=h.gain;
+        next=blockTip;
       }else if(h.alt?.type==='reserve'){
         const gap=c.cost.map((n,i)=>Math.max(0,n-p.bonus[i]-p.tokens[i]));
         const missing=sum(gap)===1?'the missing '+colors[gap.findIndex(Boolean)]:'the gap';
@@ -312,6 +340,42 @@
     if(mine.score===other.score)next='In a close finish, an extra zero-point purchase can lose the tiebreak.';
     return {brief,edge,move:h?.move,moment,next};
   }
+  // Promote an independently valid lesson only if the same card presented
+  // the same opportunity in earlier attempts at this deal. A repeated
+  // opportunity counts once per game, whatever the bot did in reply.
+  function recurringBlocks({game,frames,attempts},lessons,names,locations){
+    if(!attempts?.length || game.mode==='local' || !Number.isInteger(game.seed))return;
+    const blocks=lessons.filter(h=>h.block);
+    if(!blocks.length)return;
+    const counts=new Map(blocks.map(h=>[h.card.id,0]));
+    for(const prior of attempts){
+      if(!prior?.over || prior.seed!==game.seed || prior.first!==game.first ||
+        prior.mode!==game.mode || prior.rules!==game.rules || (prior.count??2)!==2 ||
+        prior.botLevels?.join()!==game.botLevels?.join() || !Array.isArray(prior.actions))continue;
+      let state=frames[0];
+      const found=new Set();
+      try{
+        for(const action of prior.actions){
+          if(state.turn===0 && state.rows.flat().some(c=>c && counts.has(c.id) &&
+            !found.has(c.id) && A.payment(state.players[1],c))){
+            const h=decision({before:state,action},state.ply+1,names,locations,0);
+            if(h?.block && counts.has(h.card.id))found.add(h.card.id);
+          }
+          if(found.size===counts.size)break;
+          state=A.apply(state,action);
+        }
+      }catch{continue} // An unreadable older record must not break the recap.
+      for(const id of found)counts.set(id,counts.get(id)+1);
+    }
+    for(const h of blocks){
+      const earlier=counts.get(h.card.id);
+      if(!earlier)continue;
+      h.block.earlier=earlier;
+      // Prioritize the earlier turning point over a last-turn stall.
+      // Immediate wins, patron races and buying a card to stop a finish rank higher.
+      h.rank=130+Math.min(earlier,10);
+    }
+  }
   function report(match,seat,names,locations,viewer=match.game.mode==='local'?-1:0,labels){
     const {entries,frames}=match,final=frames.at(-1);
     if(!final.over)return null;
@@ -333,6 +397,7 @@
     const stats=final.players.map(p=>({score:p.score,cards:p.bought.length,
       scoring:p.bought.filter(c=>c.points>0).length,big:p.bought.filter(c=>c.points>=3).length,
       patronPoints:sum(p.charters.map(c=>c.points))}));
+    if(seat===0 && viewer===0 && final.players.length===2)recurringBlocks(match,lessons,names,locations);
     lessons.sort((a,b)=>b.rank-a.rank||(b.direct||0)-(a.direct||0)||a.move-b.move);
     const highlights=lessons.filter(d=>d.alt).slice(0,3);
     if(!highlights.length && lessons.length)highlights.push(lessons[0]);
@@ -363,6 +428,16 @@
       result.why.push('Take '+good(h.added)+' instead to set up '+pts(h.total)+' over two turns.');
       result.route=[c,h.target];
       result.next='Look for a discount that unlocks a second scoring card.';
+    }else if(h.block){
+      const payment=h.block.paid.flatMap((n,i)=>n?[units(i,n)]:[]).join(' + ');
+      result.heading='Block a big purchase';
+      result.context=payment?'Your rival could pay '+payment+'.':'Your rival could buy it for free.';
+      const n=h.block.earlier;
+      if(n)result.history='This card was also a threat in '+n+' earlier '+(n===1?'game.':'games.');
+      result.suggested.reserveOnly=true;
+      result.why.push(h.gain);
+      if(s.bank[5] && !alt.give?.[5])result.why.push('You can use the silk on another card.');
+      result.next=blockTip;
     }else if(alt.type==='reserve'){
       const gap=short(p,c),i=gap.findIndex(Boolean);
       if(h.ready && !h.prevents)result.heading=pts(now)+' now or '+c.points+' next turn?';
@@ -419,7 +494,7 @@
   function alternativeExample({before,charter},played,h){
     const player=before.players[before.turn],card=h.card;
     const example={move:h.move,art:card.art};
-    if(h.race)return {...example,text:h.gain};
+    if(h.race || h.block)return {...example,text:h.gain};
     if(h.route)return {...example,text:'One different token could have set up two scoring turns.'};
     if(h.alt.type==='reserve')return {...example,text:h.ready?
       'Reserving a card would have secured the next purchase.':'Reserving a card could have blocked a win.'};
@@ -461,6 +536,7 @@
       h.gain,actual.art);
     if(h.route)return row('chose '+good(h.dropped)+' while the last '+good(h.added)+' was available.',
       'Take '+good(h.added)+' instead to set up '+pts(h.total)+' over two turns.');
+    if(h.block)return row(actual.text,h.gain,actual.art??art,actual.patronArt);
     if(alt.type==='reserve'){
       const gap=card.cost.map((n,i)=>Math.max(0,n-p.bonus[i]-p.tokens[i]));
       if(h.ready && sum(gap)===1)return row((names[seat]==='You'?'were':'was')+
@@ -488,6 +564,7 @@
       picks.find(h=>h?.race) || picks[0];
     if(focus?.rank>=210)brief='One purchase was enough to finish.';
     else if(focus?.race)brief='Take the discount with no backup first.';
+    else if(focus?.block)brief=blockTip;
     else if(focus?.prevents)brief='Before drawing, check whether a rival can finish on a card you can reserve.';
     // Explain an immediate threat from that rival's own turn. No response,
     // later draw or final score is needed to pick the original suggestion.
