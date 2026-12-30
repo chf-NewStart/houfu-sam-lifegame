@@ -639,6 +639,9 @@ button.picked{border-color:var(--gold);background:#d49d5220}
 .coachSwitch{width:100%;margin-top:15px;padding-top:13px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:6px}
 .coachSwitch b,.coachSwitch small{display:block}
 .coachSwitch small{color:var(--muted);font-size:13px;margin-top:2px}
+.boardSettings .coachSwitch{min-height:44px;gap:12px;text-align:start}
+.boardSettings h2+.coachSwitch{border-top:0;padding-top:0}
+.boardSettings .switch{flex:none}
 .switch{font-size:13px;font-weight:700;min-width:53px;padding:6px 10px;border-radius:22px;text-align:center;background:#344755}
 .on .switch,.coachSwitch[aria-checked="true"] .switch{background:#7ae9c6;color:#103f37}
 .coach p{font-size:14px;margin-top:5px;line-height:1.45}
@@ -1119,10 +1122,9 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
   .player .who.coachSeat .identity b{font-size:16px}
 }
 
-/* Keep language selection off the active board. */
-.setupLink,.rulesLanguage{display:flex;align-items:center;gap:8px;justify-content:space-between}
+/* Shared language picker. */
+.setupLink{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .setupLink .friendLink{flex:1;min-width:0;line-height:1.2;text-align:center}
-.rulesLanguage h3{margin:0}
 .languagePicker{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:6px;min-width:66px;min-height:44px;
   padding:0 9px;border-radius:10px;border:1px solid var(--line);color:var(--gold);font:650 13px/1 DM,system-ui,sans-serif}
 .languagePicker .ico{font-size:19px}

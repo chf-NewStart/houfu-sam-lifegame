@@ -659,6 +659,13 @@
     const kind=action.type;
     if(seat!==view()) opponentSounds(action,last.gold);
     else if(last.gold && kind==='buy')effect('silk-pay',payment?215:0);
+    const owner=$('.who[data-do="stats '+seat+'"]').closest('.player');
+    const key='[data-do="card '+action.id+'"]';
+    const original=c && ($('#market '+key) || owner.querySelector('.held'+key));
+    // The board refresh waits for the patron. Keep the slot's dimensions
+    // but hide the old face after its lift, including when silk carries it.
+    // The pickup keyframes make the original visible only during the lift.
+    if(charter && original)original.style.visibility='hidden';
     if(payment){
       // Our silk animation already carries the card. Finish it before
       // awarding a patron so that the two arrivals never overlap.
@@ -666,10 +673,8 @@
       await new Promise(resolve=>setTimeout(resolve,ms));
     }else if(c || kind==='blind'){
       const blind=kind==='blind';
-      const owner=$('.who[data-do="stats '+seat+'"]').closest('.player');
-      const slot=owner.querySelector('.held[data-do="card '+action.id+'"]');
       const source=blind?$('#market [data-do="deck '+action.tier+'"]'):
-        $('#market [data-do="card '+c.id+'"]') || (slot?.offsetWidth ? slot : owner.querySelector('.reservedBtn'));
+        (original?.offsetWidth ? original : owner.querySelector('.reservedBtn'));
       const tile=blind?'<div class="cardBack">'+backArt(action.tier)+'</div>':card(c,false);
       effect('card-slide');
       await SilRoTurns.show(seat,kind,source,tile);
@@ -708,7 +713,7 @@
     const opening=next.ply===0 && (!continuing || before.ply>0);
     const justPlayed=continuing && next.ply===before.ply+1;
     const reveal=justPlayed && needsReveal(last);
-    if(sheet.open && (!sheet.matches('.roomMenu,.recap,.roomHistory') || next.over || before?.over)) close();
+    if(sheet.open && (!sheet.matches('.roomMenu,.recap,.roomHistory,.boardSettings,.gameRules') || next.over || before?.over)) close();
     queuedRoomMatch=step?match:null;
     let dealt,payment;
     if(justPlayed){
@@ -1130,8 +1135,11 @@
       ${online?`<span class="onlineTurn ${active()?'mine':''}">${turnLabel()}</span>`:
         button('undo',icon('undo')+'<span>Undo</span>','navBtn',!canUndo(),'Undo')+
         button('hint',icon('hint')+'<span>Hint</span>','navBtn hint'+(coaching&&!local()?' coaching':''),!active(),'Hint')}
+      ${button('matches',icon('time')+'<span>Match history</span>','navBtn',false,'Match history')}
       ${button('rules',icon('rules')+'<span>Rules</span>','navBtn',false,'Rules')}
-      ${online ? button('room',icon('person')+'<span>Room</span>','mainBtn') : ''}</nav>`;
+      ${button('settings',icon('settings')+'<span>Settings</span>','navBtn',false,'Settings')}
+      ${online ? button('room',icon('person')+'<span>Room</span>','mainBtn',false,'Room') : ''}
+      ${lang.select()}</nav>`;
     const order=seatOrder();
     ['#home','#away','#away2','#away3'].forEach((selector,index)=>{
       const section=$(selector);
@@ -1423,6 +1431,10 @@
     const comment=online||coaching?'':quote(e.comment,e.before.turn===e.comment?.seat,true);
     return `<div class="logRow"><small>${online?e.round:e.before.round}</small>${art}<div>${moveText(e)}${comment}</div>${patron}</div>`;
   }
+  function talkSwitch(){
+    return button('talk',`<span><b>Bot comments</b><small>Show reactions to both sides’ moves</small></span>
+      <span class="switch">${talkOn?'On':'Off'}</span>`,'coachSwitch'+(talkOn?' on':''),false,talkOn?'Turn off bot comments':'Turn on bot comments');
+  }
   function moves(only=false,back=null){
     readArchive();
     matchFilter=back?.filter??'all';matchLimit=back?.limit??20;matchOnly=only===true;
@@ -1439,11 +1451,9 @@
     const recent=state && !matchOnly ? join([...history].reverse(),logEntry) : '';
     const now=!online && !matchOnly?`${smallTitle('Current game')}<div class="btns copyRow">${history.length?button('review -1','Review this game','mainBtn'):''}${copyButton('now')}</div>
       <p class="note">Paste into chat for coaching. Includes the table and moves.</p>`:'';
-    const talk=local()||matchOnly?'':button('talk',`<span><b>Bot comments</b><small>Show reactions to both sides’ moves</small></span>
-      <span class="switch">${talkOn?'On':'Off'}</span>`,'coachSwitch'+(talkOn?' on':''),false,talkOn?'Turn off bot comments':'Turn on bot comments');
     const warning=coaching||online||matchOnly?null:danger();
     modal(matchOnly?'Match history':'Game history',`${past}
-      ${now}${talk}
+      ${now}${!local() && !matchOnly?talkSwitch():''}
       ${!matchOnly && hasBots() && reactions ? reactions.botSwitch() : ''}
       ${warning?smallTitle('On the table now')+quote(warning,false,true):''}
       ${recent?smallTitle('Current moves')+recent:''}
@@ -1937,10 +1947,15 @@
       ${button('roomhome','Back to lobby','link wide')}
       ${view()===0?button('endroom','Close room for everyone','link wide'):''}`,'roomMenu');
   }
+  function boardSettings(){
+    modal('Settings',`
+      ${highlightSwitch()}
+      ${!local()?coachSwitch(coaching,'togglecoach')+talkSwitch():''}
+      ${hasBots() && reactions?reactions.botSwitch():''}
+      ${button('close','Back to game','mainBtn wide')}`,'boardSettings');
+  }
   function rules(){
     modal('How to play',`
-      <div class="rulesLanguage"><h3>Silk Road trade</h3>${lang.select()}</div>
-      ${highlightSwitch()}
       <p>When anyone reaches <b>${state?.target??A.TARGET} points</b> or more, finish the round so everyone gets the same number of turns. High score wins. Fewer purchased cards break a tie. Players still tied share the win.</p>
       <div class="flow"><span>Take goods</span> → <span>Buy cards</span> → <span>Win patrons</span></div>
       <div class="goodsKey">${join(colors,(label,i)=>`<span>${gem(i)}${i===5?'Silk · wild':label}</span>`)}</div>
@@ -1951,12 +1966,8 @@
       ${smallTitle('Patrons')}
       <p>Every patron is worth <b>3 points</b>. Own 4 cards in each of two shown colors or 3 cards in each of three. Tokens and reservations don’t count.</p>
       <p>${patronRule()} Keep your cards.</p>
-      ${online ? smallTitle('With friends')+'<p>The first player is chosen at random. Only you can see your blind draws during play. Tap History to see the moves. Finished matches can be reviewed or copied for analysis.</p>' : `${smallTitle('Practice')}
-      <p>Choose 2, 3 or 4 players. Use Each bot to mix difficulties. Jiedushi and Shah share the highest difficulty. Practice hints work at every level.</p>
-      <p>Tap a player for their collection. In solo games, Undo rewinds your move and all bot replies. Open Game analysis after a match to see key moves. Tap History to review turns, retry a move or copy your game into chat. Games save on this device.</p>`}
-      ${smallTitle('Why I built SilRo')}
-      <p>Splendor inspired SilRo. I suck at it, and I wanted to practice without waiting ten minutes for someone to move on Board Game Arena.</p>
-      ${button('close',practiceMenu&&!practiceMenu.hidden?'Back':'Back to game','mainBtn wide')}`);
+      ${online?smallTitle('With friends')+'<p>The first player is chosen at random. Only you can see your blind draws during play.</p>':''}
+      ${button('close',practiceMenu&&!practiceMenu.hidden?'Back':'Back to game','mainBtn wide')}`,'gameRules');
   }
   document.addEventListener('click',event=>{
     // Keep the board visible if Safari restores this page from its back cache.
@@ -1973,6 +1984,7 @@
     switch(op){
       case 'close': close(); break;
       case 'phase': phaseGuide(); break;
+      case 'settings': boardSettings();break;
       case 'highlights':
         applyHighlights(!highlightsOn);
         try { localStorage.setItem(highlightKey,highlightsOn?'on':'off'); } catch {}
@@ -2059,7 +2071,8 @@
       case 'talk':
         talkOn=!talkOn;
         try { localStorage.setItem(talkKey,talkOn?'on':'off'); } catch {}
-        renderLog(); moves();
+        renderLog();
+        if(sheet.classList.contains('boardSettings'))boardSettings();else moves();
         sheet.querySelector('[data-do=talk]').focus({preventScroll:true});
         break;
       case 'review': review(i);break;
@@ -2107,7 +2120,13 @@
         priorities.push({ply:state.ply,kind:id});
         save(); renderLog(); announce(); break;
       case 'togglecoach':
-        setCoach(!coaching); suggestion=null; close(); render();
+        setCoach(!coaching); suggestion=null;
+        if(sheet.classList.contains('boardSettings')){
+          $('header .hint').classList.toggle('coaching',coaching);
+          renderLog();
+          boardSettings();
+          sheet.querySelector('[data-do=togglecoach]').focus({preventScroll:true});
+        }else{close();render();}
         $('#announce').textContent=coaching?'Practice hints on. Tap a question to try it.':'Practice hints off.';
         break;
       case 'usemine': if(caution?.state===state) play(caution.action); break;
