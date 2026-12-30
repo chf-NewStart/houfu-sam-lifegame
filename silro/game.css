@@ -967,6 +967,33 @@ dialog:has(.patronFace) p{color:#f0dfd6}
 @media(max-width:365px){.goodsKey{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Completed games. The selected player's color also marks their score line. */
+dialog.gameResult{width:min(460px,94vw);padding:clamp(16px,3.5vw,24px);overflow-wrap:anywhere}
+.gameResult>p{margin:6px 0 10px}
+.gameResult>.line{margin-top:0;padding-block:8px;font-size:14px}
+.resultInsights{margin:6px 0 0;background:#0b1b2966;border-radius:11px;
+  padding-block:12px;padding-inline:28px 12px;font-size:14px;line-height:1.4}
+.resultInsights li::marker{color:#83dfc4}
+.resultInsights li:first-child{color:var(--cream);font-weight:650}
+.resultInsights li:first-child::marker{color:var(--gold)}
+.resultInsights li+li{margin-top:9px}
+.resultInsights strong{color:#8ae2c0}
+.summaryLine{display:flex;align-items:center;gap:10px;line-height:1.3}
+.summaryLine+.summaryLine{margin-top:5px;color:#c2d3e0}
+.exampleArt{display:block;position:relative;flex:none;line-height:0}
+.exampleArt .logArt{width:36px;display:block;aspect-ratio:5/6}
+.exampleArt .logSeal{position:absolute;bottom:-1px;inset-inline-end:-4px;width:20px;border-radius:50%;border-color:#efcb87;background:#1a2d40}
+.summaryLine+.summaryLine .logArt{border-color:#9ab0c566}
+.gameResult .wide,.gameResult .btns{margin-top:12px}
+@media(max-height:700px),(max-width:365px){
+  .gameResult h2{font-size:23px;margin-bottom:4px}
+  .gameResult>p,.gameResult>.line,.gameResult .postBottom .link{font-size:13px}
+  .gameResult>.line{padding-block:5px}
+  .resultInsights{font-size:13px;padding-block:9px;padding-inline:23px 9px}
+  .resultInsights li+li{margin-top:6px}
+  .exampleArt .logArt{width:30px}
+  .exampleArt .logSeal{width:17px}
+  .gameResult .wide,.gameResult .btns,.gameResult .postBottom{margin-top:7px}
+}
 dialog.postGame{width:min(530px,96vw);padding:clamp(15px,4vw,24px);overflow-wrap:anywhere}
 .postGame h2{font-size:25px;margin-bottom:15px}
 .scoreTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -981,9 +1008,7 @@ dialog.postGame{width:min(530px,96vw);padding:clamp(15px,4vw,24px);overflow-wrap
 .quickRead{margin:13px 0 15px;padding:10px 13px;border-inline-start:3px solid #80d8b8;background:#70c9ac0d;text-align:start}
 dialog .quickRead p{color:#dfebf2;font-size:14px;line-height:1.38;margin:0}
 dialog .quickRead p+p{margin-top:7px}
-.quickRead b{color:#8ae2c0;margin-right:4px}
 .quickRead p:first-child{color:var(--cream);font-weight:650}
-.scoreRoute{display:block;color:var(--gold);font-weight:650;margin-top:4px}
 .analysisDetails{margin:6px 0 12px;border-block:1px solid var(--line)}
 .analysisDetails>summary{display:flex;align-items:center;justify-content:space-between;min-height:46px;cursor:pointer;list-style:none;color:var(--gold);font-size:15px;font-weight:650}
 .analysisDetails>summary::-webkit-details-marker{display:none}

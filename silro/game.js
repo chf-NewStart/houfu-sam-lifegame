@@ -1477,10 +1477,27 @@
   }
   const analysisButton=()=>button('analysis',icon('chart')+'Game analysis','quiet wide');
   const rewatchButton=()=>button('rewatch',icon('play')+'Watch replay','quiet');
-  function quickRead({brief},h){
-    const move=h && (h.alt && !h.route?'Try · ':'')+h.title;
-    return `<div class="quickRead" aria-label="Game summary"><p>${brief}</p>
-      ${h?`<p><b>Move #${h.move}</b> <span>${move}</span>${h.route?`<bdi class="scoreRoute" dir="ltr">${h.route}</bdi>`:''}</p>`:''}</div>`;
+  function exampleArt(example){
+    if(example?.art==null)return '';
+    const patron=example.patronArt;
+    return `<span class="exampleArt" aria-hidden="true"><span class="logArt">${Art.place(example.art)}</span>
+      ${patron==null?'':'<span class="logSeal">'+Art.face(patron)+'</span>'}</span>`;
+  }
+  function quickRead({brief},h,name){
+    return `<div class="quickRead" aria-label="Game summary" data-move="${h?.move??''}"><p>${brief}</p>
+      ${h?`<p class="summaryLine">${exampleArt(h.example)}<span>${h.alt?'':'<bdi>'+name+'</bdi> '}<span>${h.example.text}</span></span></p>`:''}</div>`;
+  }
+  function resultInsights(){
+    const match=replay(-1),seat=online?view():0;
+    const {brief,players}=window.SilRoReport.results(match,seat,state.players.map((_,i)=>names(i)),ports,online?seat:undefined);
+    return `<ul class="resultInsights" aria-label="Game summary">
+      <li>${brief}</li>
+      ${join(players,({seat,best,option})=>`<li data-seat="${seat}" data-move="${best?.move??''}" data-option="${option?.move??''}">
+        <div class="summaryLine">${exampleArt(best)}<span><strong><bdi>${names(seat)}</bdi></strong>
+          <span class="summaryWin">${best?.text||''}</span></span></div>
+        ${option?`<div class="summaryLine">${exampleArt(option)}<span class="summaryTip">${option.text}</span></div>`:''}
+      </li>`)}
+    </ul>`;
   }
   const lineColors=['#f2ca83','#75dace','#acb7ff','#ff9891'];
   function scoreGraph(frames,seat,move){
@@ -1536,7 +1553,7 @@
     const back=button('backanalysis',reviewing.fromResult?'Back to results':icon('back')+'Back to replay','link');
     modal('Game analysis',`
       <div class="scoreTabs">${names}</div>
-      ${quickRead(summary,h)}
+      ${quickRead(summary,h,who[seat])}
       ${scoreGraph(frames,seat,reviewing.cursor??h?.move??frames.length-1)}
       ${notes}
       <div class="watchReturn">${reviewing.fromResult?rewatchButton():back}${copyButton('review','link')}</div>
@@ -1901,16 +1918,15 @@
     const winner=state.winner;
     const title=winner===-1?(state.winners.length===state.players.length?'A draw':state.winners.map(names).join(' & ')+' tie'):winner===view()&&(!local()||online)?'You won!':names(winner)+' wins';
     const high=Math.max(...state.players.map(p=>p.score));
-    const match=local() && !online && replay(-1);
-    const report=match && window.SilRoReport(match,0,gameNames(match.game),ports,undefined,boardLabels);
     modal(title,`<p>Round ${state.round} · ${state.players.filter(p=>p.score===high).length>1?'Ties favor fewer purchased cards.':'Final scores'}</p>
       ${join(state.players,(p,i)=>line(names(i)+' · '+count(p.bought.length,'card')+' · '+count(p.charters.length,'patron'),award(p.score)))}
+      ${resultInsights()}
       ${online?'<section aria-live="polite" class="rematch">'+rematchControls()+'</section>':
-        (report?quickRead(report.summary,report.highlights[0]):'')+button('again',local()?'Play again':'Rematch','mainBtn wide')}
+        button('again',local()?'Play again':'Rematch','mainBtn wide')}
       <div class="btns resultWatch">${rewatchButton()}${button('analysis',icon('chart')+'Stats','quiet')}</div>
       <div class="postBottom">${button('review -1','Final board','link')}${copyButton('now','link')}</div>
       <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${online?button('room','Room options','link'):menuReturn('link')}</div>
-      ${online?menuReturn('link wide menuReturn'):''}`);
+      ${online?menuReturn('link wide menuReturn'):''}`,'gameResult');
   }
   function roomMenu(){
     modal('Your room',`<p>Playing as <b>${names(view())}</b>. Reopen this link in the same browser to return to your seat. Rooms expire after 24 hours without a move.</p>

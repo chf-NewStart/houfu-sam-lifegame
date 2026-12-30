@@ -57,6 +57,27 @@
   add('Hide details','收起详情|پنهان کردن جزئیات|إخفاء التفاصيل|ซ่อนรายละเอียด|Ocultar detalles|Ayrıntıları gizle');
   add('Look for a discount that unlocks a second scoring card.','找一张能让你接着买下一张得分牌的折扣牌。|دنبال تخفیفی باش که خرید دومین کارت امتیازدار را ممکن کند.|ابحث عن خصم يتيح شراء بطاقة نقاط ثانية.|มองหาส่วนลดที่ช่วยให้ซื้อไพ่ทำแต้มใบถัดไปได้|Busca un descuento que te permita comprar otra carta con puntos.|İkinci bir puan kartını almanı sağlayacak bir indirim ara.');
   add('Game summary','对局总结|خلاصه بازی|ملخص اللعبة|สรุปเกม|Resumen de partida|Oyun özeti');
+  // These follow a separate player label. Short noun phrases work for
+  // both “You” and a named player in languages with verb agreement.
+  add('saved a card that also earned a patron.','预留的牌买下后还赢得了一位贵族。|· جذب حامی با خرید کارت رزروشده|· كسب نبيل بشراء بطاقة محجوزة|จองไพ่ไว้ พอซื้อก็ได้ผู้อุปถัมภ์ด้วย|· Un noble al comprar la carta reservada.|· Ayrılan kartla bir soylu.');
+  add('earned points and a patron in one turn.','一手既得分又拿到了一位贵族。|· امتیاز و حامی در یک نوبت|· نقاط ونبيل في دور واحد|ได้ทั้งแต้มและผู้อุปถัมภ์ในตาเดียว|· Puntos y un noble en un turno.|· Tek hamlede hem puan hem soylu.');
+  add('earned a patron with a free card.','用一张免费牌赢得了一位贵族。|· جذب حامی با یک کارت رایگان|· كسب نبيل ببطاقة مجانية|ได้ผู้อุปถัมภ์จากไพ่ฟรี|· Un noble con una carta gratis.|· Ücretsiz kartla bir soylu.');
+  add('earned a patron.','赢得了一位贵族。|· جذب یک حامی|· كسب نبيل|ได้ผู้อุปถัมภ์|· Un noble conseguido.|· Bir soylunun desteği.');
+  add('scored first.','率先得分。|· اولین امتیاز بازی|· أول نقاط المباراة|ทำแต้มได้ก่อนใคร|· Primeros puntos de la partida.|· Oyunun ilk puanı.');
+  add('scored without spending tokens.','没花筹码就得了分。|· امتیاز بدون خرج ژتون|· نقاط دون إنفاق أي قطعة|ได้แต้มโดยไม่เสียเหรียญ|· Puntos sin gastar fichas.|· Pul harcamadan puan.');
+  add('turned a reserved card into points.','靠预留的牌得了分。|· امتیاز از کارت رزروشده|· نقاط من بطاقة محجوزة|ทำแต้มจากไพ่ที่จองไว้|· Puntos con una carta reservada.|· Ayrılan karttan puan.');
+  add('built up discounts.','积累了不少折扣。|· جمع کردن تخفیف‌ها|· جمع الخصومات|สะสมส่วนลดได้|· Descuentos acumulados.|· Biriken indirimler.');
+  add('scored with a low-cost card.','用低价牌得了分。|· امتیاز با یک کارت ارزان|· نقاط من بطاقة رخيصة|ทำแต้มจากไพ่ราคาถูก|· Puntos con una carta barata.|· Ucuz bir karttan puan.');
+  add('collected goods.','收集了货物。|· جمع‌آوری کالا|· جمع البضائع|เก็บสินค้า|· Mercancías recogidas.|· Toplanan mallar.');
+  add('reserved a card.','预留了一张牌。|· رزرو یک کارت|· حجز بطاقة|จองไพ่ไว้หนึ่งใบ|· Una carta reservada.|· Bir kart ayrıldı.');
+  add('A cheaper card could have earned a patron sooner.','买张更便宜的牌就能更早拿到贵族。|با کارتی ارزان‌تر می‌شد زودتر حامی گرفت.|كان من الممكن كسب نبيل أبكر ببطاقة أرخص.|ไพ่ที่ถูกกว่าจะช่วยให้ได้ผู้อุปถัมภ์เร็วขึ้น|Una carta más barata habría atraído antes a un noble.|Daha ucuz bir kartla daha erken soylu kazanılabilirdi.');
+  add('Another card offered a patron right away.','买另一张牌就能立刻拿到贵族。|با کارتی دیگر می‌شد همان لحظه حامی گرفت.|كان شراء بطاقة أخرى سيجلب نبيلًا فورًا.|ซื้อไพ่อีกใบก็ได้ผู้อุปถัมภ์ทันที|Otra carta daba un noble al instante.|Başka bir kart hemen bir soylu kazandırıyordu.');
+  add('A free card could have scored more.','有张免费牌能拿更多分。|یک کارت رایگان امتیاز بیشتری می‌داد.|كانت هناك بطاقة مجانية تمنح نقاطًا أكثر.|มีไพ่ฟรีที่ให้แต้มมากกว่า|Había una carta gratis que daba más puntos.|Ücretsiz bir kart daha çok puan veriyordu.');
+  add('A free card was ready to score.','当时有张免费牌可以直接得分。|می‌شد با یک کارت رایگان امتیاز گرفت.|كان يمكن كسب نقاط ببطاقة مجانية.|ตอนนั้นมีไพ่ฟรีที่ให้แต้ม|Había una carta gratis que daba puntos.|Ücretsiz bir karttan puan alınabilirdi.');
+  add('A different purchase could have ended the game.','买另一张牌就能触发最后一轮。|خرید کارتی دیگر می‌توانست بازی را تمام کند.|كان من الممكن إنهاء المباراة بشراء بطاقة أخرى.|ซื้อไพ่อีกใบก็อาจจบเกมได้|Otra compra podría haber cerrado la partida.|Başka bir kart oyunu bitirebilirdi.');
+  add('Reserving a card could have blocked a win.','预留一张牌就可能挡住对手的制胜一手。|رزرو یک کارت می‌توانست جلوی برد حریف را بگیرد.|كان حجز بطاقة قد يمنع فوز الخصم.|จองไพ่ไว้ก็อาจกันคู่แข่งชนะได้|Reservar una carta podría haber frenado la victoria rival.|Bir kartı ayırmak rakibin kazanmasını engelleyebilirdi.');
+  add('Reserving a card would have secured the next purchase.','先预留，就能确保下回合买到这张牌。|با رزرو کارت می‌شد خرید نوبت بعد را قطعی کرد.|كان حجز البطاقة سيضمن شراءها في الدور التالي.|จองไพ่ไว้ก็ซื้อได้แน่ในตาถัดไป|Reservar la carta aseguraba la compra del próximo turno.|Kartı ayırmak sonraki turda almayı garantilerdi.');
+  add('One different token could have set up two scoring turns.','换拿一枚筹码，就有机会连续两回合得分。|با انتخاب یک ژتون متفاوت می‌شد دو نوبت پیاپی امتیاز گرفت.|كان اختيار قطعة مختلفة قد يتيح التسجيل في دورين متتاليين.|เปลี่ยนเหรียญที่หยิบหนึ่งเหรียญก็อาจทำแต้มได้สองตาติด|Cambiar una ficha al recogerlas permitía puntuar dos turnos seguidos.|Farklı bir pul alarak iki tur üst üste puan kazanılabilirdi.');
   add('Next game','下局建议|بازی بعدی|اللعبة القادمة|เกมหน้า|Próxima partida|Sonraki oyun');
   add('Key move','关键一步|حرکت کلیدی|الحركة الحاسمة|ตาสำคัญ|Jugada clave|Kritik hamle');
   add('Another move','其他行动|حرکت دیگر|حركة أخرى|ตาอื่น|Otra jugada|Diğer hamle');
@@ -143,11 +164,16 @@
     const prize=p=>p?' (+'+tr(p)+')':'';
     const points=n=>i===2?({1:'نقطة',2:'نقطتين'}[n]||n+(n>=3&&n<=10?' نقاط':' نقطة')):f('@0分|@0 امتیاز|@0 نقاط|@0 แต้ม|@0 pt|@0 puan',n);
     const late=x=>x.startsWith('the missing ')?goods(x.slice(12)):f('差额|کسری|النقص|ส่วนที่ขาด|lo que falta|eksiği');
+    if((m=s.match(/^scored (\d+) points? with one card\.$/)))return f('一张牌拿到@0。|· @0 از یک کارت|· @0 من بطاقة واحدة|ได้ @0 จากไพ่ใบเดียว|· @0 con una sola carta.|· Tek karttan @0.',points(m[1]));
+    if((m=s.match(/^Buying this card could have earned (\d+) points?\.$/)))return f('买这张牌就能拿@0。|با خرید این کارت می‌شد @0 گرفت.|كان شراء هذه البطاقة يمنح @0.|ซื้อไพ่ใบนี้จะได้ @0|Comprar esta carta daba @0.|Bu kartı almak @0 kazandırabilirdi.',points(m[1]));
+    if((m=s.match(/^One silk could have earned (\d+) points instead of (\d+)\.$/)))return f('花一枚丝绸就能拿@0，而不是@1。|با یک ابریشم می‌شد به‌جای @1، @0 گرفت.|بقطعة حرير واحدة كان يمكن كسب @0 بدلًا من @1.|ใช้ผ้าไหมหนึ่งเหรียญก็ได้ @0 แทน @1|Una ficha de seda habría dado @0 en vez de @1.|Bir ipekle @1 yerine @0 alınabilirdi.',points(m[1]),points(m[2]));
     if((m=s.match(/^(.+) scored (\d+) more from cards and (\d+) more from patrons\.$/))){
+      if(m[1]==='You')return f('你靠卡牌多拿了@0，靠贵族多拿了@1。|از کارت‌ها @0 و از حامیان @1 بیشتر گرفتی.|تفوقت بفارق @0 من البطاقات و@1 من النبلاء.|คุณได้แต้มมากกว่าจากไพ่ @0 และจากขุนนาง @1|Sacaste @0 más con cartas y @1 más con nobles.|Kartlardan @0, soylulardan @1 daha fazla kazandın.',points(m[2]),points(m[3]));
       return f('@0靠卡牌多拿了@1，靠贵族多拿了@2。|@0 از کارت‌ها @1 و از حامیان @2 بیشتر گرفت.|تفوق @0 بفارق @1 من البطاقات و@2 من النبلاء.|@0 ได้แต้มมากกว่าจากไพ่ @1 และจากขุนนาง @2|@0 sacó @1 más con cartas y @2 más con nobles.|@0 kartlardan @1, soylulardan @2 daha fazla kazandı.',tr(m[1]),points(m[2]),points(m[3]));
     }
     if((m=s.match(/^(.+) scored (\d+) more from (cards|patrons)\.$/))){
       const source=m[3]==='cards'?f('卡牌|کارت‌ها|البطاقات|ไพ่|cartas|kartlardan'):f('贵族|حامیان|النبلاء|ขุนนาง|nobles|soylulardan');
+      if(m[1]==='You')return f('你靠@0多拿了@1。|از @0، @1 بیشتر گرفتی.|تفوقت بفارق @1 من @0.|คุณได้แต้มจาก@0มากกว่า @1|Sacaste @1 más con @0.|@0 @1 daha fazla kazandın.',i===5?source[0].toUpperCase()+source.slice(1):source,points(m[2]));
       return f('@0靠@1多拿了@2。|@0 از @1، @2 بیشتر گرفت.|تفوق @0 بفارق @2 من @1.|@0 ได้แต้มจาก@1มากกว่า @2|@0 sacó @2 más con @1.|@0 @1 @2 daha fazla kazandı.',tr(m[1]),source,points(m[2]));
     }
     if((m=s.match(/^Take (\w+) instead of (\w+)$/))){

@@ -112,6 +112,15 @@
     // Do not trade a possible win this turn for a setup move.
     const secureWin=actualFinal && me.score+gained>Math.max(...s.players.map((p,i)=>i===seat?-1:p.score));
     const rivals=s.players.map((p,i)=>({p,i})).filter(({i})=>i!==seat);
+    // A reservation can set up a finish with the silk just collected. Only
+    // count patrons that no rival can reach in one turn, with no new draws.
+    let finishReady=false;
+    if(action.type==='reserve' && !actualFinal){
+      const next=A.apply(s,action),p=next.players[seat];
+      const safe=next.charters.filter(g=>rivals.every(r=>left(g,r.p.bonus)>1));
+      finishReady=A.payment(p,played) && p.score+worth(p,safe,played)>=s.target &&
+        !replies(next,seat).some(r=>r.total>=s.target);
+    }
     const opening=action.type==='take'?'Give up the '+sum(action.take)+'-token draw':
       action.type==='buy'?'Skip '+name(played)+(gained?' and its '+pts(gained):' and its '+colors[played.bonus]+' discount'):
       action.type==='reserve'?'Leave '+name(played)+' on the table':action.type==='blind'?'Skip the blind draw':'Pass up this move';
@@ -122,19 +131,19 @@
         .map(({p,i})=>({seat:i,total:p.score+worth(p,s.charters,c)})).sort((a,b)=>b.total-a.total)[0];
       const direct=worth(me,s.charters,c);
       const prize=patron(me,s.charters,c);
-      if(buy && direct>gained && !secureWin){
+      if(buy && direct>gained && !secureWin && (!finishReady || me.score+direct>=s.target)){
         const alt={type:'buy',id:c.id};
         const result=A.apply(s,alt);
         if(result.over && !result.winners.includes(seat))continue;
         const reaches=me.score+direct>=s.target;
         const prevents=!!rival && rival.total>=s.target;
         const rank=reaches ? 210+direct : prevents ? 170+direct : 40+9*(direct-gained)+(rival?5:0);
-        options.push({rank,alt,card:c,result,title:'Buy '+name(c),
+        options.push({rank,alt,card:c,result,direct,title:'Buy '+name(c),
           gain:'Score '+pts(direct)+' now'+(prize?' including '+prize.name:'')+' instead of '+gained+'.'+
             (rival?' '+names[rival.seat]+' can also afford it.':''),
           cost:opening+'. '+(sum(buy)?'Pay '+price(buy)+'.':'This purchase costs no tokens.')});
       }
-      if(buy||!rival||actualFinal||held(me,c)||before.players[seat].reserved.length>=3||played===c||c.points<1)continue;
+      if(buy||!rival||actualFinal||finishReady||held(me,c)||before.players[seat].reserved.length>=3||played===c||c.points<1)continue;
       // Count forced returns. A wild only helps if the remaining hand can pay.
       const reserve={type:'reserve',id:c.id};
       const takes=A.discards(s,reserve);
@@ -181,7 +190,7 @@
       else if(bought && extra.length)extra.push('Both cards give the same discount.');
       else if(!bought && extra.length)extra.push('The original move adds no permanent discount.');
       if(alt.type==='reserve' && !ready && bought)extra.unshift('Reserving earns no discount until you buy the card.');
-      return {...base,rank,alt,card:c,title,gain,cost,watch,extra,ready:!!ready};
+      return {...base,rank,alt,card:c,title,gain,cost,watch,extra,ready:!!ready,direct:best.direct};
     }
     // If there is no clear tactical improvement, explain a successful purchase.
     if(!bought)return null;
@@ -193,12 +202,13 @@
       watch:result.over?'That was the last turn of the game.':other?names[other.seat]+' could buy '+name(other.card)+' for '+pts(other.gain)+'.':
       'No opposing scoring purchase was visible.',extra:[benefits(s,bought,null,locations)]};
   }
-  // The score breakdown can use the finished game. Keep the teaching example
-  // anchored to the earlier position where the decision actually happened.
-  function summarize(match,seat,names,stats,h){
-    const final=match.frames.at(-1),mine=stats[seat];
-    const other=stats.map((p,i)=>({...p,i})).filter(p=>p.i!==seat)
+  function topRival(stats,seat){
+    return stats.map((p,i)=>({...p,i})).filter(p=>p.i!==seat)
       .sort((a,b)=>b.score-a.score||a.cards-b.cards)[0];
+  }
+  // Only the score breakdown uses the finished game.
+  function summarize(match,seat,names,stats,h){
+    const final=match.frames.at(-1),mine=stats[seat],other=topRival(stats,seat);
     const a=names[seat],b=names[other.i];
     const large=i=>sum(final.players[i].bought.map(c=>c.points>=3?c.points:0));
     const big=large(seat),rivalBig=large(other.i);
@@ -263,21 +273,84 @@
     const {entries,frames}=match,final=frames.at(-1);
     if(!final.over)return null;
     const scores=[frames[0].players.map(p=>p.score)],lessons=[];
+    let best;
     entries.forEach((entry,i)=>{
       const after=frames[i+1];
       if(after.turn===after.first)scores.push(after.players.map(p=>p.score));
       if(entry.before.turn!==seat)return;
       const lesson=decision(entry,i+1,names,labels?labels(entry.before):locations,viewer);
-      if(lesson)lessons.push(lesson);
+      if(entry.action.type==='pass')return;
+      const played=playedExample(entry,i+1);
+      if(!best || played.points>best.points || (best.art==null && played.art!=null && !best.points))best=played;
+      if(lesson){
+        lesson.example=lesson.alt?alternativeExample(entry,played,lesson):played;
+        lessons.push(lesson);
+      }
     });
     const stats=final.players.map(p=>({score:p.score,cards:p.bought.length,
       scoring:p.bought.filter(c=>c.points>0).length,big:p.bought.filter(c=>c.points>=3).length,
       patronPoints:sum(p.charters.map(c=>c.points))}));
-    lessons.sort((a,b)=>b.rank-a.rank||a.move-b.move);
+    lessons.sort((a,b)=>b.rank-a.rank||(b.direct||0)-(a.direct||0)||a.move-b.move);
     const highlights=lessons.filter(d=>d.alt).slice(0,3);
     if(!highlights.length && lessons.length)highlights.push(lessons[0]);
-    return {stats,scores,highlights,summary:summarize(match,seat,names,stats,highlights[0])};
+    const suggestion=highlights.find(h=>h.alt && h.move!==best?.move) || highlights.find(h=>h.alt);
+    const insight={seat,best,option:suggestion?.example};
+    return {stats,scores,highlights,insight,summary:summarize(match,seat,names,stats,highlights[0])};
   }
+  // Describe the play with the card actually bought. A market refill has
+  // already replaced it by the time the score is displayed.
+  function playedExample({before,action,charter},move){
+    const player=before.players[before.turn];
+    const card=action.type==='buy'?player.reserved.concat(before.rows.flat()).find(c=>c?.id===action.id):null;
+    const spent=card?sum(A.payment(player,card)):0;
+    const reserved=card && held(player,card);
+    const points=(card?.points||0)+(charter?.points||0);
+    let text;
+    if(charter){
+      if(reserved)text='saved a card that also earned a patron.';
+      else if(card?.points)text='earned points and a patron in one turn.';
+      else if(card && !spent)text='earned a patron with a free card.';
+      else text='earned a patron.';
+    }else if(!card)text=action.type==='take'?'collected goods.':'reserved a card.';
+    else if(!points)text='built up discounts.';
+    else if(!spent)text='scored without spending tokens.';
+    else if(reserved)text='turned a reserved card into points.';
+    else if(before.players.every(p=>!p.score))text='scored first.';
+    else if(spent===1)text='scored with a low-cost card.';
+    else text='scored '+pts(points)+' with one card.';
+    return {move,text,points,spent,art:card?.art,patronArt:charter?.art};
+  }
+  function alternativeExample({before,charter},played,h){
+    const player=before.players[before.turn],card=h.card;
+    const example={move:h.move,art:card.art};
+    if(h.route)return {...example,text:'One different token could have set up two scoring turns.'};
+    if(h.alt.type==='reserve')return {...example,text:h.ready?
+      'Reserving a card would have secured the next purchase.':'Reserving a card could have blocked a win.'};
+    const paid=A.payment(player,card),cost=sum(paid);
+    const goal=patron(player,before.charters,card);
+    let text;
+    if(player.score+h.direct>=before.target && before.players.every(p=>p.score<before.target)){
+      text='A different purchase could have ended the game.';
+    }else if(goal && !charter){
+      text=cost<played.spent?'A cheaper card could have earned a patron sooner.':'Another card offered a patron right away.';
+    }else if(cost===1 && paid[5] && played.points){
+      text='One silk could have earned '+pts(h.direct)+' instead of '+played.points+'.';
+    }else if(!cost){
+      text=played.points?'A free card could have scored more.':'A free card was ready to score.';
+    }else{
+      text='Buying this card could have earned '+pts(h.direct)+'.';
+    }
+    return {...example,text,patronArt:goal?.art};
+  }
+  // Keep the viewer fixed across both seats. A blind reservation belonging
+  // to an opponent is only pictured if the purchase made it public.
+  report.results=function(match,seat,names,locations,viewer){
+    const mine=report(match,seat,names,locations,viewer);
+    if(!mine)return null;
+    const rival=topRival(mine.stats,seat).i;
+    const other=report(match,rival,names,locations,viewer);
+    return {brief:mine.summary.brief,players:[mine.insight,other.insight]};
+  };
   const levels=['easy','standard','expert','coach','shah'];
   const actionTypes=['buy','take','reserve','blind','pass'];
   // Scores are indexed by seat. The log starts at "first" and every action
