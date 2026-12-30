@@ -9,7 +9,7 @@
     if (!active) return;
     const {market, timers, piles, flights, clearPatrons} = active;
     active = null;
-    window.removeEventListener('resize', finish);
+    window.removeEventListener('resize', onResize);
     reduced.removeEventListener?.('change', finish);
     timers.forEach(clearTimeout);
     clearPatrons();
@@ -21,7 +21,13 @@
     }
   }
 
-  // A resize or a switch to reduced motion settles the cards immediately.
+  // Safari's toolbar can resize the viewport vertically during the first tap.
+  // The flights end in the grid itself, so a height change needs no reset.
+  function onResize() {
+    if (active && window.innerWidth !== active.width) finish();
+  }
+
+  // A width change or a switch to reduced motion settles the cards immediately.
   // A restart uses clear() alone, abandoning the old turn completely.
   function finish() {
     if (!active) return;
@@ -53,10 +59,10 @@
     const slots = cards.map(c => c.getBoundingClientRect());
     if (slots.some(r => !r.width || !r.height)) return onReady();
     const timers = [], piles = [], flights = [];
-    const opening = active = {market, timers, piles, flights, onReady, clearPatrons:SilRoPatrons.reveal()};
+    const opening = active = {market, timers, piles, flights, onReady, width:window.innerWidth, clearPatrons:SilRoPatrons.reveal()};
     // One soft card sound for the whole row, just as its first face turns up.
     if (onSound) timers.push(setTimeout(() => onSound('patron'), 255));
-    window.addEventListener('resize', finish);
+    window.addEventListener('resize', onResize);
     reduced.addEventListener?.('change', finish);
     market.classList.add('openingDeal');
     decks.forEach((deck, row) => {

@@ -266,6 +266,16 @@
   let silkMode=null, silkDrop=null, sentPayment;
   const botBuffers=new Map(), pendingAudio=new Map(), coinSources=new Set();
   let nextClink=0, audioContext, botGain, pickTimer;
+  // Safari may ignore preload="auto". Start the two opening downloads on the
+  // menu, but wait for a gesture to create or resume the playback context.
+  const openingData=new Map();
+  const openingClip=clip=>clip===effects.get('shuffle') || clip===effects.get('deal');
+  const clipBytes=clip=>fetch(clip.src).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+  if(soundOn && !nativeSound && (window.AudioContext || window.webkitAudioContext)){
+    for(const clip of effects.values()){
+      if(openingClip(clip) && /^https?:/.test(clip.src)) openingData.set(clip,clipBytes(clip));
+    }
+  }
   function prepareBotAudio(){
     if(soundOn && !document.hidden){
       audioStarted=true;
@@ -284,8 +294,10 @@
         };
         for(const clip of [...clinks,...effects.values()]){
           if(!clip || clip.src.startsWith('file:') || botBuffers.has(clip)) continue;
-          fetch(clip.src).then(r=>r.arrayBuffer())
-            .then(data=>context.decodeAudioData(data))
+          const early=openingData.get(clip);
+          openingData.delete(clip);
+          const bytes=early?early.then(data=>data || clipBytes(clip)):clipBytes(clip);
+          bytes.then(data=>context.decodeAudioData(data))
             .then(buffer=>{botBuffers.set(clip,buffer);retryAudio(pendingAudio.get(clip),clip);})
             .catch(()=>{}); // Keep the regular audio element as a fallback.
         }
@@ -312,10 +324,10 @@
   window.addEventListener('pageshow',restoreAudio);
   window.addEventListener('pagehide',pauseSound);
 
-  function bufferedAudio(clip,volume){
-    if(audioContext?.state!=='running' || !botBuffers.has(clip)) return false;
+  function bufferedAudio(clip,volume,buffer=botBuffers.get(clip)){
+    if(audioContext?.state!=='running' || !buffer) return false;
     const source=audioContext.createBufferSource();
-    source.buffer=botBuffers.get(clip);
+    source.buffer=buffer;
     const sources=volume===1?playing:coinSources;
     if(volume===.72){
       const gain=audioContext.createGain();
@@ -328,12 +340,36 @@
     source.start();
     return true;
   }
+  // An immediate Quick Game tap can beat both downloads. If Safari also
+  // blocks media playback, use a short paper rustle for this cue only.
+  function paperRustle(shuffle){
+    const rate=audioContext.sampleRate, strokes=shuffle?3:1;
+    const buffer=audioContext.createBuffer(1,Math.ceil(rate*.1*strokes),rate);
+    const samples=buffer.getChannelData(0);
+    let seed=17, smooth=0;
+    for(let i=0;i<samples.length;i++){
+      const t=(i/rate*10)%1;
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      smooth=.55*smooth+.45*(seed/2147483648-1);
+      samples[i]=smooth*Math.min(1,t*12)*(1-t)**2*(shuffle ? .16 : .22);
+    }
+    return buffer;
+  }
   function retryAudio(request,clip){
-    // Retry only a rejected cue while it still belongs to the current
-    // animation or tap. Never replay a backlog on resume or unmute.
-    if(!request?.denied || pendingAudio.get(clip)!==request) return;
-    if(!soundOn || document.hidden || performance.now()-request.time>250 ||
-       bufferedAudio(clip,request.volume)) pendingAudio.delete(clip);
+    // Only a rejected or stalled request can switch to Web Audio. The
+    // context can start after the fallback timer on the very first touch.
+    if(!request || pendingAudio.get(clip)!==request || !(request.denied || request.stalled)) return;
+    if(!soundOn || document.hidden || performance.now()-request.time>250){
+      pendingAudio.delete(clip);
+      return;
+    }
+    if(audioContext?.state!=='running') return;
+    if(!request.denied && !clip.paused && clip.currentTime>0) return;
+    const buffer=botBuffers.get(clip) || (request.stalled && paperRustle(clip===effects.get('shuffle')));
+    if(!buffer) return;
+    pendingAudio.delete(clip);
+    if(!request.denied) clip.pause();
+    bufferedAudio(clip,request.volume,buffer);
   }
   function playClip(clip,volume=1){
     pendingAudio.delete(clip);
@@ -347,6 +383,15 @@
     clip.play().then(()=>{
       if(pendingAudio.get(clip)===request) pendingAudio.delete(clip);
     },()=>{request.denied=true;retryAudio(request,clip);});
+    if(openingClip(clip) && audioContext){
+      // Give the actual recording a moment to start before using the backup.
+      const id=setTimeout(()=>{
+        cues.delete(id);
+        request.stalled=true;
+        retryAudio(request,clip);
+      },75);
+      cues.add(id);
+    }
   }
   function effect(name,wait=0){
     if(!soundOn || document.hidden) return;
