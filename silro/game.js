@@ -859,7 +859,11 @@
   }
   function dealFromDeck(delay=0){
     const flight=$('#market .flip');
-    if(!flight) return 0;
+    // With reduced motion the replacement lands immediately, without a flip.
+    if(!flight){
+      effect('card-land');
+      return 0;
+    }
     // Measure the final slot before moving it. Each responsive layout has its own gap.
     const deck=$('#market [data-do="deck '+flight.dataset.tier+'"]').getBoundingClientRect();
     const slot=flight.getBoundingClientRect();

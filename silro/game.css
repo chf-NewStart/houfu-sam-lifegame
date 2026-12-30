@@ -720,7 +720,7 @@ dialog:has(.patronFace) p{color:#f0dfd6}
   .column .discount{grid-area:1/1;width:var(--w);height:calc(1.27 * var(--w));background:linear-gradient(125deg,var(--mid),var(--sea));border-radius:16%;padding-top:5%}
   .column .coin{grid-area:2/1;width:var(--w);height:var(--w);border-radius:50%;background:radial-gradient(var(--mid),#111928)}
   .column.color5 .discount{display:none}
-  .column.color5 .gem{grid-area:1/1;align-self:end;justify-self:center;inset:auto auto 1px;transform:none}
+  .column.color5 .gem{grid-area:1/1/2/2;align-self:end;justify-self:center;inset:auto auto 1px;transform:none}
   #market .card .cost{width:4.35em;left:6%;bottom:5%;flex-wrap:wrap-reverse;gap:.27em .34em;font-size:clamp(12px,min(12.5cqw,9.4cqh),22px);line-height:1}
   #market .card:before{background:linear-gradient(180deg,#05071162,transparent 26%,transparent 59%,#080d1780)}
   #market .ready{left:auto;right:7%;top:auto;bottom:7%;font-size:1.4em}

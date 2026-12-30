@@ -290,8 +290,10 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
   .menuContent{padding-block:4px;--menu-gap:7px}
   .menuFan{font-size:min(20vw,clamp(40px,27dvh - 86px,110px))}
 }
-/* In landscape keep the footer under the fan, alongside the full action list. */
-@media(min-width:530px) and (max-height:700px),(min-width:630px) and (min-aspect-ratio:4/5) and (max-height:940px){
+/* Short landscape windows need two columns to keep every action in reach. */
+@media(min-width:530px) and (max-height:569px),
+      (min-width:530px) and (max-width:699px) and (max-height:700px),
+      (min-width:630px) and (max-width:699px) and (min-aspect-ratio:4/5){
   #practiceMenu{display:grid;grid-template-columns:1fr 1.08fr;column-gap:min(5vw,56px);
     grid-template-rows:auto 1fr auto auto 1fr auto;align-items:center;justify-items:center}
   .menuContent{display:contents}
@@ -316,6 +318,62 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
   letter-spacing:.045em
 }
 :root:lang(zh) #practiceMenu .menuPrimary small{letter-spacing:0;font-size:13px}
+
+/* On tablets, anchor tools to the frame and center the cards over the actions. */
+@media (min-width: 700px) and (min-height: 570px) {
+  body:has(#practiceMenu:not([hidden])){padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+  #practiceMenu:not([hidden]) ~ #announce{top:0}
+  #practiceMenu {
+    --corner:clamp(31px,4.6dvh,50px);
+    --key:clamp(44px,6dvh,52px);
+    --action-gap:clamp(12px,2.15dvh,24px);
+    --label:clamp(20px,2.9dvh,26px);
+    --tray:min(86vw,86dvh,760px);
+    --fan-size:min(19.4vw,18.35dvh,calc(33dvh - 106px),183px);
+    --brand-size:min(10.3vw,9.9dvh,94px);
+    width:100%;position:relative;align-items:center;
+    padding:calc(var(--loom) + 16px) 0 calc(var(--loom) + 11px);
+  }
+  #practiceMenu:has([data-do=resume]){
+    --fan-size:min(19.4vw,15.9dvh,calc(34dvh - 134px),175px);
+    --brand-size:min(10.2vw,8.9dvh,91px);
+  }
+  .menuTools{position:absolute;z-index:2;top:var(--corner);inset-inline:var(--corner);width:auto;gap:12px}
+  .menuTools button,.menuTools .languagePicker{height:var(--key);border-radius:30px}
+  .menuTools button{width:var(--key);font-size:23px}
+  .menuTools .languagePicker{min-width:80px;font-size:15px}
+  .menuTools .languagePicker .ico{font-size:22px}
+  #practiceMenu .menuContent{display:flex;flex-direction:column;align-items:center;
+    width:100%;margin:auto;padding:0}
+  #practiceMenu .menuContent h1{font-size:var(--brand-size)}
+  #practiceMenu .menuContent .menuFan{width:4.4em;height:2.14em;font-size:var(--fan-size);margin:.07em auto .215em}
+  #practiceMenu .menuCard:nth-child(1){--x:-119%}
+  #practiceMenu .menuCard:nth-child(2){--x:-62%}
+  #practiceMenu .menuCard:nth-child(4){--x:62%}
+  #practiceMenu .menuCard:nth-child(5){--x:119%}
+  #practiceMenu .menuActions>:is(.quickGame,.friendLink){background-size:auto,auto 420%}
+  #practiceMenu .menuChoices{width:var(--tray)}
+  #practiceMenu .menuActions{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--action-gap);position:relative}
+  #practiceMenu .menuActions>*{min-width:0;grid-column:auto;border-radius:14px;font-size:var(--label)}
+  #practiceMenu .menuActions [data-do=new]{
+    grid-column:1/-1;width:81%;justify-self:center;min-height:clamp(54px,8.6dvh,80px);
+    padding-inline:7%;margin-bottom:clamp(6px,1.25dvh,14px);font-size:calc(var(--label)*1.19)
+  }
+  #practiceMenu .menuActions .quickGame{gap:7px;padding:8px}
+  #practiceMenu .quickSizes{gap:7px}
+  #practiceMenu .quickChoice{min-height:var(--key);font-size:clamp(14px,5.5cqw,18px)}
+  :root:lang(ar) #practiceMenu .quickChoice{font-size:clamp(13px,5.35cqw,18px)}
+  #practiceMenu .friendLink{gap:.48em}
+  #practiceMenu .friendLink .ico{font-size:1.24em}
+  #practiceMenu .menuActions [data-do=resume]{grid-column:1/-1;min-height:var(--key);
+    width:calc(81% - var(--key) - 10px);margin-inline-start:9.5%}
+  #practiceMenu .menuActions .discardGame{position:absolute;inset-inline-end:9.5%;top:0;
+    width:var(--key);height:var(--key);border-radius:13px}
+  .menuFoot a{font-size:clamp(15px,2dvh,18px);padding-inline:18px}
+  .menuFoot:before,.menuFoot:after{width:47px}
+  :root:lang(zh) #practiceMenu .menuActions>:is(button,a,.quickGame){font-size:calc(var(--label)*1.1)}
+  :root:lang(zh) #practiceMenu .menuActions [data-do=new]{font-size:calc(var(--label)*1.32)}
+}
 
 /* Both rank marks pair native calligraphy with a localized reading. */
 .rankName{display:grid;justify-items:center;align-content:center;line-height:1.1;gap:2px}
