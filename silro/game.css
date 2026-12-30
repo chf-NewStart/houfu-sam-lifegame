@@ -1262,3 +1262,52 @@ body .shell[data-players]{padding-block:calc(var(--loom) + 2px)}
   .matchTool{min-width:39px}
   .postBottom .link{font-size:13px}
 }
+
+/* The switch selects prices for new games. The smaller label stays with each deal. */
+#practiceMenu .menuTools{container-type:inline-size}
+#practiceMenu .menuTools .menuCosts{
+  display:flex;align-items:center;justify-content:center;min-width:0;width:auto;
+  gap:7px;padding:4px 8px 4px 12px;text-align:center;font:650 13px/1.15 DM,system-ui,sans-serif;
+  background:linear-gradient(#243143,#101d2b) padding-box,var(--metal-rim) border-box
+}
+.menuTools .menuCosts .switch{
+  flex:none;min-width:36px;padding:5px 7px;font-size:12px;color:var(--paper)
+}
+.menuTools .menuCosts[aria-checked=true] .switch{background:#7ae9c6;color:#103f37}
+#practiceMenu .menuTools button:not(.menuCosts){flex:none}
+.menuCosts .compactLabel{display:none}
+/* Keep the switch clear of the centered title on short tablets. */
+@media(min-width:700px) and (min-height:570px) and (max-width:1080px) and (max-height:1080px){
+  #practiceMenu .menuTools .menuCosts{position:absolute;top:calc(100% + 8px);inset-inline-end:0;max-width:min(150px,20vw);font-size:12px;padding-inline:6px}
+}
+@media(min-width:700px) and (max-width:880px) and (min-height:570px) and (max-height:1080px){
+  #practiceMenu #menuTitle::before,#practiceMenu #menuTitle::after{visibility:hidden}
+}
+@container(max-width:352px){
+  #practiceMenu .menuTools .menuCosts{font-size:12px;gap:4px;padding-inline:8px 6px}
+  .menuTools .menuCosts .switch{font-size:11px;min-width:30px;padding-inline:5px}
+}
+@container(max-width:310px){
+  .menuCosts span:first-child{display:none}
+  .menuCosts .compactLabel{display:block}
+  #practiceMenu .menuTools .menuCosts{font-size:11px;padding-inline:5px}
+  .menuTools .languagePicker span{display:none}
+  #practiceMenu .menuTools .languagePicker{min-width:44px;padding-inline:0}
+}
+@container(max-width:274px){
+  #practiceMenu .menuTools .menuCosts{flex-direction:column;gap:1px;font-size:10px;padding-inline:3px;line-height:1.05}
+  .menuTools .menuCosts .switch{font-size:10px;padding:2px 6px}
+}
+.costBadge{display:inline-block;font:700 12px/1.15 DM,system-ui,sans-serif;color:#86e7c7}
+.phaseButton:has(.costBadge){gap:0}
+.phaseButton .costBadge{font-size:10px}
+.phaseButton:has(.costBadge) .ico{font-size:1em}
+.menuPrimary .costBadge{display:block;margin-top:2px}
+@media(max-width:360px),(min-width:530px) and (max-width:699px){
+  #practiceMenu .menuPrimary:has(.costBadge){padding-inline:4px;gap:6px}
+  #practiceMenu .menuPrimary:has(.costBadge) .ico{display:none}
+  #practiceMenu .menuPrimary:has(.costBadge) small{padding-inline-start:6px;font-size:12px}
+  .menuPrimary .costBadge{font-size:10px}
+}
+.recMove .costBadge{margin-inline-end:8px}
+.gameResult .costBadge{margin-inline-start:8px}

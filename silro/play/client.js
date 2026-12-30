@@ -16,16 +16,19 @@
   // A private launch is a same-tab navigation. Remember only that fact on
   // this browser history entry. The practice address never enters an invite.
   const fromPractice=location.hash==='#practice'||history.state?.fromPractice===true;
-  const action=new URLSearchParams(location.search).get('action');
+  const query=new URLSearchParams(location.search);
+  const action=query.get('action');
+  const proposed=query.get('deck')==='crossroads'?SilRo.CROSSROADS:SilRo.RULES;
   const shortcut=action==='create'||action==='join';
   function replaceAddress(url){history.replaceState({fromPractice},'',url)}
-  if(location.hash==='#practice')replaceAddress(base+(shortcut?'?action='+action:''));
+  if(location.hash==='#practice')replaceAddress(base+location.search);
   const roomFromHash=location.hash.slice(1);
   let room=roomId.test(roomFromHash)?roomFromHash:'',token=room&&read(room);
   let rev,stage='loading',name=read('nickname')||'',notice='',error='',timer,delay=1400,epoch=0,failures=0;
   let draw,unlock,showHistory,archiveLast,code='';
   const api=window.SilRoRoom={
     menuUrl:onArcade?'/silro/':'https://lifegameproject.com/silro/',
+    rules:proposed,
     names:[],bots:[],levels:[],chairs:[],away:[],ready:[],seat:-1,host:0,busy:false,send,
     mount(update,onGesture,history,archive){
       draw=update;unlock=onGesture;showHistory=history;archiveLast=archive;
@@ -54,7 +57,7 @@
   }
   function render(){
     if(stage==='board') return;
-    window.SilRoLobby.render({stage,name,error,notice,code,byCode:stage==='join'&&!room,
+    window.SilRoLobby.render({stage,name,error,notice,code,rules:api.rules,byCode:stage==='join'&&!room,
       tabs:!shortcut&&!room,busy:api.busy,seat:api.seat,host:api.host,names:api.names,
       bots:api.bots,levels:api.levels,chairs:api.chairs,portraits:api.portraits,url:invite()},send);
     if(stage==='create'||stage==='home'||stage==='closed'||(stage==='join'&&!room)){
@@ -120,6 +123,7 @@
     }
     if(data.lastFinished)archiveLast({...data.lastFinished,mySeat:data.seat});
     rev=data.rev;api.seat=data.seat;api.names=data.names;api.bots=data.bots||[];
+    api.rules=data.state?.rules??data.rules??SilRo.RULES;
     api.status=data.status;api.host=data.host??0;api.away=data.away||[];api.ready=data.ready||[];
     // Earlier rooms listed all bots after the human players.
     api.levels=data.levels??api.names.map((_,i)=>api.bots[i-api.names.length+api.bots.length]??null);
@@ -179,6 +183,10 @@
   }
   async function send(op,value,detail){
     if(api.busy)return;
+    if(op==='deck'){
+      if(value===api.rules)return;
+      if(stage==='create'){api.rules=value;render();return}
+    }
     if(op==='back'){goBack();return}
     if(op==='setup'||op==='code-entry'){
       name=$('#guestName')?.value??name;
@@ -207,7 +215,8 @@
       const extra=op==='move'?{action:value}:op==='again'?{ready:value!==false}:
         op==='host'?{target:value}:op==='sit'?{chair:value}:
         op==='bots'?{bots:value,...detail}:op==='portrait'?{portrait:value}:
-        op==='create'||op==='join'?{name,portrait:SilRoAvatar.preference,code:detail}:undefined;
+        op==='deck'?{rules:value}:op==='create'?{name,portrait:SilRoAvatar.preference,rules:api.rules}:
+        op==='join'?{name,portrait:SilRoAvatar.preference,code:detail}:undefined;
       const data=await request(op,extra);
       if(op==='portrait')SilRoAvatar.remember(value);
       api.busy=false;update(data);

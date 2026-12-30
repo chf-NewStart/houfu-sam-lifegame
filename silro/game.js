@@ -205,6 +205,28 @@
       players:!state || (!local() && state.rules<6) ? practiceSeats : state.players.length};
   }
   const practiceMenu=online?null:document.createElement('section');
+  // This preference is only for new deals. A saved table or rematch keeps its own prices.
+  const costsKey='silro-new-costs';
+  let newCosts=false;
+  if(practiceMenu){
+    const deck=new URLSearchParams(location.search).get('deck');
+    if(deck) newCosts=deck==='crossroads';
+    else try { newCosts=localStorage.getItem(costsKey)==='on'; } catch {}
+  }
+  const costBadge=rules=>rules===A.CROSSROADS?'<em class="costBadge">New costs</em>':'';
+  const friends=action=>`/silro/play/?action=${action}${newCosts&&action==='create'?'&deck=crossroads':''}${window.webkit?.messageHandlers?.haptic?'':'#practice'}`;
+  function toggleCosts(control){
+    newCosts=!newCosts;
+    control.setAttribute('aria-checked',String(newCosts));
+    control.querySelector('.switch').textContent=newCosts?'On':'Off';
+    practiceMenu.querySelector('.friendLink[href*="action=create"]').href=friends('create');
+    try { localStorage.setItem(costsKey,newCosts?'on':'off'); } catch {}
+    const url=new URL(location.href);
+    if(url.searchParams.has('deck')){
+      url.searchParams.set('deck',newCosts?'crossroads':'classic');
+      try { window.history.replaceState(window.history.state,'',url); } catch {}
+    }
+  }
   const reactions=online ? online.reactions : window.SilRoReactions?.({
     seat:0,
     get portraits(){return tableFaces();},
@@ -602,7 +624,7 @@
     if(!active()) return names(state.turn)+' is thinking…';
     return (local()?names(view())+'’s':'Your')+(goals()?' last turn':' turn');
   }
-  function start(level='standard',players=practiceSeats,first=randomSeat(players),lineup=null){
+  function start(level='standard',players=practiceSeats,first=randomSeat(players),lineup=null,rules=newCosts?A.CROSSROADS:A.RULES){
     clearTimeout(timer);
     reactions?.reset();
     archive();
@@ -610,7 +632,7 @@
     if(level==='local'||!validLineup(lineup,players))lineup=null;
     botLevels=lineup?.some(v=>v!==lineup[0])?lineup.slice():null;
     mode=botLevels?'standard':(lineup?.[0]??level);
-    state=A.create(undefined,first,A.RULES,players);
+    state=A.create(undefined,first,rules,players);
     save(); refresh(null,true);
   }
   function refresh(dealt,opening=false,payment=null){
@@ -1234,7 +1256,7 @@
     $('header').innerHTML=`
       <h1 aria-labelledby="boardTitle">${menuReturn('menuBack',
         `${Art.camel}<span id="boardTitle" data-brand translate="no">${lang.brand}</span><span class="menuLabel">Menu</span>`)}</h1>
-      <div class="round">${button('phase',`<small>Round ${state.round}</small><b>${stage}${icon('next')}</b>`,'phaseButton',false,'Round '+state.round+', '+stage+'. Show phase tips')}<span>${icon('trophy')} Goal ${state.target}</span></div>
+      <div class="round">${button('phase',`<small>Round ${state.round}</small><b>${stage}${icon('next')}</b>${costBadge(state.rules)}`,'phaseButton',false,'Round '+state.round+', '+stage+'. Show phase tips'+(state.rules===A.CROSSROADS?' · New costs':''))}<span>${icon('trophy')} Goal ${state.target}</span></div>
       <nav>
       ${online?`<span class="onlineTurn ${active()?'mine':''}">${turnLabel()}</span>`:
         button('undo',icon('undo')+'<span>Undo</span>','navBtn',!canUndo(),'Undo')+
@@ -1499,7 +1521,7 @@
     const date=new Date(m.date).toLocaleString(lang.code,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     const difficulty=m.names?'Friends':m.botLevels?'Mixed bots':levels[m.mode];
     const review=button('review '+index,`<span class="matchResult">${won?icon('trophy'):''}${result}</span>
-      <bdi dir="ltr">${m.scores.join(' – ')}</bdi>
+      <bdi dir="ltr">${m.scores.join(' – ')}</bdi>${costBadge(m.rules)}
       <small><span>${difficulty}</span> · <bdi>${date}</bdi></small>`,'past');
     const copy=button('copyMatch '+index,icon('copy'),'matchTool',false,'Copy game');
     const star=`<button type="button" class="matchTool starMatch" data-do="star ${index}" aria-pressed="${!!m.starred}"
@@ -1864,7 +1886,7 @@
     // the user's scroll position survive frame changes.
     sheet.querySelector('.watchFrame').innerHTML=`
       <div class="watchScores">${join(s.players,(p,i)=>`<div class="${actor===i?'moving':''}" style="--seat:${lineColors[i]}"><span>${who[i]}</span><b>${p.score}</b></div>`)}</div>
-      <div class="recMove">${s.rules===1?'Earlier patron rules · ':''}${s.target!==A.TARGET?'Goal '+s.target+' · ':''}${text}</div>
+      <div class="recMove">${costBadge(s.rules)}${s.rules===1?'Earlier patron rules · ':''}${s.target!==A.TARGET?'Goal '+s.target+' · ':''}${text}</div>
       <div class="recGoals">${options}</div>
       <div class="recCards">${marketHeaders}${join([2,1,0],t=>join(s.rows[t],c=>card(c,false)))}</div>
       <div class="recBank">Bank ${price(s.bank)}</div>
@@ -2008,12 +2030,14 @@
     for(const part of table.querySelectorAll('header,main section'))part.replaceChildren();
     $('#announce').textContent='';
     const running=state && !state.over;
-    const friends=action=>`/silro/play/?action=${action}${window.webkit?.messageHandlers?.haptic?'':'#practice'}`;
     // Browsing the fan never shuffles or reads a live deck.
     const cards=[[3,4],[5,2],[0,1],[15,3],[63,0]];
     practiceMenu.innerHTML=`<div class="menuTools">
         <button type="button" data-do="matches" title="Match history" aria-label="Match history">${icon('time')}</button>
         <button type="button" data-do="rules" title="How to play" aria-label="How to play">${icon('help')}</button>
+        <button type="button" class="menuCosts" data-do="newcosts" role="switch" aria-label="New card costs" aria-checked="${newCosts}" title="New prices and points. Same rules.">
+          <span>New card costs</span><span class="compactLabel">New costs</span><span class="switch" aria-hidden="true">${newCosts?'On':'Off'}</span>
+        </button>
         ${lang.select()}
       </div>
       <div class="menuContent">
@@ -2022,7 +2046,7 @@
           `<span class="menuCard">${Art.place(art)}<i>${gem(good)}</i></span>`)}</div>
         <div class="menuChoices">
           <div class="menuActions">
-            ${running?button('resume',icon('play')+'<span>Continue</span><small>Round '+state.round+'</small>','menuPrimary')+
+            ${running?button('resume',icon('play')+'<span>Continue</span><small>Round '+state.round+costBadge(state.rules)+'</small>','menuPrimary')+
               `<button type="button" data-do="discard-game" class="discardGame" aria-label="Discard game" title="Discard game">${icon('trash')}</button>`:''}
             ${button('new',icon('plus')+'Start new game',running?'menuSecondary':'menuPrimary')}
             <div class="quickGame" role="group" aria-label="Quick game">
@@ -2084,7 +2108,7 @@
     }
     const scroll=sheet.querySelector('.gameOptions')?.scrollTop || 0;
     modal('New game',`<div class="gameOptions">
-      <div class="setupLink">${smallTitle('Players')}${lang.select()}</div>
+      <div class="setupLink">${smallTitle('Players')}${newCosts?costBadge(A.CROSSROADS):''}${lang.select()}</div>
       <div class="seg">${join([2,3,4],n=>button('players '+n,n+' players',players===n?'picked':''))}</div>
       ${players>2?`<div class="botSwitch" role="group" aria-label="Play against">
         <button type="button" data-do="allbots" aria-pressed="${!lineup}">All bots</button>
@@ -2112,7 +2136,7 @@
     const winner=state.winner;
     const title=winner===-1?(state.winners.length===state.players.length?'A draw':state.winners.map(names).join(' & ')+' tie'):winner===view()&&(!local()||online)?'You won!':names(winner)+' wins';
     const high=Math.max(...state.players.map(p=>p.score));
-    modal(title,`<p>Round ${state.round} · ${state.players.filter(p=>p.score===high).length>1?'Ties favor fewer purchased cards.':'Final scores'}</p>
+    modal(title,`<p>Round ${state.round} · ${state.players.filter(p=>p.score===high).length>1?'Ties favor fewer purchased cards.':'Final scores'}${costBadge(state.rules)}</p>
       ${join(state.players,(p,i)=>line(names(i)+' · '+count(p.bought.length,'card')+' · '+count(p.charters.length,'patron'),award(p.score)))}
       ${resultInsights()}
       ${online?'<section aria-live="polite" class="rematch">'+rematchControls()+'</section>':
@@ -2179,6 +2203,7 @@
       case 'close': close(); break;
       case 'phase': phaseGuide(); break;
       case 'settings': boardSettings();break;
+      case 'newcosts': toggleCosts(b);break;
       case 'highlights':
         applyHighlights(!highlightsOn);
         try { localStorage.setItem(highlightKey,highlightsOn?'on':'off'); } catch {}
@@ -2381,7 +2406,10 @@
       case 'start': quickDefaults=null;
         if(settings.level!=='local') setCoach(settings.coach);
         start(settings.level,settings.players,settings.first,settings.botLevels);break;
-      case 'again': if(online) online.send('again',true); else start(mode,state.players.length,undefined,botLevels);break;
+      case 'again':
+        if(online) online.send('again',true);
+        else start(mode,state.players.length,undefined,botLevels,state.rules===A.CROSSROADS?A.CROSSROADS:A.RULES);
+        break;
       case 'cancelAgain': online.send('again',false);break;
       case 'room': roomMenu();break;
       case 'makehost':

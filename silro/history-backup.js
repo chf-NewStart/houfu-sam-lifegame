@@ -18,7 +18,8 @@
     check(m && Object.keys(m).every(key => fields.includes(key)));
     const {count = 2, rules = 1, mode, botLevels, names, mySeat, actions} = m;
     check(Number.isInteger(m.seed) && m.seed >= 0 && m.seed < 2 ** 32);
-    check(Number.isInteger(m.first) && Number.isInteger(rules) && rules >= 1 && rules <= game.RULES);
+    check(Number.isInteger(m.first) && Number.isInteger(rules) && rules >= 1 &&
+      (rules <= game.RULES || rules === game.CROSSROADS));
     check(Number.isInteger(m.date) && m.date >= 0 && m.date <= 8640000000000000);
     check(m.starred === undefined || typeof m.starred === 'boolean');
     check(mode === 'local' || bots.includes(mode));

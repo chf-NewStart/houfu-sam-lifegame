@@ -77,6 +77,14 @@
 }
 #lobby .roomBody .roomTabs button{margin:0;min-height:44px;font-size:15px;color:#b9cbd9}
 #lobby .roomTabs button[aria-pressed=true]{color:var(--gold);box-shadow:inset 0 1px #c6e6ff18;background:#223e53}
+#lobby .roomBody .roomDeck{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;
+  margin-top:6px;padding:6px 4px;border:0;font-size:15px;text-align:start
+}
+#lobby .roomDeck .switch{flex:none}
+#lobby .roomDeck small{font-weight:500;line-height:1.35}
+#lobby .roomDeck+.roomSeats{margin-top:2px}
+#lobby[data-stage=waiting]{padding-block:clamp(12px,2dvh,28px)}
 #lobby .codeLabel{margin-top:18px}
 #lobby .digitRow{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
 #lobby .digitRow span{

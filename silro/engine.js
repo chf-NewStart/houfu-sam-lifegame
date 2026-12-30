@@ -4,6 +4,8 @@
 
   const TARGET = 15;
   const RULES = 6;
+  // The deck is part of the deal, never a switch on an in-progress board.
+  const CROSSROADS = 7;
   const LIMIT = 10;
   const GOLD = 5;
   const zero = () => [0, 0, 0, 0, 0, 0];
@@ -102,6 +104,23 @@
     ]
   ];
 
+  // Each row starts with the reward, then a price relative to the discount
+  // it gives. Rotate once for each trading good to distribute demand equally.
+  // Every purchase needs at least two kinds of goods before discounts.
+  const crossroads = [
+    [
+      [0, 1,2,0,0,0], [0, 2,0,0,1,0], [0, 1,1,0,2,0], [0, 0,0,1,1,2],
+      [0, 1,0,2,1,0], [0, 0,0,1,0,3], [1, 2,0,0,0,4], [1, 0,1,3,0,3]
+    ],
+    [
+      [1, 0,0,4,3,0], [1, 2,1,2,0,2], [2, 0,4,0,0,4],
+      [2, 2,1,3,0,3], [2, 0,3,0,4,2], [3, 2,0,0,2,6]
+    ],
+    [
+      [3, 0,4,2,5,0], [4, 2,0,6,0,4], [4, 0,5,0,3,5], [5, 3,4,4,3,0]
+    ]
+  ];
+
   // Deal one of each family. Keep the original family indexes and shuffle
   // order so earlier games can be reviewed with their original portraits.
   const routes = [
@@ -138,13 +157,13 @@
 
     const decks = designs.map((patterns, level) => {
       const cards = [];
-      const prices = rules >= 6 ? tablePrices[level] : rules >= 5 ? practicePrices[level] :
+      const prices = rules === CROSSROADS ? crossroads[level] : rules >= 6 ? tablePrices[level] : rules >= 5 ? practicePrices[level] :
         level === 2 && rules >= 4 ? tierThree : patterns;
       prices.forEach(([points, ...price], pattern) => {
         for (let bonus = 0; bonus < 5; bonus++) {
           cards.push({
             id: 'p' + level + pattern + bonus, tier: level + 1,
-            bonus, points, cost: rules >= 6 ? Array.from(price[bonus], Number) : rotate(price, bonus),
+            bonus, points, cost: prices === tablePrices[level] ? Array.from(price[bonus], Number) : rotate(price, bonus),
             art: artwork[level][5*pattern + bonus]
           });
         }
@@ -426,7 +445,7 @@
     return next;
   }
 
-  const api = {TARGET, RULES, create, payment, moves, discards, apply, eligiblePatrons};
+  const api = {TARGET, RULES, CROSSROADS, create, payment, moves, discards, apply, eligiblePatrons};
   root.SilRo = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

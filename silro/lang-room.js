@@ -2,6 +2,7 @@
 (() => {
   const rows={};
   for (const line of `
+Invalid deck.|请选择有效的牌组。|دستهٔ کارت نامعتبر است.|مجموعة بطاقات غير صالحة.|สำรับไพ่ไม่ถูกต้อง|Baraja no válida.|Geçersiz deste.
 Sit here|坐这里|اینجا بنشین|اجلس هنا|นั่งตรงนี้|Sentarme aquí|Buraya otur
 Make host|设为房主|میزبان کن|تعيين مضيف|ตั้งเป็นเจ้าห้อง|Hacer anfitrión|Oda sahibi yap
 Make this player the host?|将房主交给这位玩家吗？|این بازیکن میزبان شود؟|تعيين هذا اللاعب مضيفًا؟|ให้ผู้เล่นนี้เป็นเจ้าห้องไหม|¿Hacer anfitrión a este jugador?|Bu oyuncu oda sahibi olsun mu?

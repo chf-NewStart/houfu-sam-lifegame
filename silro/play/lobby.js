@@ -14,7 +14,16 @@
       class="${style}" ${disabled?'disabled':''}>${content}</button>`;
 
   const portraitButton=id=>`<button type="button" class="roomFace changePortrait" aria-label="Choose a portrait">${face(id)}</button>`;
-  function entry({stage,byCode,tabs}) {
+  function deckChoice(rules,editable,explain=false) {
+    const on=rules===SilRo.CROSSROADS;
+    const value=`<span class="switch">${on?'On':'Off'}</span>`;
+    if(!editable)return `<div class="roomDeck${on?' on':''}" role="status"><b>New card costs</b>${value}</div>`;
+    const help=explain?'<small id="roomDeckHelp">New prices and points. Same rules.</small>':'';
+    return `<button type="button" class="roomDeck coachSwitch" data-room-action="deck" role="switch"
+      aria-checked="${on}" aria-labelledby="roomDeckLabel"${explain?' aria-describedby="roomDeckHelp"':''}>
+      <span><b id="roomDeckLabel">New card costs</b>${help}</span>${value}</button>`;
+  }
+  function entry({stage,byCode,tabs,rules}) {
     const joining=stage==='join';
     const caption=tabs?'Play with friends':byCode?'Join room':joining?'You’re invited':'Create room';
     const roomTabs=tabs?`<div class="roomTabs">
@@ -36,7 +45,7 @@
           <input id="guestName" name="nickname" enterkeyhint="${byCode?'next':'go'}" type="text" required dir="auto"
             autocomplete="nickname" autocorrect="off" spellcheck="false" placeholder="Up to 12 characters">
         </div>
-        ${digits}${feedback}
+        ${joining?digits:deckChoice(rules,true,true)}${feedback}
         ${joining?button('join','Join room'):button('create','Create room')}
       </form>
       <p class="roomHint" id="codeHelp">${byCode?'Ask your host for the four-digit code.':joining?'No account needed.':'You’ll get a four-digit code to share.'}</p>`;
@@ -111,7 +120,7 @@
     });
   });
 
-  function waiting({seat,host:owner=0,names,bots=[],levels:bySeat,chairs,portraits,code}) {
+  function waiting({seat,host:owner=0,names,bots=[],levels:bySeat,chairs,portraits,code,rules}) {
     const humans=names.length-bots.length;
     const host=seat===owner, full=names.length===4, ready=humans>=2;
     const faces=portraits||seatPortraits(names.length,bots,[],bySeat);
@@ -145,6 +154,7 @@
     return `${title(ready?'Your table':'Waiting for friends')}
       <p class="roomMeta" role="status">${names.length} of 4 seats filled <span>·</span> Random first turn</p>
       ${invite}${feedback}
+      ${deckChoice(rules,host)}
       <ul class="roomSeats" aria-label="Players">${rows}</ul>
       ${host?button('start','Start game','roomPrimary',!ready):'<p class="roomWait">Waiting for the host to start…</p>'}
       <div class="roomExits">${!host||ready?button('depart','Leave room','roomText'):''}
@@ -244,6 +254,7 @@
       if(target?.type!=='button' || target.disabled || model.busy)return;
       const action=target.dataset.roomAction;
       if(action==='add-bot')dispatch('bots',[...bots,'standard'],{chair:Number(target.dataset.chair)});
+      else if(action==='deck')dispatch('deck',model.rules===SilRo.CROSSROADS?SilRo.RULES:SilRo.CROSSROADS);
       else if(action==='remove-bot')dispatch('bots',bots.filter((_,i)=>i!==Number(target.dataset.index)),{remove:Number(target.dataset.seat)});
       else if(action==='host')dispatch('host',Number(target.dataset.seat));
       else if(action==='sit')dispatch('sit',Number(target.dataset.chair));
