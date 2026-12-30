@@ -30,7 +30,8 @@ Skip|跳过|رد|تخطّ|ข้าม|Omitir|Geç
 History|记录|تاریخچه|السجل|ประวัติ|Historial|Geçmiş
 Move history|行动记录|تاریخچهٔ حرکت‌ها|سجل الحركات|ประวัติการเล่น|Historial de jugadas|Hamle geçmişi
 Practice hints|练习提示|راهنمای تمرین|تلميحات التدريب|คำใบ้ฝึกเล่น|Pistas de práctica|Alıştırma ipuçları
-Questions first. Tap Hint for a move.|先思考。点“提示”看走法。|اول سؤال. برای دیدن حرکت «راهنما» را بزن.|فكّر أولًا. اضغط «تلميح» لرؤية حركة.|คิดก่อน กดคำใบ้เพื่อดูวิธีเล่น|Primero piensa. Pulsa Pista para ver una jugada.|Önce düşün. Bir hamle görmek için İpucu’na dokun.
+Show practice questions and a Hint shortcut.|显示练习问题和顶部提示按钮。|نمایش پرسش‌های تمرینی و میان‌بر راهنما.|عرض أسئلة التدريب واختصار التلميح.|แสดงคำถามฝึกเล่นและปุ่มลัดคำใบ้|Muestra preguntas de práctica y un acceso a Pista.|Alıştırma sorularını ve ipucu kısayolunu göster.
+Get a hint|获取提示|راهنمایی بگیر|احصل على تلميح|ขอคำใบ้|Pedir una pista|İpucu al
 Turn on practice hints|开启练习提示|فعال‌کردن راهنمای تمرین|تفعيل تلميحات التدريب|เปิดคำใบ้ฝึกเล่น|Activar pistas de práctica|Alıştırma ipuçlarını aç
 Turn off practice hints|关闭练习提示|بستن راهنمای تمرین|إيقاف تلميحات التدريب|ปิดคำใบ้ฝึกเล่น|Desactivar pistas de práctica|Alıştırma ipuçlarını kapat
 Turn on coach|开启教练|فعال‌کردن مربی|تفعيل المدرب|เปิดโค้ช|Activar entrenador|Koçu aç

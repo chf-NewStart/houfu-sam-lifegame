@@ -15,13 +15,36 @@ header h1:has(.menuBack){flex:none;padding-left:clamp(3px,1vw,12px)}
 /* Use the same toolbar in both games. Keep the globe at the right edge
    even on portrait tablets, where the board has a capped width. */
 header nav .navBtn{min-width:40px}
+header nav .hint:not(.coaching){display:none}
+@media(min-width:761px){
+  header nav{gap:clamp(4px,.55vw,10px)}
+  header nav .navBtn{min-width:44px;min-height:44px}
+  header nav .navBtn .ico{font-size:21px}
+  header nav .navBtn[data-do=sound]{position:relative;margin-left:17px}
+  header nav .navBtn[data-do=sound]::before{
+    content:'';position:absolute;left:-13px;width:1px;height:24px;top:50%;
+    transform:translateY(-50%);background:#eec7834a
+  }
+  header nav .navBtn:is([data-do=rules],[data-do=sound],[data-do=settings]){padding-inline:0}
+}
+@media(min-width:1081px) and (min-aspect-ratio:1/1){
+  header nav .navBtn:is([data-do=matches],[data-do=undo],[data-do=hint]){padding-inline:9px}
+}
+.boardSettings .getHint{
+  display:flex;align-items:center;gap:10px;color:var(--gold);padding:0 13px;
+  background:#e4bd710e;border:1px solid #eec78352;min-height:48px;
+  border-radius:12px;font-weight:650;font-size:15px
+}
+.boardSettings .getHint .ico:last-child{margin-inline-start:auto;font-size:16px}
+.boardSettings .getHint .ico:first-child{font-size:21px}
+:root[dir=rtl] .getHint .ico:last-child{transform:scaleX(-1)}
+.boardSettings .getHint+.coachSwitch{border-top:0}
 @media(max-width:1080px),(max-aspect-ratio:9/10){
   header .round span:last-child{display:none}
   nav .navBtn span{display:none}
 }
-@media(max-width:1200px){
+@media(max-width:760px){
   header nav{gap:clamp(3px,1vw,12px)}
-  header nav .navBtn:is([data-do="matches"],[data-do="settings"]) span{display:none}
 }
 @media(max-width:820px){
   header h1:has(.menuBack){letter-spacing:.02em}
@@ -200,17 +223,23 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
   position:relative;isolation:isolate;font:650 clamp(16px,4.5vw,18px)/1.18 var(--display);
   transition:transform .16s,filter .16s,box-shadow .16s;
 }
-#practiceMenu .menuActions>:is(.quickGame,.friendLink){
+#practiceMenu .menuActions>:is(.quickGame,.friendChoices){
   background:linear-gradient(90deg,#03081433,#030919d4 31% 69%,#03081433),
     var(--ground,#123c57) url(market.webp) center var(--row,1%) / 100% 420% no-repeat;
   color:#fff8e7;border:1px solid var(--rim,#76bad4);
   text-shadow:0 1px 3px #000,0 0 7px #030816;
   box-shadow:inset 0 1px 1px #fff5,inset 0 -2px 4px #0005,0 3px 0 #020c16,0 6px 12px #0004
 }
-.menuActions .quickGame{
-  --row:99%;--rim:#df9963;--ground:#732218;
-  flex-direction:column;gap:5px;padding:6px
+.menuActions :is(.quickGame,.friendChoices){flex-direction:column;gap:5px;padding:6px}
+.menuActions .quickGame{--row:99%;--rim:#df9963;--ground:#732218}
+.friendChoices .quickSizes{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.friendChoices .quickTitle .ico{font-size:1.25em}
+.friendChoices .friendLink{
+  display:grid;place-items:center;color:var(--cream);
+  background:linear-gradient(#315c7d,#173954 52%,#10283f) padding-box,var(--metal-rim) border-box;
+  text-shadow:0 1px 2px #011b30
 }
+.friendChoices .friendLink:before{border-color:#b1d8e43b}
 .quickTitle{display:flex;align-items:center;gap:7px}
 .quickTitle .botFace{width:1.25em}
 .quickSizes{display:grid;grid-template-columns:repeat(3,1fr);width:100%;gap:5px;container-type:inline-size}
@@ -290,6 +319,13 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
   .menuContent{padding-block:4px;--menu-gap:7px}
   .menuFan{font-size:min(20vw,clamp(40px,27dvh - 86px,110px))}
 }
+@media(max-height:625px) and (max-width:529px){
+  #practiceMenu .menuFan{font-size:clamp(36px,26dvh - 96px,63px)}
+  #practiceMenu:has([data-do=resume]) .menuFan{font-size:clamp(30px,27dvh - 112px,66px)}
+  #practiceMenu{padding-block:calc(var(--loom) + 4px)}
+  #practiceMenu .menuContent{--menu-gap:6px}
+  #practiceMenu .menuContent h1{font-size:40px}
+}
 /* Short landscape windows need two columns to keep every action in reach. */
 @media(min-width:530px) and (max-height:569px),
       (min-width:530px) and (max-width:699px) and (max-height:700px),
@@ -313,7 +349,7 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
 }
 :root:lang(zh) #menuTitle [data-brand]{font-size:1.21em;letter-spacing:.06em;margin-right:-.06em}
 :root:lang(zh) #lobby .roomBrand [data-brand]{font-size:1.14em}
-:root:lang(zh) #practiceMenu .menuActions>:is(button,a,.quickGame){
+:root:lang(zh) #practiceMenu .menuActions>:is(button,a,.quickGame,.friendChoices){
   font:400 clamp(18px,5vw,21px)/1.12 SilkBrush,Alegreya,"Kaiti SC",serif;
   letter-spacing:.045em
 }
@@ -351,7 +387,7 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
   #practiceMenu .menuCard:nth-child(2){--x:-62%}
   #practiceMenu .menuCard:nth-child(4){--x:62%}
   #practiceMenu .menuCard:nth-child(5){--x:119%}
-  #practiceMenu .menuActions>:is(.quickGame,.friendLink){background-size:auto,auto 420%}
+  #practiceMenu .menuActions>:is(.quickGame,.friendChoices){background-size:auto,auto 420%}
   #practiceMenu .menuChoices{width:var(--tray)}
   #practiceMenu .menuActions{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--action-gap);position:relative}
   #practiceMenu .menuActions>*{min-width:0;grid-column:auto;border-radius:14px;font-size:var(--label)}
@@ -359,19 +395,17 @@ body .shell[hidden],#practiceMenu[hidden],body:not(:has(#lobby)) .shell:not([dat
     grid-column:1/-1;width:81%;justify-self:center;min-height:clamp(54px,8.6dvh,80px);
     padding-inline:7%;margin-bottom:clamp(6px,1.25dvh,14px);font-size:calc(var(--label)*1.19)
   }
-  #practiceMenu .menuActions .quickGame{gap:7px;padding:8px}
+  #practiceMenu .menuActions :is(.quickGame,.friendChoices){gap:7px;padding:8px}
   #practiceMenu .quickSizes{gap:7px}
   #practiceMenu .quickChoice{min-height:var(--key);font-size:clamp(14px,5.5cqw,18px)}
   :root:lang(ar) #practiceMenu .quickChoice{font-size:clamp(13px,5.35cqw,18px)}
-  #practiceMenu .friendLink{gap:.48em}
-  #practiceMenu .friendLink .ico{font-size:1.24em}
   #practiceMenu .menuActions [data-do=resume]{grid-column:1/-1;min-height:var(--key);
     width:calc(81% - var(--key) - 10px);margin-inline-start:9.5%}
   #practiceMenu .menuActions .discardGame{position:absolute;inset-inline-end:9.5%;top:0;
     width:var(--key);height:var(--key);border-radius:13px}
   .menuFoot a{font-size:clamp(15px,2dvh,18px);padding-inline:18px}
   .menuFoot:before,.menuFoot:after{width:47px}
-  :root:lang(zh) #practiceMenu .menuActions>:is(button,a,.quickGame){font-size:calc(var(--label)*1.1)}
+  :root:lang(zh) #practiceMenu .menuActions>:is(button,a,.quickGame,.friendChoices){font-size:calc(var(--label)*1.1)}
   :root:lang(zh) #practiceMenu .menuActions [data-do=new]{font-size:calc(var(--label)*1.32)}
 }
 

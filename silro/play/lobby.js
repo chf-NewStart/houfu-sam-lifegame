@@ -14,19 +14,67 @@
       class="${style}" ${disabled?'disabled':''}>${content}</button>`;
 
   const portraitButton=id=>`<button type="button" class="roomFace changePortrait" aria-label="Choose a portrait">${face(id)}</button>`;
-  function entry(joining) {
-    return `${fan}${title(joining?'You’re invited':'Play with friends')}
+  function entry({stage,byCode,tabs}) {
+    const joining=stage==='join';
+    const caption=tabs?'Play with friends':byCode?'Join room':joining?'You’re invited':'Create room';
+    const roomTabs=tabs?`<div class="roomTabs">
+      <button type="button" data-room-action="setup" aria-pressed="${!joining}">Create room</button>
+      <button type="button" data-room-action="code-entry" aria-pressed="${joining}">Join room</button>
+    </div>`:'';
+    const digits=byCode?`<label for="roomCode" class="codeLabel">Room code</label>
+      <div class="digitRow" dir="ltr">
+        <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        <input id="roomCode" type="text" dir="ltr" inputmode="numeric" autocomplete="off"
+          enterkeyhint="go" required pattern="[0-9]{4}" aria-describedby="codeHelp">
+      </div>`:'';
+    return `${fan}${title(caption)}
       <p class="roomMeta">2–4 players <span>·</span> Random first turn</p>
+      ${roomTabs}
       <form novalidate>
         <label for="guestName">Your nickname</label>
         <div class="nameEntry">${portraitButton(SilRoAvatar.preference??(joining?17:15))}
-          <input id="guestName" name="nickname" enterkeyhint="go" type="text" required dir="auto"
+          <input id="guestName" name="nickname" enterkeyhint="${byCode?'next':'go'}" type="text" required dir="auto"
             autocomplete="nickname" autocorrect="off" spellcheck="false" placeholder="Up to 12 characters">
         </div>
-        ${feedback}
+        ${digits}${feedback}
         ${joining?button('join','Join room'):button('create','Create room')}
       </form>
-      <p class="roomHint">${joining?'No account needed.':'Send the invite link to up to three friends.'}</p>`;
+      <p class="roomHint" id="codeHelp">${byCode?'Ask your host for the four-digit code.':joining?'No account needed.':'You’ll get a four-digit code to share.'}</p>`;
+  }
+
+  // One real field keeps paste, numeric keyboards, leading zeros and screen
+  // readers working together. The four boxes only mirror its current value.
+  function bindCode(field,initial,clearError) {
+    const boxes=field.parentElement.querySelectorAll('span');
+    function show(){
+      const at=field.selectionStart;
+      boxes.forEach((box,i)=>{
+        box.textContent=field.value[i]||'';
+        box.classList.toggle('next',i===Math.min(at,3));
+      });
+    }
+    field.value=initial;
+    field.onfocus=field.onselect=field.onkeyup=show;
+    field.oninput=()=>{
+      const digits=field.value.normalize('NFKC')
+        .replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632))
+        .replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776))
+        .replace(/[๐-๙]/g,c=>String(c.charCodeAt(0)-3664))
+        .replace(/[^0-9]/g,'').slice(0,4);
+      if(digits!==field.value)field.value=digits;
+      show();clearError();
+    };
+    field.onclick=e=>{
+      const selected=Array.from(boxes).findIndex(box=>e.clientX<=box.getBoundingClientRect().right);
+      const pos=selected<0?field.value.length:Math.min(selected,field.value.length);
+      field.setSelectionRange(pos,pos+1);
+      show();
+    };
+    field.onpaste=e=>{
+      const value=e.clipboardData?.getData('text');
+      if(value && value.length>=4){e.preventDefault();field.value=value;field.oninput()}
+    };
+    show();
   }
 
   const levels={easy:'Easy',standard:'Standard',expert:'Expert',coach:'Jiedushi',shah:'Shah'};
@@ -56,7 +104,7 @@
     });
   });
 
-  function waiting({seat,names,bots=[],portraits}) {
+  function waiting({seat,names,bots=[],portraits,code}) {
     const humans=names.length-bots.length;
     const host=seat===0, full=names.length===4, ready=humans>=2;
     const faces=portraits||seatPortraits(names.length,bots);
@@ -72,23 +120,24 @@
         <bdi class="roomName"></bdi>${seat===index?'<span class="roomYou">You</span>':''}
         ${index===0?'<span class="roomHost">Host</span>':''}</li>`;
     }).join('');
+    const codeButton=typeof code==='string' && /^[0-9]{4}$/.test(code)?
+      button('copy-code',`<span class="caption">Room code</span><strong translate="no" dir="ltr">${code}</strong>${icon('copy')}<span class="sr">Copy code</span>`,'inviteCode'):'';
     const invite = full ? '<p class="roomHint">All four seats are taken.</p>' :
-      `<div class="roomActions">${button('share',shareIcon+'Share invite',ready?'roomSecondary':'roomPrimary')}
-        ${button('copy',icon('copy')+'Copy link','roomSecondary')}</div>
-       <p class="roomHint">${!ready && bots.length?'Invite at least one friend.':'Anyone with the link can join until the game starts.'}</p>`;
+      `${codeButton}<div class="roomActions">${button('share',shareIcon+'Share invite','roomLink')}
+        ${button('copy',icon('copy')+'Copy link','roomLink')}</div>
+        ${!ready && bots.length?'<p class="roomHint">Invite at least one friend.</p>':''}`;
     return `${title(ready?'Your table':'Waiting for friends')}
       <p class="roomMeta" role="status">${names.length} of 4 seats filled <span>·</span> Random first turn</p>
-      <ul class="roomSeats" aria-label="Players">${chairs}</ul>
       ${invite}${feedback}
+      <ul class="roomSeats" aria-label="Players">${chairs}</ul>
       ${host?button('start','Start game','roomPrimary',!ready):'<p class="roomWait">Waiting for the host to start…</p>'}
       ${button('leave',host?'Close room':'Leave room','roomText')}`;
   }
 
   function content(model) {
     switch(model.stage) {
-      case 'home': return fan+title('Play with friends')+button('setup','Create a room')+
-        '<p class="roomHint">To join a table, open your friend’s invite link.</p>';
-      case 'create': case 'join': return entry(model.stage==='join');
+      case 'home': return fan+title('Play with friends')+button('setup','Create room')+button('code-entry','Join room','roomSecondary');
+      case 'create': case 'join': return entry(model);
       case 'waiting': return waiting(model);
       case 'closed': return title(model.error?'Can’t join this table':'Room closed')+feedback+button('home','Back to home');
       case 'error': return title('Couldn’t open room')+feedback+button('retry','Try again')+button('home','Back to home','roomText');
@@ -99,6 +148,7 @@
   function render(model,dispatch) {
     const root=document.getElementById('lobby');
     const previous=root.querySelector('#guestName');
+    const previousCode=root.querySelector('#roomCode')?.value||'';
     const sameForm=previous && root.dataset.stage===model.stage;
     const returnFocus=sameForm && previous===document.activeElement && !model.busy;
     root.dataset.stage=model.stage;
@@ -113,6 +163,7 @@
       fanShown=true;
     }
     const input=root.querySelector('#guestName');
+    const code=root.querySelector('#roomCode');
     const edit=root.querySelector('.changePortrait');
     if(edit)edit.onclick=()=>{
       const seat=model.seat, current=input?SilRoAvatar.preference??(model.stage==='join'?17:15):model.portraits[seat];
@@ -137,6 +188,10 @@
         input.setSelectionRange(previous.selectionStart,previous.selectionEnd);
       }
       input.oninput=()=>message('');
+      if(code){
+        bindCode(code,previousCode,()=>message(''));
+        input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();code.focus()}};
+      }
     }
     root.querySelectorAll('.roomName').forEach((label,i)=>{
       const name=model.names[i];
@@ -153,7 +208,12 @@
         input.focus();
         return;
       }
-      dispatch(model.stage,name);
+      if(code && !/^[0-9]{4}$/.test(code.value)){
+        message('Enter all four digits.',true);
+        code.focus();
+        return;
+      }
+      dispatch(model.stage,name,code?.value);
     };
     const bots=model.bots||[];
     root.onchange=event=>{

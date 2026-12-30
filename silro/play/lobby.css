@@ -12,18 +12,14 @@
   position:absolute;inset-inline-start:-5px;gap:0;width:auto;padding-inline-end:8px;
   min-height:44px;margin:0;color:#f3d59d;font-size:16px;font-weight:600
 }
-#lobby .roomBack+.roomBrand{padding-inline:68px}
+#lobby .roomBar .caravanMark{width:34px;height:34px;mix-blend-mode:lighten}
 #lobby .roomBrand{
   display:flex;align-items:center;justify-content:center;gap:10px;color:#f8d99e;
   font:500 24px/1 var(--serif);letter-spacing:.055em
 }
-#lobby .roomBrand::before,#lobby .roomBrand::after{
-  content:'';height:1px;background:var(--gold);opacity:.35;flex:1
-}
-#lobby .roomBrand .compass{font-size:1.35em}
 #lobby .roomFan{
   display:flex;align-items:center;justify-content:center;
-  font-size:min(11vw,6.3dvh,50px);height:3.8em;margin:0 auto .68em
+  font-size:min(10vw,5.65dvh,46px);height:3.8em;margin:0 auto .56em
 }
 #lobby .roomCard{
   position:relative;isolation:isolate;overflow:hidden;border-radius:.22em;
@@ -56,8 +52,9 @@
 #lobby .roomTitle{font:500 clamp(28px,8.8vw,40px)/1.15 var(--serif);color:var(--cream)}
 #lobby .roomMeta{font-size:15px;color:#c5d4df;margin-top:8px}
 #lobby .roomMeta span{color:var(--gold);margin-inline:4px}
-#lobby form{margin-top:clamp(23px,4dvh,37px);text-align:left}
-#lobby form label{display:block;font-weight:650;margin-bottom:7px}
+#lobby form{margin-top:clamp(18px,3dvh,29px);text-align:start}
+#lobby form label{display:block;font-weight:650;font-size:15px;margin-bottom:7px}
+#lobby .roomBody .nameEntry{gap:14px}
 #lobby input{
   appearance:none;display:block;width:100%;background:var(--sea);border:1px solid #627385;
   font:inherit;font-size:17px;border-radius:10px;padding:0 15px;min-height:52px;
@@ -74,6 +71,24 @@
 #lobby button .ico{font-size:19px}
 #lobby .roomPrimary{background:var(--gold);color:#261b0d}
 #lobby .roomSecondary{border:1px solid #eaca8373;color:#f6d492;background:#27303a}
+#lobby .roomBody .roomTabs{
+  margin-top:20px;display:flex;gap:4px;padding:3px;background:#071626;
+  border-radius:13px;border:1px solid var(--line)
+}
+#lobby .roomBody .roomTabs button{margin:0;min-height:44px;font-size:15px;color:#b9cbd9}
+#lobby .roomTabs button[aria-pressed=true]{color:var(--gold);box-shadow:inset 0 1px #c6e6ff18;background:#223e53}
+#lobby .codeLabel{margin-top:18px}
+#lobby .digitRow{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+#lobby .digitRow span{
+  display:grid;place-items:center;font:650 30px/1 DM,sans-serif;font-variant-numeric:tabular-nums;
+  height:clamp(50px,7.4dvh,64px);color:var(--cream);background:var(--sea);border:1px solid #627385;border-radius:11px
+}
+#lobby .digitRow span:empty::before{content:'';width:13px;height:2px;background:#72899a;border-radius:2px}
+#lobby .digitRow:focus-within span.next{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+#lobby .digitRow input{
+  position:absolute;inset:0;height:100%;color:transparent;caret-color:transparent;min-height:0;
+  outline:none;background:none;border:0;opacity:.01
+}
 #lobby .roomText{min-height:44px;font-size:15px;font-weight:550;color:#c3cfdf;margin-top:6px}
 #lobby .roomHint{color:#b4c4d6;margin-top:12px;font-size:14px;text-wrap:balance}
 #lobby .roomFeedback:not(:empty){
@@ -81,7 +96,7 @@
   overflow-wrap:anywhere
 }
 #lobby .roomFeedback.roomError{color:#ffb4a9}
-#lobby .roomSeats{padding:0;list-style:none;border-top:1px solid var(--line);margin:clamp(16px,3.5dvh,32px) 0 0}
+#lobby .roomSeats{padding:0;list-style:none;border-top:1px solid var(--line);margin:10px 0 0}
 #lobby .roomSeats li{
   display:flex;align-items:center;min-height:clamp(52px,8dvh,68px);gap:12px;
   border-bottom:1px solid var(--line);padding-inline:4px;text-align:start
@@ -112,14 +127,30 @@
 }
 #lobby .roomDifficulty select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #lobby .roomDifficulty .ico{position:absolute;inset-inline-end:8px;transform:rotate(90deg)}
-#lobby .roomActions{display:flex;gap:10px;margin-top:clamp(16px,3.5dvh,32px)}
-#lobby .roomActions button{margin-top:0;flex:1}
+#lobby .roomBody .inviteCode{
+  border-radius:16px;border:1px solid #d9ba7b80;position:relative;
+  background:radial-gradient(ellipse at 50% 0%,#274457,#162b3d 90%);
+  min-height:clamp(78px,11dvh,98px);display:grid;gap:3px;place-content:center;margin:20px auto 0;color:var(--cream)
+}
+#lobby .inviteCode .caption{color:#f3d498;font-size:14px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:10px}
+#lobby .inviteCode .caption:before,#lobby .inviteCode .caption:after{content:'';height:1px;width:22px;background:#f4ca7c60}
+#lobby .inviteCode strong{display:block;text-indent:.2em;font:650 clamp(32px,4.7dvh,39px)/1.22 DM,sans-serif;letter-spacing:.2em;font-variant-numeric:tabular-nums}
+#lobby .inviteCode .ico{position:absolute;inset-inline-end:17px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:20px}
+#lobby .roomActions{display:flex;gap:10px;margin-top:4px}
+#lobby .roomActions .roomLink{margin:0;flex:1;min-height:44px;color:#efcc91;font-size:15px;font-weight:600;gap:6px}
 #lobby .roomWait{margin-top:16px;min-height:48px;display:grid;place-items:center;color:var(--cream)}
+/* Keep secondary navigation in reach below the code field. */
+#lobby[data-stage=join]{padding-block:clamp(12px,2dvh,28px)}
+#lobby .roomBody>.roomText:has(+.practiceLink),#lobby .roomBody>.roomText+.practiceLink{
+  display:inline-flex;width:auto;max-width:50%;padding-inline:12px;vertical-align:middle;
+  margin:4px 0 0;overflow-wrap:anywhere
+}
 @media(hover:hover){
   #lobby button:enabled:hover{filter:brightness(1.12)}
 }
 @media(max-width:370px){
-  #lobby .roomBack+.roomBrand::before,#lobby .roomBack+.roomBrand::after{display:none}
+  #lobby .roomBody .roomBrand{font-size:20px;gap:6px}
+  #lobby .roomBar .caravanMark{width:27px;height:27px}
   #lobby .roomMeta,#lobby .roomActions button{font-size:14px}
   #lobby .roomSeats li{gap:7px;padding-inline:0}
 }
@@ -128,10 +159,14 @@
   #lobby .roomBar{margin-bottom:9px}
   #lobby .roomBrand{font-size:21px}
   #lobby .roomMeta,#lobby .roomHint{margin-top:6px}
-  #lobby .roomActions,#lobby .roomSeats,#lobby button:not(.roomText){margin-top:12px}
-  #lobby .roomActions button:not(.roomText){margin-top:0}
+  #lobby .roomBody .inviteCode,#lobby .roomBody .roomTabs,#lobby form,#lobby .codeLabel,
+  #lobby .roomBody .roomPrimary{margin-top:12px}
+  #lobby .roomFan{font-size:min(9.4vw,4.7dvh)}
   #lobby .roomSeats li{min-height:47px}
 }
-@media(max-height:500px){
+@media(max-height:605px){
   #lobby .roomFan{display:none}
+}
+@media(max-height:735px){
+  #lobby[data-stage=join] .roomFan{display:none}
 }

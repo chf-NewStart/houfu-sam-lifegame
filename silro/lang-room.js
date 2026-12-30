@@ -17,7 +17,15 @@ Up to 12 characters|最多 12 个字|حداکثر ۱۲ نویسه|حتى ١٢ ح
 Join room|加入房间|پیوستن به اتاق|انضم للغرفة|เข้าห้อง|Unirse a la sala|Odaya katıl
 Create room|创建房间|ساخت اتاق|أنشئ غرفة|สร้างห้อง|Crear sala|Oda kur
 No account needed.|无需注册。|حساب لازم نیست.|لا حاجة لحساب.|ไม่ต้องมีบัญชี|No necesitas cuenta.|Hesap gerekmez.
-Send the invite link to up to three friends.|邀请链接最多可发给三位朋友。|پیوند دعوت را برای حداکثر سه دوست بفرست.|أرسل رابط الدعوة لثلاثة أصدقاء كحد أقصى.|ส่งลิงก์เชิญให้เพื่อนได้สูงสุด 3 คน|Envía el enlace a un máximo de tres amigos.|Davet bağlantısını en fazla üç arkadaşına gönder.
+Room code|房间码|کد اتاق|رمز الغرفة|รหัสห้อง|Código de sala|Oda kodu
+Copy code|复制房间码|کپی کد|انسخ الرمز|คัดลอกรหัส|Copiar código|Kodu kopyala
+Room code copied.|房间码已复制。|کد اتاق کپی شد.|نُسخ رمز الغرفة.|คัดลอกรหัสห้องแล้ว|Código de sala copiado.|Oda kodu kopyalandı.
+Ask your host for the four-digit code.|向房主要四位数房间码。|کد چهاررقمی را از میزبان بگیر.|اطلب الرمز المكوّن من أربعة أرقام من المضيف.|ขอรหัส 4 หลักจากเจ้าห้อง|Pide el código de cuatro cifras al anfitrión.|Dört haneli kodu oda sahibinden iste.
+You’ll get a four-digit code to share.|创建后，把四位数房间码发给朋友。|یک کد چهاررقمی برای دعوت از دوستانت می‌گیری.|ستحصل على رمز من أربعة أرقام لمشاركته مع أصدقائك.|คุณจะได้รับรหัส 4 หลักเพื่อแชร์กับเพื่อน|Recibirás un código de cuatro cifras para compartir.|Paylaşmak için dört haneli bir kod alacaksın.
+Enter all four digits.|请输入完整的四位数房间码。|هر چهار رقم را وارد کن.|أدخل الأرقام الأربعة كاملة.|กรอกรหัสให้ครบ 4 หลัก|Escribe las cuatro cifras.|Dört haneyi de gir.
+Check the room code and try again.|请核对房间码后重试。|کد اتاق را بررسی کن و دوباره تلاش کن.|تحقق من رمز الغرفة وحاول مجددًا.|ตรวจสอบรหัสห้องแล้วลองอีกครั้ง|Revisa el código de sala e inténtalo de nuevo.|Oda kodunu kontrol edip tekrar dene.
+Too many attempts. Try again in a minute.|尝试次数太多，请稍等一分钟再试。|تعداد تلاش‌ها زیاد است. یک دقیقه دیگر دوباره امتحان کن.|محاولات كثيرة. حاول مجددًا بعد دقيقة.|ลองหลายครั้งเกินไป โปรดลองอีกครั้งใน 1 นาที|Demasiados intentos. Vuelve a intentarlo en un minuto.|Çok fazla deneme. Bir dakika sonra tekrar dene.
+No room codes available. Try again later.|暂无可用房间码，请稍后重试。|در حال حاضر کدی در دسترس نیست. بعداً دوباره تلاش کن.|لا توجد رموز غرف متاحة. حاول لاحقًا.|ไม่มีรหัสห้องว่าง โปรดลองอีกครั้งภายหลัง|No quedan códigos de sala. Inténtalo más tarde.|Kullanılabilir oda kodu yok. Daha sonra tekrar dene.
 Open seat|空位|جای خالی|مقعد شاغر|ที่ว่าง|Asiento libre|Boş yer
 Add bot|添加电脑|افزودن ربات|أضف روبوتًا|เพิ่มบอต|Añadir bot|Bot ekle
 Remove bot|移除电脑|حذف ربات|إزالة الروبوت|ลบบอต|Quitar bot|Botu kaldır

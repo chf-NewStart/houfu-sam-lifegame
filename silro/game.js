@@ -412,7 +412,7 @@
   }
   function coachSwitch(on, action, opponent=mode){
     const label=(on?'Turn off ':'Turn on ')+(['coach','shah'].includes(opponent)?'practice hints':'coach');
-    return button(action,`<span><b>Practice hints</b><small>Questions first. Tap Hint for a move.</small></span>
+    return button(action,`<span><b>Practice hints</b><small>Show practice questions and a Hint shortcut.</small></span>
       <span class="switch">${on?'On':'Off'}</span>`,'coachSwitch'+(on?' on':''),false,label);
   }
 
@@ -1135,14 +1135,15 @@
       <h1 aria-labelledby="boardTitle">${menuReturn('menuBack',
         `${Art.camel}<span id="boardTitle" data-brand translate="no">${lang.brand}</span><span class="menuLabel">Menu</span>`)}</h1>
       <div class="round">${button('phase',`<small>Round ${state.round}</small><b>${stage}${icon('next')}</b>`,'phaseButton',false,'Round '+state.round+', '+stage+'. Show phase tips')}<span>${icon('trophy')} Goal ${state.target}</span></div>
-      <nav>${button('sound',icon(soundOn?'sound':'mute'),'navBtn',false,soundLabel())}
+      <nav>
       ${online?`<span class="onlineTurn ${active()?'mine':''}">${turnLabel()}</span>`:
         button('undo',icon('undo')+'<span>Undo</span>','navBtn',!canUndo(),'Undo')+
         button('hint',icon('hint')+'<span>Hint</span>','navBtn hint'+(coaching&&!local()?' coaching':''),!active(),'Hint')}
-      ${button('matches',icon('time')+'<span>Match history</span>','navBtn',false,'Match history')}
-      ${button('rules',icon('rules')+'<span>Rules</span>','navBtn',false,'Rules')}
-      ${button('settings',icon('settings')+'<span>Settings</span>','navBtn',false,'Settings')}
       ${online ? button('room',icon('person')+'<span>Room</span>','mainBtn',false,'Room') : ''}
+      ${button('matches',icon('time')+'<span>Match history</span>','navBtn',false,'Match history')}
+      ${button('sound',icon(soundOn?'sound':'mute'),'navBtn',false,soundLabel())}
+      ${button('settings',icon('settings'),'navBtn',false,'Settings')}
+      ${button('rules',icon('rules'),'navBtn',false,'Rules')}
       ${lang.select()}</nav>`;
     const order=seatOrder();
     ['#home','#away','#away2','#away3'].forEach((selector,index)=>{
@@ -1834,7 +1835,7 @@
     for(const part of table.querySelectorAll('header,main section'))part.replaceChildren();
     $('#announce').textContent='';
     const running=state && !state.over;
-    const friends='/silro/play/#practice';
+    const friends=action=>`/silro/play/?action=${action}${window.webkit?.messageHandlers?.haptic?'':'#practice'}`;
     // Browsing the fan never shuffles or reads a live deck.
     const cards=[[3,4],[5,2],[0,1],[15,3],[63,0]];
     practiceMenu.innerHTML=`<div class="menuTools">
@@ -1858,7 +1859,13 @@
                   'Quick game · '+label+' · Standard'))}
               </div>
             </div>
-            <a class="menuSecondary friendLink" href="${friends}" rel="noreferrer">${icon('person')}Play with friends</a>
+            <div class="friendChoices" role="group" aria-label="Play with friends">
+              <span class="quickTitle"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7.5" r="3.7"/><path d="M2 20v-1a7 6 0 0 1 14 0v1H2Zm14-16a3.7 3.7 0 0 1 0 7.2M18 13.5q4 1.4 4 6.5h-3"/></svg>Play with friends</span>
+              <div class="quickSizes">
+                <a class="quickChoice friendLink" href="${friends('create')}" rel="noreferrer">Create room</a>
+                <a class="quickChoice friendLink" href="${friends('join')}" rel="noreferrer">Join room</a>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1953,6 +1960,7 @@
   }
   function boardSettings(){
     modal('Settings',`
+      ${!online&&!local()?button('hint',icon('hint')+'<span>Get a hint</span>'+icon('next'),'wide getHint',!active(),'Get a hint'):''}
       ${highlightSwitch()}
       ${!local()?coachSwitch(coaching,'togglecoach')+talkSwitch():''}
       ${hasBots() && reactions?reactions.botSwitch():''}

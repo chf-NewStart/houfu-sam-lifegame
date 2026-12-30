@@ -16,19 +16,21 @@
   // A private launch is a same-tab navigation. Remember only that fact on
   // this browser history entry. The practice address never enters an invite.
   const fromPractice=location.hash==='#practice'||history.state?.fromPractice===true;
+  const action=new URLSearchParams(location.search).get('action');
+  const shortcut=action==='create'||action==='join';
   function replaceAddress(url){history.replaceState({fromPractice},'',url)}
-  if(location.hash==='#practice')replaceAddress(base);
+  if(location.hash==='#practice')replaceAddress(base+(shortcut?'?action='+action:''));
   const roomFromHash=location.hash.slice(1);
   let room=roomId.test(roomFromHash)?roomFromHash:'',token=room&&read(room);
   let rev,stage='loading',name=read('nickname')||'',notice='',error='',timer,delay=1400,epoch=0,failures=0;
-  let draw,unlock,showHistory,archiveLast;
+  let draw,unlock,showHistory,archiveLast,code='';
   const api=window.SilRoRoom={
     menuUrl:onArcade?'/silro/':'https://lifegameproject.com/silro/',
     names:[],bots:[],ready:[],seat:-1,busy:false,send,
     mount(update,onGesture,history,archive){
       draw=update;unlock=onGesture;showHistory=history;archiveLast=archive;
       if(roomFromHash && !room){stage='closed';error='This invitation is incomplete.'}
-      else stage=token?'loading':room?'join':'create';
+      else stage=token?'loading':room||action==='join'?'join':'create';
       render();
       if(token) poll();
     }
@@ -44,15 +46,17 @@
     location.reload();
   }
   function goBack(){
-    if(stage!=='create'){switchTable();return}
+    if(room||!['create','join'].includes(stage)){switchTable();return}
     if(fromPractice && history.length>1){history.back();return}
+    if(shortcut){location.assign(api.menuUrl);return}
     // Standalone invite tabs may have no browser history to go back to.
     stage='home';error='';notice='';render();
   }
   function render(){
     if(stage==='board') return;
-    window.SilRoLobby.render({stage,name,error,notice,busy:api.busy,seat:api.seat,names:api.names,bots:api.bots,portraits:api.portraits,url:invite()},send);
-    if(stage==='create'||stage==='home'||stage==='closed'){
+    window.SilRoLobby.render({stage,name,error,notice,code,byCode:stage==='join'&&!room,
+      tabs:!shortcut&&!room,busy:api.busy,seat:api.seat,names:api.names,bots:api.bots,portraits:api.portraits,url:invite()},send);
+    if(stage==='create'||stage==='home'||stage==='closed'||(stage==='join'&&!room)){
       const recent=read('lastRoom');
       const extra=(label,action)=>{
         const b=document.createElement('button');
@@ -121,6 +125,7 @@
     save('lastRoom',room);
     error='';
     if(data.status==='lobby'){
+      code=data.code||'';
       delay=1250;stage='waiting';render();
     }else{
       delay=data.status==='finished'?1000:1200;
@@ -136,13 +141,14 @@
     const lost=!e.status || e.status>=500;
     if(token && (e.status===401||e.status===404)){closeRoom(e.message);return}
     if(lost)failures++;
-    const message=lost?(token?'Connection interrupted. Reconnecting…':'Couldn’t connect. Please try again.'):e.message;
+    const message=lost&&e.message!=='No room codes available. Try again later.'?
+      (token?'Connection interrupted. Reconnecting…':'Couldn’t connect. Please try again.'):e.message;
     if(stage==='board'){
       status(message);
       // Recheck the authoritative position after a lost acknowledgement.
       if(op!=='poll')rev=undefined;
     }else{
-      if(stage==='join' && (e.status===404 || e.status===409 && /full|started|closed/.test(e.message)))stage='closed';
+      if(stage==='join' && room && (e.status===404 || e.status===409 && /full|started|closed/.test(e.message)))stage='closed';
       if(stage==='loading' && failures>=2)stage='error';
       error=message;render();
     }
@@ -167,14 +173,22 @@
     catch{notice=url}
     render();
   }
-  async function send(op,value){
+  async function send(op,value,enteredCode){
     if(api.busy)return;
     if(op==='back'){goBack();return}
-    if(op==='setup'){stage='create';render();return}
+    if(op==='setup'||op==='code-entry'){
+      name=$('#guestName')?.value??name;
+      stage=op==='setup'?'create':'join';error='';notice='';render();return;
+    }
     if(op==='home'){switchTable();return}
     unlock();
     if(op==='retry'){stage='loading';error='';failures=0;render();poll();return}
     if(op==='share'||op==='copy'){share(op==='share');return}
+    if(op==='copy-code'){
+      try{await navigator.clipboard.writeText(code);notice='Room code copied.'}
+      catch{notice=code}
+      render();return;
+    }
     if(op==='leave' && api.seat===0 && !confirm(window.SilRoText.tr('Close this room for everyone?')))return;
     if(op==='create'||op==='join')name=value;
     epoch++;clearTimeout(timer);api.busy=true;notice='';error='';
@@ -184,7 +198,7 @@
     try{
       const extra=op==='move'?{action:value}:op==='again'?{ready:value!==false}:
         op==='bots'?{bots:value}:op==='portrait'?{portrait:value}:
-        op==='create'||op==='join'?{name,portrait:SilRoAvatar.preference}:undefined;
+        op==='create'||op==='join'?{name,portrait:SilRoAvatar.preference,code:enteredCode}:undefined;
       const data=await request(op,extra);
       if(op==='portrait')SilRoAvatar.remember(value);
       api.busy=false;update(data);
