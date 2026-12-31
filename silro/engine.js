@@ -6,8 +6,8 @@
   const RULES = 6;
   // The deck is part of the deal, never a switch on an in-progress board.
   const CROSSROADS_V1 = 7;
-  const CROSSROADS = 8;
-  const isCrossroads = rules => rules === CROSSROADS_V1 || rules === CROSSROADS;
+  const CROSSROADS_V2 = 8;
+  const CROSSROADS = 9;
   const LIMIT = 10;
   const GOLD = 5;
   const zero = () => [0, 0, 0, 0, 0, 0];
@@ -126,7 +126,7 @@
 
   // Version 8 keeps the rewards. The one-point tea family needs one less
   // good, and the largest purchases rely more on concentrated discounts.
-  const crossroads = [
+  const crossroadsV2 = [
     [
       [0, 1,2,0,0,0], [0, 2,0,0,1,0], [0, 1,1,0,2,0], [0, 0,0,1,1,2],
       [0, 1,0,2,1,0], [0, 0,0,1,0,3], [1, 1,0,0,0,4], [1, 0,4,0,0,3]
@@ -140,6 +140,19 @@
       [4, 0,5,0,3,5], [5, 1,0,7,0,3]
     ]
   ];
+
+  // Version 9 reduces the five p07 cards from 4 + 3 to 4 + 2.
+  // Keep the previous table intact for existing rooms, retries and replays.
+  const crossroads = [
+    crossroadsV2[0].map((price, index) => index === 7 ? [1, 0,4,0,0,2] : price),
+    ...crossroadsV2.slice(1)
+  ];
+  const betaDecks = new Map([
+    [CROSSROADS_V1, crossroadsV1],
+    [CROSSROADS_V2, crossroadsV2],
+    [CROSSROADS, crossroads]
+  ]);
+  const isCrossroads = rules => betaDecks.has(rules);
 
   // Deal one of each family. Keep the original family indexes and shuffle
   // order so earlier games can be reviewed with their original portraits.
@@ -175,9 +188,10 @@
       return items;
     }
 
+    const beta = betaDecks.get(rules);
     const decks = designs.map((patterns, level) => {
       const cards = [];
-      const prices = rules === CROSSROADS ? crossroads[level] : rules === CROSSROADS_V1 ? crossroadsV1[level] :
+      const prices = beta ? beta[level] :
         rules >= 6 ? tablePrices[level] : rules >= 5 ? practicePrices[level] :
         level === 2 && rules >= 4 ? tierThree : patterns;
       prices.forEach(([points, ...price], pattern) => {
@@ -466,7 +480,7 @@
     return next;
   }
 
-  const api = {TARGET, RULES, CROSSROADS_V1, CROSSROADS, isCrossroads, create, payment, moves, discards, apply, eligiblePatrons};
+  const api = {TARGET, RULES, CROSSROADS_V1, CROSSROADS_V2, CROSSROADS, isCrossroads, create, payment, moves, discards, apply, eligiblePatrons};
   root.SilRo = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
