@@ -15,7 +15,7 @@
 
   const portraitButton=id=>`<button type="button" class="roomFace changePortrait" aria-label="Choose a portrait">${face(id)}</button>`;
   function deckChoice(rules,editable,explain=false) {
-    const on=rules===SilRo.CROSSROADS;
+    const on=SilRo.isCrossroads(rules);
     const value=`<span class="switch">${on?'On':'Off'}</span>`;
     if(!editable)return `<div class="roomDeck${on?' on':''}" role="status"><b>New card costs</b>${value}</div>`;
     const help=explain?'<small id="roomDeckHelp">New prices and points. Same rules.</small>':'';
@@ -254,7 +254,7 @@
       if(target?.type!=='button' || target.disabled || model.busy)return;
       const action=target.dataset.roomAction;
       if(action==='add-bot')dispatch('bots',[...bots,'standard'],{chair:Number(target.dataset.chair)});
-      else if(action==='deck')dispatch('deck',model.rules===SilRo.CROSSROADS?SilRo.RULES:SilRo.CROSSROADS);
+      else if(action==='deck')dispatch('deck',SilRo.isCrossroads(model.rules)?SilRo.RULES:SilRo.CROSSROADS);
       else if(action==='remove-bot')dispatch('bots',bots.filter((_,i)=>i!==Number(target.dataset.index)),{remove:Number(target.dataset.seat)});
       else if(action==='host')dispatch('host',Number(target.dataset.seat));
       else if(action==='sit')dispatch('sit',Number(target.dataset.chair));

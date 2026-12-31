@@ -5,7 +5,9 @@
   const TARGET = 15;
   const RULES = 6;
   // The deck is part of the deal, never a switch on an in-progress board.
-  const CROSSROADS = 7;
+  const CROSSROADS_V1 = 7;
+  const CROSSROADS = 8;
+  const isCrossroads = rules => rules === CROSSROADS_V1 || rules === CROSSROADS;
   const LIMIT = 10;
   const GOLD = 5;
   const zero = () => [0, 0, 0, 0, 0, 0];
@@ -107,7 +109,8 @@
   // Each row starts with the reward, then a price relative to the discount
   // it gives. Rotate once for each trading good to distribute demand equally.
   // Every purchase needs at least two kinds of goods before discounts.
-  const crossroads = [
+  // Freeze version 7 for saved games, replays, retries and existing rooms.
+  const crossroadsV1 = [
     [
       [0, 1,2,0,0,0], [0, 2,0,0,1,0], [0, 1,1,0,2,0], [0, 0,0,1,1,2],
       [0, 1,0,2,1,0], [0, 0,0,1,0,3], [1, 2,0,0,0,4], [1, 0,1,3,0,3]
@@ -118,6 +121,23 @@
     ],
     [
       [3, 0,4,2,5,0], [4, 2,0,6,0,4], [4, 0,5,0,3,5], [5, 3,4,4,3,0]
+    ]
+  ];
+
+  // Version 8 keeps the rewards. The one-point tea family needs one less
+  // good, and the largest purchases rely more on concentrated discounts.
+  const crossroads = [
+    [
+      [0, 1,2,0,0,0], [0, 2,0,0,1,0], [0, 1,1,0,2,0], [0, 0,0,1,1,2],
+      [0, 1,0,2,1,0], [0, 0,0,1,0,3], [1, 1,0,0,0,4], [1, 0,4,0,0,3]
+    ],
+    [
+      [1, 0,0,3,0,3], [1, 2,1,2,0,2], [2, 0,2,0,0,5],
+      [2, 3,1,0,0,4], [2, 0,1,0,5,2], [3, 2,0,0,2,6]
+    ],
+    [
+      [3, 0,4,2,5,0], [4, 2,0,6,0,3],
+      [4, 0,5,0,3,5], [5, 1,0,7,0,3]
     ]
   ];
 
@@ -157,7 +177,8 @@
 
     const decks = designs.map((patterns, level) => {
       const cards = [];
-      const prices = rules === CROSSROADS ? crossroads[level] : rules >= 6 ? tablePrices[level] : rules >= 5 ? practicePrices[level] :
+      const prices = rules === CROSSROADS ? crossroads[level] : rules === CROSSROADS_V1 ? crossroadsV1[level] :
+        rules >= 6 ? tablePrices[level] : rules >= 5 ? practicePrices[level] :
         level === 2 && rules >= 4 ? tierThree : patterns;
       prices.forEach(([points, ...price], pattern) => {
         for (let bonus = 0; bonus < 5; bonus++) {
@@ -445,7 +466,7 @@
     return next;
   }
 
-  const api = {TARGET, RULES, CROSSROADS, create, payment, moves, discards, apply, eligiblePatrons};
+  const api = {TARGET, RULES, CROSSROADS_V1, CROSSROADS, isCrossroads, create, payment, moves, discards, apply, eligiblePatrons};
   root.SilRo = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

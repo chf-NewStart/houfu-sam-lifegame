@@ -28,7 +28,7 @@
       : 'Suggest one legal next move for the player whose turn it is and explain why. Describe any suggested card by its points and discount so I can find it.';
     const lines = [
       'SilRo | ' + names.join(' vs ') + ' | ' + level + (solo ? (count === 2 ? ' bot' : ' bots') : '') + ' | ' + names[start.first] + ' first' +
-        (start.rules != null && start.rules === root.SilRo?.CROSSROADS ? ' | New card costs' : ''),
+        (root.SilRo?.isCrossroads(start.rules) ? ' | New card costs' : ''),
       coaching + ' in 1–2 short sentences total. ' + request +
         ' Describe the action and its result in everyday words. Spell out the goods. Leave out move numbers, board coordinates, card and patron names, and token shorthand.' +
         ' Use only information visible at each decision. Ignore future draws.' +

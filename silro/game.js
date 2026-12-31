@@ -213,7 +213,7 @@
     if(deck) newCosts=deck==='crossroads';
     else try { newCosts=localStorage.getItem(costsKey)==='on'; } catch {}
   }
-  const costBadge=rules=>rules===A.CROSSROADS?'<em class="costBadge">New costs</em>':'';
+  const costBadge=rules=>A.isCrossroads(rules)?'<em class="costBadge">New costs</em>':'';
   const friends=action=>`/silro/play/?action=${action}${newCosts&&action==='create'?'&deck=crossroads':''}${window.webkit?.messageHandlers?.haptic?'':'#practice'}`;
   function toggleCosts(control){
     newCosts=!newCosts;
@@ -1256,7 +1256,7 @@
     $('header').innerHTML=`
       <h1 aria-labelledby="boardTitle">${menuReturn('menuBack',
         `${Art.camel}<span id="boardTitle" data-brand translate="no">${lang.brand}</span><span class="menuLabel">Menu</span>`)}</h1>
-      <div class="round">${button('phase',`<small>Round ${state.round}</small><b>${stage}${icon('next')}</b>${costBadge(state.rules)}`,'phaseButton',false,'Round '+state.round+', '+stage+'. Show phase tips'+(state.rules===A.CROSSROADS?' · New costs':''))}<span>${icon('trophy')} Goal ${state.target}</span></div>
+      <div class="round">${button('phase',`<small>Round ${state.round}</small><b>${stage}${icon('next')}</b>${costBadge(state.rules)}`,'phaseButton',false,'Round '+state.round+', '+stage+'. Show phase tips'+(A.isCrossroads(state.rules)?' · New costs':''))}<span>${icon('trophy')} Goal ${state.target}</span></div>
       <nav>
       ${online?`<span class="onlineTurn ${active()?'mine':''}">${turnLabel()}</span>`:
         button('undo',icon('undo')+'<span>Undo</span>','navBtn',!canUndo(),'Undo')+
@@ -2408,7 +2408,7 @@
         start(settings.level,settings.players,settings.first,settings.botLevels);break;
       case 'again':
         if(online) online.send('again',true);
-        else start(mode,state.players.length,undefined,botLevels,state.rules===A.CROSSROADS?A.CROSSROADS:A.RULES);
+        else start(mode,state.players.length,undefined,botLevels,A.isCrossroads(state.rules)?state.rules:A.RULES);
         break;
       case 'cancelAgain': online.send('again',false);break;
       case 'room': roomMenu();break;
