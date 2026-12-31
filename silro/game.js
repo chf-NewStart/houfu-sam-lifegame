@@ -2066,7 +2066,8 @@
           </div>
         </div>
       </div>
-      <footer class="menuFoot"><a href="/#arcade">Explore the arcade</a></footer>`;
+      <footer class="menuFoot"><a href="/#arcade">Explore the arcade</a>${button('feedback','Feedback','link feedbackLink')}${window.webkit?.messageHandlers?.haptic ?
+        '<a href="https://lifegameproject.com/silro/privacy.html">Privacy</a>' : ''}</footer>`;
     practiceMenu.hidden=false;
     Art.bindFan(practiceMenu.querySelector('.menuFan'));
     lang.paint(practiceMenu);
@@ -2143,7 +2144,7 @@
         button('again',local()?'Play again':'Rematch','mainBtn wide')}
       <div class="btns resultWatch">${rewatchButton()}${button('analysis',icon('chart')+'Stats','quiet')}</div>
       <div class="postBottom">${button('review -1','Final board','link')}${copyButton('now','link')}</div>
-      <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${online?button('room','Room options','link'):menuReturn('link')}</div>
+      <div class="postBottom">${button('matches',icon('time')+'Match history','link')}${button('feedback','Feedback','link feedbackLink')}${online?button('room','Room options','link'):menuReturn('link')}</div>
       ${online?menuReturn('link wide menuReturn'):''}`,'gameResult');
   }
   function roomMenu(){
@@ -2192,6 +2193,17 @@
     if(event.target.closest('.friendLink')){sheet.close();return;}
     const b=event.target.closest('button[data-do]');
     if(!b || b.disabled || (dealing && b.closest('main')) || cover && b.dataset.do!=='ready') return;
+    if(b.dataset.do==='feedback'){
+      if(b.closest('.gameResult') && state?.over) {
+        SilRoFeedback.open({rules:state.rules, players:state.players.length, mode:online?'friends':botLevels?'mixed':mode,
+          match:{seed:state.seed, first:state.first, actions:history.map(h=>h.action)}});
+      } else if(online) {
+        SilRoFeedback.open({rules:online.rules, players:online.names.length>=2?online.names.length:null, mode:'friends'});
+      } else {
+        SilRoFeedback.open({rules:newCosts?A.CROSSROADS:A.RULES, players:null, mode:'menu'});
+      }
+      return;
+    }
     if(b.dataset.do==='portrait'||event.target.closest('#home .editableFace')){changePortrait();return;}
     const wallet=event.target.closest('#home .column.color5');
     const [op,id]=(wallet&&active()?'wallet':b.dataset.do).split(' '), i=Number(id);

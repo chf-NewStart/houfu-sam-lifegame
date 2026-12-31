@@ -182,7 +182,8 @@
     root.hidden=false;
     const back=['create','join','waiting'].includes(model.stage)
       ?button('back',icon('back')+'Back','roomBack'):'';
-    root.innerHTML=`<div class="roomBody"><div class="roomBar">${back}${brand()}${window.SilRoText.select()}</div>${content(model)}</div>`;
+    root.innerHTML=`<div class="roomBody"><div class="roomBar">${back}${brand()}${window.SilRoText.select()}</div>${content(model)}
+      <button type="button" class="roomText feedbackLink" data-do="feedback">Feedback</button></div>`;
     const cards=root.querySelector('.roomFan');
     if(cards)Art.bindFan(cards);
     if(cards && !fanShown){

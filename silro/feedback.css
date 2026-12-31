@@ -1,0 +1,55 @@
+.menuFoot .feedbackLink{
+  min-height:44px;padding-inline:10px;color:var(--gold);font:550 14px/1.3 DM,system-ui,sans-serif;
+  text-align:center;white-space:normal
+}
+.menuFoot .feedbackLink:hover{color:var(--cream)}
+.menuFoot .feedbackLink:before{
+  content:'';height:1em;width:1px;margin-inline-end:5px;background:#edca8660;flex:none
+}
+.menuFoot a{text-align:center}
+#lobby .roomBody>.feedbackLink{
+  display:inline-flex;width:auto;padding-inline:10px;vertical-align:middle;margin-top:4px;color:var(--gold)
+}
+#feedbackDialog [hidden]{display:none}
+#feedbackDialog h2{margin-bottom:18px}
+#feedbackForm{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+#feedbackForm label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:650}
+#feedbackForm small{font-size:13px;font-weight:500;color:#bfcede}
+#feedbackForm :is(select,textarea){
+  border:1px solid #94b2c666;border-radius:9px;background:#091926;color:var(--cream);
+  width:100%;min-width:0;padding:10px 12px;font:500 16px/1.4 DM,system-ui,sans-serif
+}
+#feedbackForm .feedbackPicker{position:relative;margin-bottom:6px}
+#feedbackForm select{appearance:none;height:46px;padding-inline-end:40px;cursor:pointer}
+#feedbackForm .feedbackPicker .ico{
+  position:absolute;inset-inline-end:14px;top:15px;transform:rotate(90deg);color:var(--gold);font-size:16px
+}
+#feedbackForm textarea{
+  -webkit-user-select:text;user-select:text;resize:vertical;min-height:84px;
+  height:clamp(92px,16dvh,160px);margin-bottom:3px
+}
+#feedbackForm :is(select,textarea,input):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#feedbackForm .feedbackMatch{
+  align-items:flex-start;justify-content:flex-start;cursor:pointer;
+  border-block:1px solid var(--line);padding-block:12px;margin-bottom:4px
+}
+.feedbackMatch input{margin:1px 0 0;width:20px;height:20px;accent-color:var(--gold);flex:none;cursor:pointer}
+.feedbackMatch small{display:block;margin-top:2px}
+#feedbackForm p{margin:0;font-size:14px;line-height:1.4}
+#feedbackForm [role=alert]{color:#ffb6a3;font-weight:650}
+#feedbackDialog .mainBtn{margin-top:7px}
+#feedbackDialog [data-feedback-success] .mainBtn{margin-top:18px}
+@media(max-width:375px){
+  .menuFoot a,.menuFoot .feedbackLink{padding-inline:6px}
+  .menuFoot:before,.menuFoot:after{width:14px}
+  .menuFoot:has(a:last-child):before,.menuFoot:has(a:last-child):after{display:none}
+  .menuFoot:has(a:last-child) :is(a,.feedbackLink){font-size:13px}
+}
+@media(max-height:600px){
+  #feedbackDialog{padding:16px}
+  #feedbackDialog h2{margin-bottom:10px}
+  #feedbackForm{gap:4px}
+  #feedbackForm p{font-size:13px}
+  #feedbackForm textarea{height:84px}
+  #feedbackForm .feedbackMatch{padding-block:7px}
+}
